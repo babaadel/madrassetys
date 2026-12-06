@@ -3903,6 +3903,15 @@ function setSch(sc){
   if(old!==sc){try{[PROF_KEY,'mr_dirty_v1','mr_school_v4',LOG_KEY].forEach(k=>localStorage.removeItem(k));}catch(e){}}
   window.SCH=sc;try{localStorage.setItem('mr_sch',sc);}catch(e){}
 }
+// سجل التسجيل: كل حساب جديد يُقيَّد في signups/{uid} حتى لو لم يكتمل إنشاء مدرسته، ليراه مدير المنصة في لوحته
+async function regSignup(user,kind,onlyIfNew){
+  try{
+    const FB=await window.fbReady,{db,Fs}=FB;
+    const ref=Fs.doc(db,'signups',user.uid);
+    if(onlyIfNew){const sn=await withTO(Fs.getDoc(ref),6000,'timeout');if(sn.exists())return;}
+    await withTO(Fs.setDoc(ref,{e:String(user.email||'').toLowerCase().slice(0,120),k:kind,t:Date.now()}),6000,'timeout');
+  }catch(e){}
+}
 async function resolveSch(user){
   const FB=await window.fbReady,{db,Fs}=FB;
   const sn=await withTO(Fs.getDoc(Fs.doc(db,'uidmap',user.uid)),12000,'timeout');
@@ -3981,6 +3990,7 @@ async function enterApp(user,fast){
       const sc=await resolveSch(user);
       if(!sc){
         if(isPlat){toPlat();return;}
+        await regSignup(user,'none',true);
         try{await Au.signOut(FB.auth);}catch(e2){}bail('login','هذا الحساب غير مرتبط بأي مدرسة. أنشئ مدرسة جديدة، أو اطلب من مدير مدرستك رمز المدرسة وحسابك.');return;
       }
       setSch(sc);
@@ -4194,11 +4204,12 @@ function platSt(r){
   if(r.st==='suspended')return {t:'موقوفة',c:'#92400e',bg:'#fef3c7'};
   return {t:'بانتظار التفعيل',c:'#1e40af',bg:'#dbeafe'};
 }
-let platF='all',platOpen='',platStaff=null;
-const PLAT_FILTERS=[['all','الكل'],['school','🏫 مدارس'],['solo','👤 معلمون'],['staff','👥 طاقم المدارس'],['pending','⏳ بانتظار التفعيل'],['active','✅ مفعّلة'],['off','⛔ منتهية/موقوفة']];
+let platF='all',platOpen='',platStaff=null,platOrph=[];
+const PLAT_FILTERS=[['all','الكل'],['orph','⚠️ لم يكتمل'],['school','🏫 مدارس'],['solo','👤 معلمون'],['staff','👥 طاقم المدارس'],['pending','⏳ بانتظار التفعيل'],['active','✅ مفعّلة'],['off','⛔ منتهية/موقوفة']];
 function platKind(r){const t=platSt(r).t;return t==='مفعّلة'?'active':t==='بانتظار التفعيل'?'pending':t==='قيد الحذف'?'del':'off';}
 function platMatch(r,f){
   if(f==='all'||f==='staff')return true;
+  if(f==='orph')return false;
   if(f==='school')return r.m!=='solo';
   if(f==='solo')return r.m==='solo';
   return platKind(r)===f;
@@ -4246,14 +4257,40 @@ function platCard(r,i,dt){
     +'<button class="btn btn-sm" style="background:#fff;color:#b91c1c;border:1px solid #fca5a5;margin-right:auto" onclick="platDel('+i+')">🗑 حذف الحساب</button></div></div></div></div>';
   return h;
 }
+function platOrphCard(o,dt){
+  const k=o.k==='school'?'مدرسة':(o.k==='solo'?'معلم مستقل':'غير معروف');
+  return '<div class="card" style="margin-bottom:8px;padding:10px;border-right:4px solid #f59e0b"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b dir="ltr">✉️ '+esc(o.e||o.id)+'</b>'
+    +'<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;color:#92400e;background:#fef3c7;white-space:nowrap">⚠️ لم يكتمل</span></div>'
+    +'<div style="font-size:11px;color:var(--gray);margin-top:3px">سجّل بريده في '+dt(o.t)+' (نوع المحاولة: '+k+') لكن لم تُنشأ له مدرسة أو حساب معلم.</div>'
+    +'<div style="font-size:11px;color:var(--gray);margin:3px 0">يكمل بنفسه: «مدرسة/معلم» ← إنشاء حساب بالبريد نفسه وكلمة مروره، فيُربط الحساب الموجود تلقائياً.</div>'
+    +'<button class="btn btn-sm" style="background:#fff;color:#b91c1c;border:1px solid #fca5a5" onclick="platOrphDel(\''+esc(o.id)+'\')">🗑 إزالة من القائمة</button></div>';
+}
+async function platOrphDel(id){
+  if(!confirm('إزالة هذا السطر من القائمة؟ (لا يحذف الحساب نفسه من Firebase Authentication)'))return;
+  try{
+    const FB=await window.fbReady,{db,Fs}=FB;
+    await withTO(Fs.deleteDoc(Fs.doc(db,'signups',id)),12000,'timeout');
+    platOrph=platOrph.filter(o=>o.id!==id);platRender();showToast('🗑 أُزيل');
+  }catch(e){$('plat-err').textContent='تعذّرت الإزالة: '+authErrMsg(e);}
+}
+async function platLoadOrph(){
+  try{
+    const FB=await window.fbReady,{db,Fs}=FB;
+    const sn=await withTO(Fs.getDocs(Fs.collection(db,'signups')),15000,'timeout');
+    const have=new Set(platRows.map(r=>String(r.e||'').toLowerCase()).filter(Boolean));
+    const out=[];sn.forEach(d=>{const x=Object.assign({id:d.id},d.data());if(x.e&&!have.has(String(x.e).toLowerCase()))out.push(x);});
+    out.sort((a,b)=>(b.t||0)-(a.t||0));platOrph=out;
+  }catch(e){platOrph=[];}
+  platRender();
+}
 function platRender(){
   const box=$('plat-list');
-  if(!platRows.length){box.innerHTML='<div style="text-align:center;color:var(--gray);padding:12px">لا توجد حسابات بعد.</div>';try{$('plat-count').innerHTML='';}catch(e){}return;}
+  if(!platRows.length&&!platOrph.length){box.innerHTML='<div style="text-align:center;color:var(--gray);padding:12px">لا توجد حسابات بعد.</div>';try{$('plat-count').innerHTML='';}catch(e){}return;}
   const dt=x=>x?new Date(x).toLocaleDateString('ar'):'—';
   const qq=String(($('plat-q')||{}).value||'').trim().toLowerCase();
   let nStaff=0;if(platStaff){platRows.forEach(r=>{if(r.m!=='solo'&&r.st!=='deleted')nStaff+=(platStaff[r.id]||[]).length;});}
-  try{$('plat-count').innerHTML=PLAT_FILTERS.map(f=>{
-    const n=f[0]==='staff'?(platStaff?nStaff:'؟'):platRows.filter(r=>platMatch(r,f[0])).length;
+  try{$('plat-count').innerHTML=PLAT_FILTERS.filter(f=>f[0]!=='orph'||platOrph.length).map(f=>{
+    const n=f[0]==='staff'?(platStaff?nStaff:'؟'):f[0]==='orph'?platOrph.length:(f[0]==='all'?platRows.length+platOrph.length:platRows.filter(r=>platMatch(r,f[0])).length);
     return '<button class="pchip'+(platF===f[0]?' on':'')+'" onclick="platFilt(\''+f[0]+'\')">'+f[1]+' <b>'+n+'</b></button>';
   }).join('');}catch(e){}
   const hit=r=>{
@@ -4271,7 +4308,9 @@ function platRender(){
     box.innerHTML=out||'<div style="text-align:center;color:var(--gray);padding:12px">لا نتائج.</div>';
     return;
   }
-  const out=platRows.map((r,i)=>(platMatch(r,platF)&&hit(r))?platCard(r,i,dt):'').join('');
+  const orphHit=o=>!qq||((o.e||'')+' '+o.id).toLowerCase().includes(qq);
+  const orphHtml=(platF==='all'||platF==='orph')?platOrph.filter(orphHit).map(o=>platOrphCard(o,dt)).join(''):'';
+  const out=orphHtml+(platF==='orph'?'':platRows.map((r,i)=>(platMatch(r,platF)&&hit(r))?platCard(r,i,dt):'').join(''));
   box.innerHTML=out||'<div style="text-align:center;color:var(--gray);padding:12px">لا نتائج.</div>';
 }
 async function platLoadStaff(){
@@ -4291,7 +4330,7 @@ async function platLoad(){
     const sn=await withTO(Fs.getDocs(Fs.collection(db,'schools')),15000,'timeout');
     platRows=[];sn.forEach(d=>platRows.push(Object.assign({id:d.id},d.data())));
     platRows.sort((a,b)=>((platKind(a)==='pending'?0:1)-(platKind(b)==='pending'?0:1))||((b.t||0)-(a.t||0)));
-    platRender();platLoadStaff();
+    platRender();platLoadStaff();platLoadOrph();
   }catch(e){box.innerHTML='';err.textContent='تعذّر تحميل الحسابات: '+authErrMsg(e);}
 }
 async function openPlat(standalone){
@@ -4389,6 +4428,7 @@ async function submitAuth(){
         catch(e2){err('هذا البريد مسجَّل من قبل في المنصة. سجّل الدخول به (كلمة المرور التي أنشأتَه بها)، أو استعمل بريدًا آخر لحساب جديد.');return;}
       }else throw e;}
       const uid=cr.user.uid;
+      await regSignup(cr.user,kind);
       const b=Fs.writeBatch(db);
       b.set(Fs.doc(db,'schools',sch),{t:Date.now(),st:'pending',n:sname,until:0,m:kind,e:user.toLowerCase().slice(0,120)});
       b.set(Fs.doc(db,'meta','bootstrap'),{code:code,uid:uid});
