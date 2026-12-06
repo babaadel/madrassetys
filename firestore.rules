@@ -49,6 +49,17 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // سجل التسجيل: يكتب صاحب الحساب وثيقته لحظة إنشاء حسابه (حتى لو لم يكتمل إنشاء مدرسته) ليراه مدير المنصة ويزيله
+    match /signups/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['e', 'k', 't'])
+        && request.resource.data.e is string && request.resource.data.e.size() <= 120
+        && request.resource.data.k in ['school', 'solo', 'none']
+        && request.resource.data.t is number;
+      allow list, delete: if isPlat();
+    }
+
     // مدير المنصة يقرأ ملفات الطاقم (الاسم والدور فقط) من كل المدارس ليعرض حساباتهم في لوحته. لا يصل إلى التلاميذ ولا الدرجات.
     match /{path=**}/users/{uid} {
       allow read: if isPlat();
