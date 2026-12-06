@@ -1148,6 +1148,10 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
   </div>
 </div>
 
+<div id="sub-note" style="display:none;position:fixed;top:0;left:0;right:0;z-index:2600;background:#fef3c7;color:#78350f;border-bottom:2px solid #f59e0b;padding:10px 12px;font-size:13px;font-weight:700;text-align:right;box-shadow:0 2px 8px rgba(0,0,0,.25)">
+  <button onclick="this.parentNode.style.display='none'" style="float:left;border:0;background:none;font-size:18px;line-height:1;color:#78350f;cursor:pointer" aria-label="إغلاق">✕</button>
+  <div id="sub-note-t" style="white-space:pre-line"></div>
+</div>
 <div class="auth-overlay" id="plat-overlay" style="z-index:3500;align-items:flex-start">
   <div class="auth-box" style="max-width:640px">
     <div class="auth-title">🛠 إدارة المنصة</div>
@@ -3590,7 +3594,7 @@ async function startAuth(){
 async function enterApp(user,fast){
   const FB=await window.fbReady,{db,Fs,Au}=FB;
   const bail=(mode,msg)=>{if(fast){endSync();setRole('none');}showAuth(mode,msg);};
-  let prof=null;
+  let prof=null,sub=null;
   try{
     if(!navigator.onLine)throw new Error('offline');
     let isPlat=false;
@@ -3610,6 +3614,7 @@ async function enterApp(user,fast){
       if(isPlat){toPlat();return;}
       try{await Au.signOut(FB.auth);}catch(e2){}bail('login',gate.msg);return;
     }
+    sub=gate;
     const sn=await withTO(Fs.getDoc(Fs.doc(db,'users',user.uid)),12000,'timeout');
     if(sn.exists()){prof=sn.data();try{localStorage.setItem(PROF_KEY,JSON.stringify(Object.assign({uid:user.uid},prof)));}catch(e){}}
     else{try{await Au.signOut(FB.auth);}catch(e){}bail('login','هذا الحساب غير مفعّل لدى المدرسة. اطلب من المدير تفعيله.');return;}
@@ -3625,6 +3630,7 @@ async function enterApp(user,fast){
   restoreDirty();normalizeState();
   hideAuth();
   const sid=prof.staffId,nr=(sid!==undefined&&sid!==null)?'teacher':'admin',nid=(sid!==undefined&&sid!==null)?sid:null;
+  showSubNote(sub,nr==='admin');
   if(fast&&role===nr&&meId===(nid||null)){
     // الدور لم يتغير: نحدّث الشاشة الحالية دون إعادة التنقل
     endSync();checkSession();updateHdr();refreshAll();
@@ -3643,6 +3649,7 @@ function showAuth(mode,msg){
   authMode=mode;
   const setup=mode==='setup',retry=mode==='retry';
   $('auth-overlay').style.display='flex';
+  try{$('sub-note').style.display='none';}catch(e){}
   $('au-user').value='';$('au-pass').value='';$('au-pass2').value='';$('au-code').value='';
   try{$('au-sch').value=localStorage.getItem('mr_sch')||'';}catch(e){}
   $('au-sch-lbl').textContent=setup?'رمز مدرستك الجديدة (إنجليزي صغير وأرقام وشرطة، 3–30)':'رمز المدرسة (يعطيه لك مدير مدرستك)';
@@ -3669,7 +3676,7 @@ function hideAuth(){$('auth-overlay').style.display='none';}
 // ===== اشتراك المدرسة: لا يدخل طاقمها إلا إذا كانت مفعّلة ولم تنتهِ مدتها =====
 function gateOf(d){
   d=d||{};const exp=Number(d.until)||0,c=((CFG.platform||{}).contact)||'',tail=c?(' للتواصل: '+c):'';
-  if(d.st==='active'&&(!exp||exp>Date.now()))return {ok:true};
+  if(d.st==='active'&&(!exp||exp>Date.now()))return {ok:true,note:String(d.note||''),left:exp?Math.ceil((exp-Date.now())/86400000):0,contact:c};
   if(d.st==='suspended')return {ok:false,msg:'تم إيقاف اشتراك هذه المدرسة.'+tail};
   if(d.st==='active')return {ok:false,msg:'انتهى اشتراك هذه المدرسة بتاريخ '+new Date(exp).toLocaleDateString('ar')+'. جدّد الاشتراك للمتابعة.'+tail};
   return {ok:false,msg:'مدرستك بانتظار التفعيل بعد دفع الرسوم.'+tail};
@@ -3680,8 +3687,21 @@ async function schoolGate(){
   if(!sn.exists())return {ok:false,msg:'هذه المدرسة غير موجودة.'};
   return gateOf(sn.data());
 }
+// شريط يظهر لمشرف المدرسة فقط: رسالة مدير المنصة (تذكير بالرسوم) أو قرب انتهاء الاشتراك (7 أيام فأقل)
+function showSubNote(g,isAdm){
+  const el=$('sub-note');if(!el)return;
+  el.style.display='none';
+  if(!g||!isAdm)return;
+  const parts=[];
+  if(g.note)parts.push('📢 رسالة من إدارة المنصة: '+g.note);
+  if(g.left>0&&g.left<=7)parts.push('⚠️ ينتهي اشتراك مدرستكم بعد '+g.left+(g.left===1?' يوم':' أيام')+'. جدّدوه لتفادي توقف الخدمة.'+(g.contact?' للتواصل: '+g.contact:''));
+  if(!parts.length)return;
+  $('sub-note-t').textContent=parts.join('\n');
+  el.style.display='block';
+}
 // ===== لوحة مدير المنصة (تظهر لمن أُضيف إلى مجموعة plat فقط، والقواعد هي التي تحمي) =====
 let platRows=[];
+const PLAT_MSG='تذكير: رسوم اشتراك المنصة مستحقة. يرجى التسديد في أقرب وقت لتفادي إيقاف الحساب.';
 function platSt(r){
   const exp=Number(r.until)||0;
   if(r.st==='active')return (exp&&exp<=Date.now())?{t:'منتهية',c:'#b91c1c',bg:'#fee2e2'}:{t:'مفعّلة',c:'#166534',bg:'#dcfce7'};
@@ -3702,7 +3722,12 @@ function platRender(){
       +'<div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap">'
       +'<select id="pd-'+i+'" style="padding:6px;border-radius:8px;border:1px solid #d1d5db"><option value="14">14 يوماً (تجربة)</option><option value="30">شهر</option><option value="90">3 أشهر</option><option value="180">6 أشهر</option><option value="365" selected>سنة</option><option value="0">بلا نهاية</option></select>'
       +'<button class="btn btn-sm btn-green" onclick="platSet('+i+',\'active\')">✅ تفعيل / تمديد</button>'
-      +'<button class="btn btn-sm btn-red" onclick="platSet('+i+',\'suspended\')">⛔ إيقاف</button></div></div>';
+      +'<button class="btn btn-sm btn-red" onclick="platSet('+i+',\'suspended\')">⛔ إيقاف</button></div>'
+      +'<div style="margin-top:8px;border-top:1px dashed #d1d5db;padding-top:6px">'
+      +'<div style="font-size:11px;color:var(--gray);margin-bottom:3px">'+(r.note?'📢 تنبيه ظاهر لمشرف المدرسة منذ '+dt(r.noteAt):'تنبيه لمشرف المدرسة (يظهر له عند دخوله)')+'</div>'
+      +'<textarea id="pn-'+i+'" rows="2" maxlength="300" style="width:100%;padding:6px;border-radius:8px;border:1px solid #d1d5db;font-family:inherit;font-size:12px">'+esc(r.note||PLAT_MSG)+'</textarea>'
+      +'<div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap"><button class="btn btn-sm" style="background:#fef3c7" onclick="platNote('+i+')">📢 إرسال التنبيه</button>'
+      +(r.note?'<button class="btn btn-sm" style="background:#f3f4f6" onclick="platNote('+i+',true)">🧹 إلغاء التنبيه</button>':'')+'</div></div></div>';
   }).join('');
 }
 async function platLoad(){
@@ -3738,6 +3763,17 @@ async function platSet(i,st){
     await withTO(Fs.updateDoc(Fs.doc(db,'schools',r.id),{st:st,until:until}),15000,'timeout');
     r.st=st;r.until=until;platRender();showToast(st==='active'?'✅ تم التفعيل':'⛔ تم الإيقاف');
   }catch(e){err.textContent='تعذّر الحفظ: '+authErrMsg(e);}
+}
+async function platNote(i,clear){
+  const r=platRows[i];if(!r)return;
+  const err=$('plat-err');err.textContent='';
+  const txt=clear?'':String((($('pn-'+i))||{}).value||'').trim().slice(0,300);
+  if(!clear&&!txt){err.textContent='اكتب نص التنبيه أولاً';return;}
+  try{
+    const FB=await window.fbReady,{db,Fs}=FB,at=Date.now();
+    await withTO(Fs.updateDoc(Fs.doc(db,'schools',r.id),{note:txt,noteAt:at}),15000,'timeout');
+    r.note=txt;r.noteAt=at;platRender();showToast(clear?'🧹 أُلغي التنبيه':'📢 أُرسل التنبيه');
+  }catch(e){err.textContent='تعذّر الإرسال: '+authErrMsg(e);}
 }
 async function forgotAdmin(){
   const u=$('au-user').value.trim(),err=m=>{$('au-err').textContent=m;};

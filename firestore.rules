@@ -60,7 +60,7 @@ service cloud.firestore {
     match /schools/{sid} {
 
       // وثيقة المدرسة (الحالة والاشتراك): تُنشأ مرة واحدة «بانتظار التفعيل» مع المشرف الأول،
-      // وحالتها ومدتها يغيّرها مدير المنصة وحده. يقرؤها أعضاء المدرسة (ليعرفوا سبب المنع) ومدير المنصة.
+      // وحالتها ومدتها وتنبيه الرسوم (note) يغيّرها مدير المنصة وحده. يقرؤها أعضاء المدرسة (ليعرفوا سبب المنع) ومدير المنصة.
       allow get: if member(sid) || isPlat();
       allow list: if isPlat();
       allow create: if signedIn() && validSch(sid)
@@ -72,9 +72,11 @@ service cloud.firestore {
         && request.resource.data.n.size() >= 3 && request.resource.data.n.size() <= 80
         && existsAfter(/databases/$(database)/documents/schools/$(sid)/meta/bootstrap);
       allow update: if isPlat()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'until'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'until', 'note', 'noteAt'])
         && request.resource.data.st in ['pending', 'active', 'suspended']
-        && request.resource.data.until is number;
+        && request.resource.data.until is number
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 300))
+        && (!('noteAt' in request.resource.data) || request.resource.data.noteAt is number);
       allow delete: if false;
 
       // إعدادات المدرسة والطاقم: قراءة لكل الطاقم، كتابة للمشرف فقط
