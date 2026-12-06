@@ -4136,7 +4136,7 @@ function waFmt(n){
 function platWa(){let v='';try{v=localStorage.getItem('mr_plat_wa')||'';}catch(e){}return waClean(v)||waClean((CFG.platform||{}).contact);}
 function waUi(){
   const n=platWa(),t=waFmt(n);
-  let h='';if(n){h='https://wa.me/'+n+'?text='+encodeURIComponent('السلام عليكم، بخصوص اشتراك منصة مدرستي'+(window.SCH?' (رمز المدرسة: '+window.SCH+')':''));}
+  let h='';if(n){h='https://wa.me/'+n+'?text='+encodeURIComponent('السلام عليكم، بخصوص اشتراك منصة كشوفي'+(window.SCH?' (رمز المدرسة: '+window.SCH+')':''));}
   [['au-wa','au-wa-n'],['me-wa','me-wa-n']].forEach(p=>{
     const a=$(p[0]);if(!a)return;
     a.style.display=n?'block':'none';
