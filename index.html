@@ -305,8 +305,8 @@ body.syncing main .dash-item,body.syncing main .ctab{pointer-events:auto}
 /* ROLE / AUTH */
 .viewer .admin-only{display:none!important}
 /* نمط المعلم الفردي: إخفاء ما يخص إدارة الطاقم */
-body.solo #tab-schedule,body.solo #tab-satt,body.solo #tab-sweep,body.solo #tab-announce,body.solo #staff-add,
-body.solo .dash-item[data-pg="schedule"],body.solo .dash-item[data-pg="satt"],body.solo .dash-item[data-pg="sweep"],body.solo .dash-item[data-pg="announce"]{display:none!important}
+body.solo #tab-satt,body.solo #tab-sweep,body.solo #tab-announce,body.solo #staff-add,
+body.solo .dash-item[data-pg="satt"],body.solo .dash-item[data-pg="sweep"],body.solo .dash-item[data-pg="announce"]{display:none!important}
 input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
 .chk{display:flex;align-items:center;gap:6px;background:#f0fdf4;border:1.5px solid #d1fae5;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:700;margin:0;cursor:pointer;color:var(--text)}
 .chk-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
@@ -470,7 +470,6 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="tab" id="tab-students" onclick="showPage('students',this)">👥 التلاميذ</div>
     <div class="tab" onclick="showPage('grades',this)">📝 الدرجات</div>
     <div class="tab active" id="tab-att" onclick="showPage('att',this)">✅ الحضور والغياب</div>
-    <div class="tab" onclick="showPage('ranking',this)">🏆 الترتيب</div>
     <div class="tab" onclick="showPage('print',this)">🖨️ الكشوف</div>
     <div class="tab in-menu" id="tab-schedule" onclick="showPage('schedule',this)">🗓️ دوام الطاقم</div>
     <div class="tab admin-only in-menu" id="tab-satt" onclick="showPage('satt',this)">🗂️ غياب الطاقم</div>
@@ -572,6 +571,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="shdr">
       <div class="sh-t">📝 إدخال الدرجات</div>
       <div style="display:flex;gap:6px"><button class="btn btn-sm" id="btn-close-exam" style="display:none;background:#fee2e2;color:#991b1b" onclick="toggleExamClosed()">🔒 إغلاق الامتحان</button>
+      <button class="btn btn-sm" id="btn-gimp" style="display:none;background:#e0f2fe;color:#075985" onclick="openGimp()">📥 استيراد</button>
       <button class="btn btn-green btn-sm" id="btn-save-grades" onclick="saveGrades()">💾 حفظ</button></div>
     </div>
     <div id="exam-closed-note" style="display:none;background:#fef3c7;color:#92400e;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:700;margin-bottom:8px">🔒 هذا الامتحان مغلق، الدرجات للعرض فقط.</div>
@@ -1117,10 +1117,25 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
   </div>
 </div>
 
+<div class="modal-bg" id="modal-gimp">
+  <div class="modal">
+    <h3>📥 استيراد / لصق الدرجات</h3>
+    <div id="gi-for" style="font-size:12px;font-weight:700;color:var(--gd);margin-bottom:6px;line-height:1.7"></div>
+    <div style="font-size:12px;color:#555;line-height:1.8;margin-bottom:8px">انسخ الجدول من Excel أو Google Sheets والصقه هنا، أو اختر ملف Excel (.xlsx) أو CSV.<br><b>الأعمدة:</b> رقم النداء أو الاسم (أو الاثنان معًا) ثم درجات المواد. ضع أسماء المواد في أول سطر، وإن لم تضعها فتؤخذ الأعمدة بترتيب جدول الدرجات.</div>
+    <input type="file" id="gi-file" accept=".xlsx,.csv,.txt,.tsv" onchange="gimpFile(this)" style="margin-bottom:6px;font-size:12px;max-width:100%">
+    <textarea id="gi-text" rows="7" style="width:100%;font-family:inherit;font-size:14px;padding:8px;border:2px solid #e5e7eb;border-radius:10px;box-sizing:border-box" placeholder="رقم النداء&#9;اللغة العربية&#9;الرياضيات&#10;1&#9;42&#9;35&#10;2&#9;38&#9;40" oninput="gimpPreview()"></textarea>
+    <div id="gi-info" style="font-size:12px;line-height:1.8;min-height:20px;margin:6px 0"></div>
+    <div class="modal-footer">
+      <button class="btn btn-green" style="flex:1" id="gi-ok" onclick="gimpApply()" disabled>✅ تطبيق</button>
+      <button class="btn" style="flex:1;background:#f3f4f6" onclick="closeModal('modal-gimp')">إلغاء</button>
+    </div>
+  </div>
+</div>
 <div class="modal-bg" id="modal-bulk">
   <div class="modal">
     <h3 id="bk-title">📋 إضافة قائمة تلاميذ</h3>
     <div style="font-size:12px;color:#555;line-height:1.8;margin-bottom:8px">انسخ الأسماء من Excel أو Word أو واتساب والصقها هنا، <b>سطر لكل تلميذ</b>.<br>يكفي الاسم، ويمكن إضافة (بأي ترتيب): الجنس، الرقم المدرسي، الرقم الوطني، الاسم بالفرنسية. الأعمدة مفصولة بـ Tab (النسخ من Excel) أو فاصلة.</div>
+    <input type="file" accept=".xlsx,.csv,.txt,.tsv" onchange="bulkFile(this)" style="margin-bottom:6px;font-size:12px;max-width:100%">
     <textarea id="bulk-text" rows="8" style="width:100%;font-family:inherit;font-size:14px;padding:8px;border:2px solid #e5e7eb;border-radius:10px;box-sizing:border-box" placeholder="محمد أحمد&#10;فاطمة سالم&#9;أنثى&#9;2026015" oninput="bulkPreview()"></textarea>
     <div class="fr" style="margin-top:8px"><div class="fg"><label>الجنس عند عدم ذكره</label><select id="bulk-g" onchange="bulkPreview()"><option value="ذكر">ذكر</option><option value="أنثى">أنثى</option></select></div></div>
     <label class="chk" style="margin-bottom:6px"><input type="checkbox" id="bulk-upd" checked onchange="bulkPreview()"> حدّث التلاميذ الموجودين (تُملأ الخانات الفارغة فقط، ولا يُغيَّر شيء مكتوب)</label>
@@ -2241,6 +2256,158 @@ function fillNextCall(){
   const nums=(S.students||[]).filter(s=>s.classIdx===ci).map(s=>parseInt(s.callNum)||0);
   document.getElementById('m-callnum').value=(nums.length?Math.max(...nums):0)+1;
 }
+// ===== استيراد الدرجات من Excel أو بالصق جماعي =====
+// ملف .xlsx يُقرأ داخل المتصفح بلا مكتبات (zip + deflate)، أو يُلصق الجدول منسوخًا من Excel/Sheets.
+function giUn(t){return String(t).replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);/gi,(m,n)=>String.fromCharCode(parseInt(n,16))).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');}
+async function xlsxText(buf){
+  const u=new Uint8Array(buf),dv=new DataView(buf),td=new TextDecoder();
+  let e=u.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('ملف Excel غير صالح');
+  const n=dv.getUint16(e+10,true),F={};let p=dv.getUint32(e+16,true);
+  for(let i=0;i<n;i++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    F[td.decode(u.subarray(p+46,p+46+nl))]={meth:meth,csz:csz,lo:lo};p+=46+nl+el+cl;
+  }
+  const rd=async nm=>{
+    const f=F[nm];if(!f)return '';
+    const ln=dv.getUint16(f.lo+26,true),le=dv.getUint16(f.lo+28,true),st=f.lo+30+ln+le,d=u.subarray(st,st+f.csz);
+    if(f.meth===0)return td.decode(d);
+    if(typeof DecompressionStream==='undefined')throw new Error('هذا المتصفح لا يقرأ ملفات Excel: انسخ الجدول والصقه في الخانة');
+    return await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  };
+  const sheets=Object.keys(F).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a,b)=>parseInt(a.replace(/\D+/g,''))-parseInt(b.replace(/\D+/g,'')));
+  if(!sheets.length)throw new Error('لا توجد ورقة في الملف');
+  const sx=await rd('xl/sharedStrings.xml'),ss=[];
+  for(const m of sx.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)){let t='';for(const x of m[1].replace(/<rPh\b[\s\S]*?<\/rPh>/g,'').matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g))t+=giUn(x[1]);ss.push(t);}
+  const xml=await rd(sheets[0]),grid=[];let mr=0;
+  for(const m of xml.matchAll(/<c\b([^>]*?)(\/>|>([\s\S]*?)<\/c>)/g)){
+    const at=m[1],body=m[3]||'',ref=(at.match(/\br="([A-Z]+)(\d+)"/)||[]);if(!ref[1])continue;
+    const ty=(at.match(/\bt="(\w+)"/)||[])[1];let v='';
+    if(ty==='inlineStr'){for(const x of body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g))v+=giUn(x[1]);}
+    else{const x=body.match(/<v>([\s\S]*?)<\/v>/);if(x)v=ty==='s'?(ss[+x[1]]||''):giUn(x[1]);}
+    let ci=0;for(const ch of ref[1])ci=ci*26+(ch.charCodeAt(0)-64);ci--;
+    const ri=+ref[2]-1;(grid[ri]||(grid[ri]=[]))[ci]=String(v).replace(/[\t\r\n]+/g,' ');if(ri>mr)mr=ri;
+  }
+  const out=[];for(let r=0;r<=mr;r++){const row=grid[r]||[];out.push(Array.from(row,x=>x==null?'':x).join('\t'));}
+  while(out.length&&!out[out.length-1].trim())out.pop();
+  return out.join('\n');
+}
+async function readTableFile(f){
+  if(!f)return '';
+  if(/\.xlsx$/i.test(f.name))return await xlsxText(await f.arrayBuffer());
+  if(/\.xls$/i.test(f.name))throw new Error('صيغة xls القديمة غير مدعومة: احفظ الملف بصيغة xlsx أو CSV');
+  return await f.text();
+}
+function giNum(c){
+  let t=String(c==null?'':c).replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[۰-۹]/g,x=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(x)).replace(/[٫,]/g,'.').replace(/\s/g,'');
+  if(!/^\d+(\.\d+)?$/.test(t))return null;
+  return parseFloat(t);
+}
+function gimpRows(text){
+  const L=String(text||'').replace(/[‎‏‪-‮]/g,'').split(/\r?\n/).filter(l=>l.trim()!=='');
+  if(!L.length)return [];
+  const j=L.join('\n'),d=j.indexOf('\t')>=0?'\t':(j.indexOf(';')>=0?';':(j.indexOf('|')>=0?'|':','));
+  return L.map(l=>l.split(d).map(c=>c.trim()));
+}
+// يبني خطة التطبيق: عناصر {id,sub,dom,val} + إحصاءات للمعاينة
+function gimpPlan(text){
+  const rows=gimpRows(text),R={items:[],rows:0,unmatched:[],unknown:[],cols:[],clip:0,badVals:0,skipAbs:0,err:'',blank:!rows.length};
+  if(!rows.length)return R;
+  const subs=getSubs(curGC),stus=getStuByClass(curGC),nm=nrmName;
+  const findSub=h=>{
+    const n=nm(h);if(!n)return null;
+    const pp=String(h).split(DOMSEP);
+    if(pp.length===2){const s2=subs.find(x=>nm(x.name)===nm(pp[0])),d2=s2&&(SUB_DOMS[s2.name]||[]).find(d=>nm(d)===nm(pp[1]));if(d2)return {sub:s2.name,dom:d2};}
+    let s=subs.find(x=>nm(x.name)===n)||subs.find(x=>n.length>=3&&(nm(x.name).includes(n)||n.includes(nm(x.name))));
+    if(s)return {sub:s.name};
+    for(const x of subs){const d=(SUB_DOMS[x.name]||[]).find(dd=>nm(dd)===n);if(d)return {sub:x.name,dom:d};}
+    return null;
+  };
+  const CALLH=/^(رقم النداء|النداء|الرقم|رقم|م|n°|n|no|num)$/i,NAMEH=/^(الاسم|الاسم الكامل|اسم التلميذ|اسم الطالب|التلميذ|التلميذة|الطالب|الطالبة|nom|name)$/i;
+  const r0=rows[0];
+  const hdr=r0.some((c,i)=>c!==''&&(CALLH.test(c)||NAMEH.test(c)||findSub(c)));
+  let callC=-1,nameC=-1,map={},data=rows;
+  if(hdr){
+    data=rows.slice(1);
+    r0.forEach((c,i)=>{
+      if(c==='')return;
+      if(CALLH.test(c)&&callC<0)callC=i;else if(NAMEH.test(c)&&nameC<0)nameC=i;
+      else{const t=findSub(c);if(t)map[i]=t;else if(i>0||(callC<0&&nameC<0))R.unknown.push(c);}
+    });
+    if(callC<0&&nameC<0){if(giNum(data[0]&&data[0][0])!==null)callC=0;else nameC=0;}
+  }else{
+    const a=r0[0],b=r0[1];let st=1;
+    if(giNum(a)!==null&&b!==undefined&&b!==''&&giNum(b)===null){callC=0;nameC=1;st=2;}
+    else if(giNum(a)!==null){callC=0;st=1;}
+    else{nameC=0;st=1;}
+    subs.forEach((s,k)=>{if(st+k<r0.length||data.some(r=>r[st+k]!==undefined&&r[st+k]!==''))map[st+k]={sub:s.name};});
+  }
+  const cols=Object.keys(map).map(Number).sort((x,y)=>x-y);
+  if(!cols.length){R.err='لم أجد أعمدة الدرجات. ضع أسماء المواد في أول سطر (مثل: اللغة العربية، الرياضيات…) أو رتّب الأعمدة بترتيب جدول الدرجات.';return R;}
+  R.cols=cols.map(i=>map[i].dom?map[i].sub+'›'+map[i].dom:map[i].sub);
+  const seen={};
+  data.forEach(r=>{
+    let st=null;
+    if(callC>=0){const n=giNum(r[callC]);if(n!==null)st=stus.find(x=>parseInt(x.callNum)===n)||null;}
+    if(!st&&nameC>=0&&r[nameC]){
+      const q=nm(r[nameC]);st=stus.find(x=>nm(x.name)===q)||null;
+      if(!st&&q.length>=4){const c=stus.filter(x=>{const y=nm(x.name);return y.includes(q)||q.includes(y);});if(c.length===1)st=c[0];}
+    }
+    if(!st){const lab=(nameC>=0&&r[nameC])||(callC>=0&&r[callC])||'';if(lab||cols.some(i=>r[i]))R.unmatched.push(lab||'—');return;}
+    R.rows++;
+    if(isExAbs(st.id,curEx)){R.skipAbs++;return;}
+    cols.forEach(i=>{
+      const c=r[i];if(c===undefined||c===''||c==='-')return;
+      const v=giNum(c);
+      if(v===null){if(!/^(غ|غائب|غائبة|abs|abs\.|absent)$/i.test(c))R.badVals++;return;}
+      const t=map[i],mx=getCoeff(t.sub,curGC);if(v>mx)R.clip++;
+      const key=st.id+'|'+t.sub+'|'+(t.dom||'');
+      if(seen[key]!==undefined)R.items[seen[key]].val=v;else{seen[key]=R.items.length;R.items.push({id:st.id,sub:t.sub,dom:t.dom||'',val:v});}
+    });
+  });
+  return R;
+}
+let giPlan=null;
+function openGimp(){
+  if(viewingYear||!canGrade(curGC)||examIsClosed(curEx)){showToast('⚠️ لا يمكن تدوين الدرجات هنا');return;}
+  $('gi-text').value='';$('gi-file').value='';$('gi-info').innerHTML='';$('gi-ok').disabled=true;giPlan=null;
+  $('gi-for').textContent='القسم: '+(S.classes[curGC]||'')+' — '+['الامتحان الأول','الامتحان الثاني','الامتحان الثالث'][curEx-1]+' — الدرجات القصوى: '+getSubs(curGC).map(x=>x.name+' '+x.coeff[levOf(curGC)]).join('، ');
+  openModal('modal-gimp');
+}
+function gimpPreview(){
+  const R=giPlan=gimpPlan($('gi-text').value),box=$('gi-info');
+  $('gi-ok').disabled=true;
+  if(R.blank){box.innerHTML='';return;}
+  if(R.err){box.innerHTML='<span style="color:#991b1b">⚠️ '+esc(R.err)+'</span>';return;}
+  let h='<div>✅ <b>'+R.rows+'</b> تلميذًا مطابقًا — <b>'+R.items.length+'</b> درجة جاهزة للتدوين</div><div style="color:#555">الأعمدة: '+R.cols.map(esc).join('، ')+'</div>';
+  if(R.unmatched.length)h+='<div style="color:#b45309">⚠️ لم يُطابَق في هذا القسم ('+R.unmatched.length+'): '+R.unmatched.slice(0,6).map(esc).join('، ')+(R.unmatched.length>6?'…':'')+' — تُتجاهل أسطرهم.</div>';
+  if(R.unknown.length)h+='<div style="color:#b45309">⚠️ أعمدة غير معروفة تُتجاهل: '+R.unknown.slice(0,5).map(esc).join('، ')+'</div>';
+  if(R.clip)h+='<div style="color:#b45309">⚠️ '+R.clip+' درجة أكبر من درجة المادة القصوى، ستُخفَّض إليها.</div>';
+  if(R.badVals)h+='<div style="color:#b45309">⚠️ '+R.badVals+' خانة ليست رقمًا وستُتجاهل.</div>';
+  if(R.skipAbs)h+='<div style="color:#555">ℹ️ '+R.skipAbs+' تلميذ مسجّل غائبًا عن هذا الامتحان فتُتجاهل درجاتهم.</div>';
+  h+='<div style="color:#555">ما يوجد في الجدول من درجات لهؤلاء في الأعمدة المستوردة يُستبدل بالجديد.</div>';
+  box.innerHTML=h;$('gi-ok').disabled=!R.items.length;
+}
+async function gimpFile(inp){
+  try{const t=await readTableFile(inp.files[0]);$('gi-text').value=t;gimpPreview();}
+  catch(e){$('gi-info').innerHTML='<span style="color:#991b1b">⚠️ '+esc((e&&e.message)||'تعذّرت قراءة الملف')+'</span>';}
+}
+function gimpApply(){
+  const R=giPlan;if(!R||!R.items.length)return;
+  if(viewingYear||!canGrade(curGC)||examIsClosed(curEx)){showToast('⚠️ لا يمكن تدوين الدرجات هنا');return;}
+  let n=0;
+  R.items.forEach(it=>{
+    if(it.dom){if(setD(it.id,curEx,it.sub,it.dom,it.val)!==false)n++;}
+    else{setG(it.id,curEx,it.sub,it.val);n++;}
+  });
+  sv();closeModal('modal-gimp');renderGrades();updateStats();showToast('✅ طُبّقت '+n+' درجة');
+}
+async function bulkFile(inp){
+  try{const t=await readTableFile(inp.files[0]);$('bulk-text').value=t;bulkPreview();}
+  catch(e){showToast('⚠️ '+((e&&e.message)||'تعذّرت قراءة الملف'));}
+}
+
 // ===== إضافة قائمة تلاميذ بالصق (وتحديث بيانات الموجودين) =====
 const BULK_MAX=150;
 function nrmName(x){return String(x||'').replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLowerCase();}
@@ -2583,6 +2750,7 @@ function renderGrades(){
   const cbn=document.getElementById('exam-closed-note');
   if(cbn)cbn.style.display=examIsClosed(curEx)?'block':'none';
   const sbtn=document.getElementById('btn-save-grades');if(sbtn)sbtn.style.display=(canGrade(curGC)&&!examIsClosed(curEx))?'':'none';
+  const gb=document.getElementById('btn-gimp');if(gb)gb.style.display=(canGrade(curGC)&&!examIsClosed(curEx))?'':'none';
   const stus=getStuByClass(curGC);
   const subs=getSubs(curGC);
   if(!stus.length){wrap.innerHTML='<div class="empty">لا يوجد طلاب</div>';return;}
@@ -3731,7 +3899,8 @@ async function enterApp(user,fast){
   document.body.classList.toggle('solo',solo);
   window.SOLO_NAME=sub?sub.n:'';
   try{const d=document.querySelector('.dash-item[data-pg="staff"] b');if(d){d.dataset.o=d.dataset.o||d.textContent;d.textContent=solo?'حسابي وأقسامي':d.dataset.o;}}catch(e){}
-  if(solo&&nr==='admin')setTimeout(soloFirst,900);
+  try{[['#tab-schedule',null,solo?'🗓️ أيام دوامي':'🗓️ دوام الطاقم'],['.dash-item[data-pg="schedule"] b',null,solo?'أيام دوامي':'جدول الطاقم']].forEach(a=>{const e=document.querySelector(a[0]);if(e)e.textContent=a[2];});}catch(e){}
+  if(solo&&nr==='admin'){setTimeout(soloFirst,900);setTimeout(soloInit,1200);}
   if(fast&&role===nr&&meId===(nid||null)){
     // الدور لم يتغير: نحدّث الشاشة الحالية دون إعادة التنقل
     endSync();checkSession();updateHdr();refreshAll();prepSyncSoon(1500);
@@ -3747,6 +3916,12 @@ function soloFirst(){
   $('solo-name').value='';
   openModal('modal-solo');
 }
+// أيام الدوام الافتراضية للمعلم الفردي: من الاثنين إلى الجمعة (تُضبط مرة واحدة ثم يعدّلها كما يشاء)
+function soloInit(){
+  if(!SOLO||role!=='admin'||!isAdmin||viewingYear||!S.schedule||S.schedule.sd)return;
+  S.schedule.workDays=[1,2,3,4,5];S.schedule.sd=1;
+  sv();try{renderSchedule();renderTT();}catch(e){}
+}
 function saveSolo(){
   const name=$('solo-name').value.trim();
   const ch=Array.from(document.querySelectorAll('#solo-cls input:checked')).map(x=>Number(x.value)).sort((a,b)=>a-b);
@@ -3755,6 +3930,7 @@ function saveSolo(){
   const sc=$('solo-school').value.trim();
   if(sc)S.school=sc;
   if(!S.staff)S.staff=[];
+  if(S.schedule&&!S.schedule.sd){S.schedule.workDays=[1,2,3,4,5];S.schedule.sd=1;}
   S.staff.push({id:Date.now(),name:name,role:$('solo-role').value,lang:$('solo-lang').value,assign:'fixed',classIdxs:ch,nni:'',fin:'',phone:'',extra:[]});
   curSC=curGC=curAC=curRkC=curPrC=ch[0];
   sv();closeModal('modal-solo');setRole('admin',null);showToast('✅ مرحباً بك');
