@@ -315,6 +315,10 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
 .auth-title{font-size:17px;font-weight:800;color:var(--gd);text-align:center;margin-bottom:6px}
 .auth-sub{font-size:12px;color:var(--gray);text-align:center;margin-bottom:14px;line-height:1.8}
 .auth-err{color:var(--red);font-size:12px;font-weight:700;min-height:16px;margin-top:4px;text-align:center}
+.au-tiles{display:none;gap:10px;margin:6px 0 10px}.au-tiles.c2{grid-template-columns:1fr 1fr}.au-tiles.c3{grid-template-columns:1fr 1fr 1fr}
+.au-tile{aspect-ratio:1/1;border:2px solid #d1d5db;background:#f9fafb;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;font-family:inherit;color:var(--gd);padding:6px;min-width:0}
+.au-tile span{font-size:30px;line-height:1}.au-tile b{font-size:13px}.au-tile small{font-size:10px;color:var(--gray);font-weight:500;text-align:center;line-height:1.3}
+.au-tile:active{background:#ecfdf5;border-color:var(--gm)}.au-tile.plat{border-color:#f59e0b;background:#fffbeb}
 .auth-btn{background:rgba(255,255,255,.2);color:white;border:none;border-radius:20px;padding:3px 10px;font-family:Arial,Tahoma,sans-serif;font-size:10px;font-weight:700;cursor:pointer;margin-top:4px}
 .bfr{background:#dbeafe;color:#1e40af}.bdu{background:#fef3c7;color:#92400e}
 /* SCHEDULE */
@@ -1142,9 +1146,14 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
 
 <div class="auth-overlay" id="auth-overlay">
   <div class="auth-box">
-    <img id="au-logo" class="auth-logo" alt="">
+    <img id="au-logo" class="auth-logo" alt="" onclick="authLogoTap()">
     <div class="auth-title" id="au-title"></div>
     <div class="auth-sub" id="au-sub"></div>
+    <div class="au-tiles" id="au-tiles">
+      <button class="au-tile plat" id="tile-plat" style="display:none" onclick="authPick('plat')"><span>🛡️</span><b>مدير المنصة</b></button>
+      <button class="au-tile" onclick="authPick('school')"><span>🏫</span><b>مدرسة</b><small>مدير المدرسة وطاقمها</small></button>
+      <button class="au-tile" onclick="authPick('teacher')"><span>👤</span><b>معلم</b><small>حساب معلم مستقل</small></button>
+    </div>
     <div id="au-fields">
       <div class="fg" id="au-sch-wrap" style="margin-bottom:8px"><label id="au-sch-lbl">رمز المدرسة</label><input id="au-sch" dir="ltr" autocomplete="off" autocapitalize="off" placeholder="مثال: ecole-kankossa4"></div>
       <div class="fg" id="au-sname-wrap" style="margin-bottom:8px"><label>اسم المدرسة</label><input id="au-sname" autocomplete="off" placeholder="مثال: مدرسة كنكوصة 4 الابتدائية"></div>
@@ -1160,6 +1169,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <button class="btn btn-sm" id="au-setup-link" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="showAuth('setup','','solo')">معلم جديد؟ أنشئ حسابك على المنصة</button>
     <button class="btn btn-sm" id="au-school-link" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="showAuth('setup','','school')">مدير مدرسة؟ أنشئ حساب مدرسة (مدير ومعلمون)</button>
     <button class="btn btn-sm" id="au-login-link" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="showAuth('login')">لديك حساب؟ تسجيل الدخول</button>
+    <button class="btn btn-sm" id="au-back" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="authPick('')">⬅ تغيير نوع الحساب</button>
   </div>
 </div>
 
@@ -3576,7 +3586,7 @@ function randSalt(){
 // ============ AUTH (المشرف والمعلمون) ============
 const $=id=>document.getElementById(id);
 const SESSION_KEY='mr_session_v2';
-let role='none',meId=null,authMode='login',authKind='solo',SOLO=false;   // SOLO: حساب معلم فردي (مشرف + معلم في آن واحد)
+let role='none',meId=null,authMode='login',authKind='solo',SOLO=false,authTile='',logoTaps=0;   // SOLO: حساب معلم فردي (مشرف + معلم في آن واحد)
 
 function isDirRec(st){return !!st&&st.role==='مدير المدرسة';}
 function soloMe(){return SOLO?((S.staff||[]).find(x=>!isDirRec(x)&&(x.classIdxs||[]).length)||null):null;}
@@ -3672,6 +3682,7 @@ async function enterApp(user,fast){
     let isPlat=false;
     try{isPlat=(await withTO(Fs.getDoc(Fs.doc(db,'plat',user.uid)),8000,'timeout')).exists();}catch(e2){}
     window.IS_PLAT=isPlat;
+    if(isPlat){try{localStorage.setItem('mr_plat_dev','1');}catch(e){}}
     const toPlat=()=>{if(fast){endSync();setRole('none');}hideAuth();openPlat(true);};
     if(isPlat){toPlat();return;}   // حساب مدير المنصة منفصل عن المدارس: يفتح اللوحة دائماً ولا يدخل أي مدرسة
     if(!window.SCH||!fast){
@@ -3744,11 +3755,19 @@ function checkSession(){
   }
   return true;
 }
+// ===== اختيار نوع الحساب: مدير المنصة (يظهر لصاحبه فقط) / مدرسة / معلم =====
+try{authTile=localStorage.getItem('mr_tile')||'';}catch(e){}
+function platTileOk(){try{return location.hash==='#plat'||localStorage.getItem('mr_plat_dev')==='1';}catch(e){return false;}}
+function authLogoTap(){logoTaps++;if(logoTaps>=5){logoTaps=0;try{localStorage.setItem('mr_plat_dev','1');}catch(e){}if(authMode==='login'&&!authTile)showAuth('login');}}
+function authPick(t){authTile=t;try{localStorage.setItem('mr_tile',t);}catch(e){}showAuth('login');}
 function showAuth(mode,msg,kind){
   authMode=mode;
   const setup=mode==='setup',retry=mode==='retry';
-  if(setup&&kind)authKind=kind;
+  if(setup&&kind){authKind=kind;authTile=kind==='school'?'school':'teacher';}
+  const pl=platTileOk();
+  if(!setup&&authTile==='plat'&&!pl)authTile='';
   const solo=setup&&authKind==='solo';
+  const pick=(mode==='login'&&!authTile),T=setup?(solo?'teacher':'school'):authTile;
   SOLO=false;try{document.body.classList.remove('solo');}catch(e){}
   $('auth-overlay').style.display='flex';
   try{$('sub-note').style.display='none';}catch(e){}
@@ -3758,23 +3777,28 @@ function showAuth(mode,msg,kind){
   $('au-login-link').style.display=setup?'':'none';
   $('au-sname').value='';$('au-sname-wrap').style.display=setup?'flex':'none';
   $('au-err').textContent=msg||'';
-  $('au-fields').style.display=retry?'none':'block';
+  $('au-tiles').style.display=pick?'grid':'none';$('au-tiles').className='au-tiles '+(pl?'c3':'c2');$('tile-plat').style.display=pl?'':'none';
+  $('au-fields').style.display=(retry||pick)?'none':'block';
   $('au-confirm-wrap').style.display=setup?'flex':'none';
   $('au-code-wrap').style.display=setup?'flex':'none';
-  $('au-sch-wrap').style.display=solo?'none':'flex';
-  $('au-school-link').style.display=(!setup&&!retry)?'':'none';
-  $('au-submit').style.display=retry?'none':'';
+  $('au-sch-wrap').style.display=(solo||(!setup&&T!=='school'))?'none':'flex';
+  $('au-school-link').style.display=(!setup&&!retry&&!pick&&T==='school')?'':'none';
+  $('au-back').style.display=(!setup&&!retry&&!pick)?'':'none';
+  $('au-submit').style.display=(retry||pick)?'none':'';
   $('au-retry').style.display=retry?'':'none';
-  $('au-forgot').style.display=(!setup&&!retry)?'':'none';
-  $('au-setup-link').style.display=(!setup&&!retry)?'':'none';
-  $('au-user-lbl').textContent=setup?(solo?'بريدك الإلكتروني':'بريدك الإلكتروني (مشرف المدرسة)'):'اسم المستخدم أو البريد الإلكتروني';
-  $('au-title').textContent=setup?(solo?'إنشاء حساب معلم':'إنشاء حساب مدرسة'):retry?'تعذّر الاتصال':'تسجيل الدخول';
+  $('au-forgot').style.display=(!setup&&!retry&&!pick)?'':'none';
+  $('au-setup-link').style.display=(!setup&&!retry&&!pick&&T==='teacher')?'':'none';
+  $('au-user-lbl').textContent=setup?(solo?'بريدك الإلكتروني':'بريدك الإلكتروني (مشرف المدرسة)'):(T==='plat'?'بريد مدير المنصة':T==='teacher'?'بريدك الإلكتروني':'اسم المستخدم أو البريد الإلكتروني');
+  $('au-title').textContent=setup?(solo?'إنشاء حساب معلم':'إنشاء حساب مدرسة'):retry?'تعذّر الاتصال':pick?'اختر نوع حسابك':T==='plat'?'🛡️ مدير المنصة':T==='teacher'?'👤 دخول المعلم':'🏫 دخول المدرسة';
   $('au-sub').innerHTML=solo
     ?'أنشئ حسابك ببريدك الإلكتروني وكلمة مرور قوية، ثم أدر أقسامك وتلاميذك ودرجاتك وغيابك ودفتر تحضيرك وحدك. بياناتك خاصة بك. <b>يُفعَّل حسابك بعد دفع الاشتراك.</b>'
     :setup
     ?'اختر رمزاً قصيراً لمدرستك، وأدخل بريدك الحقيقي وكلمة مرور قوية. تصير مشرف المدرسة وتنشئ حسابات معلميك، وبيانات مدرستك خاصة بها وحدها.<br><b>احفظ رمز المدرسة وكلمة المرور جيداً.</b>'
     :retry
     ?'تعذّر الاتصال بالسحابة ولا توجد نسخة محفوظة على هذا الهاتف. تحقق من الإنترنت وأعد المحاولة.'
+    :pick?'مدرسة: مدير المدرسة وطاقمها. معلم: حساب معلم مستقل يدير أقسامه وحده.'
+    :T==='plat'?'ادخل ببريد حساب مدير المنصة وكلمة مروره.'
+    :T==='teacher'?'ادخل ببريدك الإلكتروني وكلمة المرور.'
     :'أدخل رمز مدرستك واسم المستخدم وكلمة المرور (أو بريدك إن كنت مشرف المدرسة).';
   $('au-submit').textContent=setup?(solo?'إنشاء الحساب':'إنشاء المدرسة'):'دخول';
 }
@@ -3963,10 +3987,15 @@ async function submitAuth(){
       await enterApp(cr.user);
     }else{
       if(!user||!pass){err('أدخل اسم المستخدم وكلمة المرور');return;}
+      if(user.indexOf('@')<0&&authTile!=='school'){err(authTile==='plat'?'اكتب بريد مدير المنصة':'اكتب بريدك الإلكتروني');return;}
       err('⏳ جاري الدخول...');
       const sch=normSch($('au-sch').value);
       if(user.indexOf('@')<0&&!okSch(sch)){err('اكتب رمز المدرسة الصحيح');return;}
       const cr=await fbLogin(user,pass,sch);
+      if(authTile==='plat'){
+        let isP=false;try{isP=(await Fs.getDoc(Fs.doc(db,'plat',cr.user.uid))).exists();}catch(e){}
+        if(!isP){try{await Au.signOut(FB.auth);}catch(e){}err('هذا الحساب ليس حساب مدير المنصة. ادخل من مربع «معلم» أو «مدرسة».');return;}
+      }
       err('');
       await enterApp(cr.user);
     }
