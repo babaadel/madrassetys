@@ -90,15 +90,25 @@ service cloud.firestore {
       // وحالتها ومدتها وتنبيه الرسوم (note) يغيّرها مدير المنصة وحده. يقرؤها أعضاء المدرسة (ليعرفوا سبب المنع) ومدير المنصة.
       allow get: if member(sid) || isPlat();
       allow list: if isPlat();
+      // نمط المكتب: مدير المنصة وحده ينشئ «عميلاً» (مدرسة فردية مفعّلة فوراً، حقل o = معرّف حسابه، وc اسم المعلم وw الولاية وd المقاطعة).
+      // أي مستخدم آخر لا يستطيع إلا الإنشاء «بانتظار التفعيل» بلا حقل o.
       allow create: if signedIn() && validSch(sid)
-        && request.resource.data.keys().hasOnly(['t', 'st', 'n', 'until', 'm', 'e'])
+        && request.resource.data.keys().hasOnly(['t', 'st', 'n', 'until', 'm', 'e', 'o', 'c', 'w', 'd'])
         && request.resource.data.t is number
         && (!('m' in request.resource.data) || request.resource.data.m in ['solo', 'school'])
         && (!('e' in request.resource.data) || (request.resource.data.e is string && request.resource.data.e.size() <= 120))
-        && request.resource.data.st == 'pending'
+        && (!('c' in request.resource.data) || (request.resource.data.c is string && request.resource.data.c.size() <= 60))
+        && (!('w' in request.resource.data) || (request.resource.data.w is string && request.resource.data.w.size() <= 40))
+        && (!('d' in request.resource.data) || (request.resource.data.d is string && request.resource.data.d.size() <= 60))
         && request.resource.data.until == 0
         && request.resource.data.n is string
         && request.resource.data.n.size() >= 3 && request.resource.data.n.size() <= 80
+        && (
+          (request.resource.data.st == 'pending' && !('o' in request.resource.data))
+          || (isPlat() && request.resource.data.st == 'active'
+              && request.resource.data.m == 'solo'
+              && ('o' in request.resource.data) && request.resource.data.o == request.auth.uid)
+        )
         && existsAfter(/databases/$(database)/documents/schools/$(sid)/meta/bootstrap);
       allow update: if isPlat()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'until', 'note', 'noteAt'])
@@ -167,7 +177,8 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['code', 'uid'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.code is string
-          && (!exists(/databases/$(database)/documents/platform/invite)
+          && (isPlat()
+              || !exists(/databases/$(database)/documents/platform/invite)
               || request.resource.data.code == get(/databases/$(database)/documents/platform/invite).data.code);
       }
 
