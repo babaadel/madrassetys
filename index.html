@@ -552,7 +552,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
   <div class="card">
     <div class="shdr">
       <div class="sh-t">👥 قائمة الطلاب</div>
-      <div style="display:flex;gap:6px"><button class="btn btn-sm" style="background:#e0f2fe;color:#075985" onclick="openBulk()">📋 لصق قائمة</button><button class="btn btn-green btn-sm" onclick="addStuClick()">+ إضافة</button></div>
+      <div style="display:flex;gap:6px"><button class="btn btn-sm" style="background:#e0f2fe;color:#075985" onclick="openBulk()">📋 لصق قائمة</button><button class="btn btn-sm" id="btn-bdel" style="background:#fee2e2;color:#991b1b" onclick="openBdel()">🗑️ حذف جماعي</button><button class="btn btn-green btn-sm" onclick="addStuClick()">+ إضافة</button></div>
     </div>
     <input class="stu-q" id="stu-q" placeholder="🔍 ابحث عن تلميذ بالاسم أو الرقم في كل الأقسام" oninput="renderStuTable()" autocomplete="off">
     <div class="ctabs" id="stu-ctabs"></div>
@@ -617,6 +617,14 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <div class="etab" onclick="selPrOrient('l',this)">🖼️ طباعة أفقية (خلايا أوسع)</div>
     </div>
     <div class="ctabs" id="pr-ctabs"></div>
+    <details class="res-box" id="sg-box">
+      <summary>✍️ اسما المعلم والمدير في خانة التوقيع</summary>
+      <div style="font-size:12px;color:#666;margin:6px 0">اختياري: يظهر الاسم أسفل «المعلم / المعلمة» و«المدير» في الكشف الفردي وكشف القسم. إن تركتَ الخانة فارغة أُخذ الاسم من الطاقم تلقائيًا.</div>
+      <label class="chk" style="margin-bottom:4px"><input type="checkbox" id="sg-t" onchange="signSave()"> طباعة اسم المعلم</label>
+      <input id="sg-tn" placeholder="اسم المعلم (اختياري)" oninput="signSave()" style="width:100%;box-sizing:border-box;padding:8px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit;margin-bottom:8px">
+      <label class="chk" style="margin-bottom:4px"><input type="checkbox" id="sg-d" onchange="signSave()"> طباعة اسم المدير</label>
+      <input id="sg-dn" placeholder="اسم المدير (اختياري)" oninput="signSave()" style="width:100%;box-sizing:border-box;padding:8px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit">
+    </details>
     <div class="fg" id="pr-stu-wrap" style="margin-top:8px"><label>الطالب</label><select id="pr-stu"></select></div>
     <details class="res-box" id="res-box">
       <summary>✅ عمود النتيجة <small id="res-sum"></small></summary>
@@ -1128,6 +1136,24 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="modal-footer">
       <button class="btn btn-green" style="flex:1" id="gi-ok" onclick="gimpApply()" disabled>✅ تطبيق</button>
       <button class="btn" style="flex:1;background:#f3f4f6" onclick="closeModal('modal-gimp')">إلغاء</button>
+    </div>
+  </div>
+</div>
+<div class="modal-bg" id="modal-bdel">
+  <div class="modal">
+    <h3>🗑️ حذف جماعي للتلاميذ</h3>
+    <div id="bd-for" style="font-size:12px;font-weight:700;color:var(--gd);margin-bottom:6px"></div>
+    <div style="font-size:12px;color:#555;line-height:1.8;margin-bottom:6px">حدّد التلاميذ المراد حذفهم (مع درجاتهم). مفيد إن أخطأت في قائمة مستوردة.</div>
+    <div class="btn-group" style="margin-bottom:6px;flex-wrap:wrap">
+      <button class="btn btn-sm" style="background:#e0f2fe;color:#075985" onclick="bdelPick('all')">☑️ تحديد الكل</button>
+      <button class="btn btn-sm" style="background:#e5e7eb" onclick="bdelPick('none')">◻️ إلغاء التحديد</button>
+      <button class="btn btn-sm" id="bd-last" style="background:#fef3c7;color:#92400e;display:none" onclick="bdelPick('last')"></button>
+    </div>
+    <div id="bd-list" style="max-height:42vh;overflow:auto;border:1px solid #e5e7eb;border-radius:10px;padding:4px 8px"></div>
+    <div id="bd-n" style="font-size:12px;font-weight:700;margin:8px 0 2px"></div>
+    <div class="modal-footer">
+      <button class="btn btn-red" style="flex:1" id="bd-ok" onclick="bdelApply()" disabled>🗑️ حذف المحدَّد</button>
+      <button class="btn" style="flex:1;background:#f3f4f6" onclick="closeModal('modal-bdel')">إلغاء</button>
     </div>
   </div>
 </div>
@@ -2521,6 +2547,7 @@ function bulkSave(){
     S.students.push(rec);dirty.stu[rec.id]=JSON.parse(JSON.stringify(rec));
   });
   pl.upd.forEach(u=>{Object.assign(u.stu,u.ch);dirty.stu[u.stu.id]=JSON.parse(JSON.stringify(u.stu));});
+  try{localStorage.setItem('mr_lastimp_v1',JSON.stringify({ci:pl.ci,ids:pl.ok.map((r,i)=>base+i),t:Date.now()}));}catch(e){}
   logEvent({k:'__imp',c:pl.ci,a:pl.ok.length,u:pl.upd.length});
   sv(true);mkAllCtabs();
   setTimeout(()=>{renderStuTable();updateStats();},50);
@@ -2607,6 +2634,51 @@ function deleteStu(id){
   if(S.grades)delete S.grades[id];
   dirty.stu[id]=null;
   sv(true);renderStuTable();updateStats();
+}
+// ---- حذف جماعي للتلاميذ (مثلًا بعد استيراد قائمة خاطئة) ----
+let bdelSel=new Set();
+function bdelLast(){
+  try{const o=JSON.parse(localStorage.getItem('mr_lastimp_v1')||'null');
+    if(!o||o.ci!==curSC)return [];
+    const have=new Set((S.students||[]).filter(x=>x.classIdx===curSC).map(x=>x.id));
+    return (o.ids||[]).filter(id=>have.has(id));}catch(e){return [];}
+}
+function openBdel(){
+  if(viewingYear)return;
+  if(!canEdit(curSC)){showToast('⚠️ هذا القسم غير مسند إليك');return;}
+  bdelSel=new Set();bdelRender();openModal('modal-bdel');
+}
+function bdelRender(){
+  const list=getStuByClass(curSC),last=bdelLast();
+  $('bd-for').textContent='القسم: '+(S.classes[curSC]||'')+' — '+list.length+' تلميذًا';
+  $('bd-last').style.display=last.length?'':'none';$('bd-last').textContent='↩️ ما أُضيف في آخر استيراد ('+last.length+')';
+  $('bd-list').innerHTML=list.length?list.map(x=>'<label class="chk" style="display:flex;gap:8px;align-items:center;padding:5px 4px;border-bottom:1px solid #f1f5f9"><input type="checkbox" '+(bdelSel.has(x.id)?'checked ':'')+'onchange="bdelTog('+x.id+',this.checked)"><span style="min-width:28px;color:#666">'+esc(x.callNum||'—')+'</span><span>'+esc(x.name)+'</span></label>').join(''):'<div class="empty">لا يوجد تلاميذ في هذا القسم</div>';
+  bdelCount();
+}
+function bdelTog(id,on){if(on)bdelSel.add(id);else bdelSel.delete(id);bdelCount();}
+function bdelCount(){const n=bdelSel.size;$('bd-n').textContent=n?('المحدَّد: '+n):'لم يُحدَّد أحد';$('bd-ok').disabled=!n;$('bd-ok').textContent='🗑️ حذف '+(n||'')+(n?' تلميذًا':'المحدَّد');}
+function bdelPick(mode){
+  const list=getStuByClass(curSC);
+  if(mode==='all')bdelSel=new Set(list.map(x=>x.id));
+  else if(mode==='none')bdelSel=new Set();
+  else if(mode==='last')bdelSel=new Set(bdelLast());
+  bdelRender();
+}
+function bdelApply(){
+  if(viewingYear||!canEdit(curSC)||!bdelSel.size)return;
+  const ids=[...bdelSel].filter(id=>{const x=(S.students||[]).find(z=>z.id===id);return x&&x.classIdx===curSC;});
+  if(!ids.length)return;
+  const all=ids.length===getStuByClass(curSC).length;
+  if(!confirm('حذف '+ids.length+' تلميذًا'+(all?' (كل تلاميذ القسم)':'')+' من «'+(S.classes[curSC]||'')+'» نهائيًا مع درجاتهم؟\nلا يمكن التراجع عن الحذف.'))return;
+  ids.forEach(id=>{
+    const gone=S.students.find(x=>x.id===id);if(!gone)return;
+    logEvent({k:'__del',s:id,n:gone.name,c:gone.classIdx});
+    if(S.grades)delete S.grades[id];
+    dirty.stu[id]=null;
+  });
+  const set=new Set(ids);S.students=S.students.filter(x=>!set.has(x.id));
+  sv(true);closeModal('modal-bdel');renderStuTable();updateStats();
+  showToast('🗑️ حُذف '+ids.length+' تلميذًا');
 }
 function getStuByClass(ci){return (S.students||[]).filter(s=>s.classIdx===ci).sort((a,b)=>parseInt(a.callNum||0)-parseInt(b.callNum||0));}
 function genderCounts(list){const f=list.filter(x=>x.gender==='أنثى').length;return {m:list.length-f,f,t:list.length};}
@@ -3146,13 +3218,30 @@ function buildBulletin(stu,ci,exam,rank,pgend){
       ${rows}
 
     </table>
-    <div class="bul-sign"><div>المعلم / المعلمة:</div><div>المدير:</div></div>
+    ${signHtml(ci)}
   </div>`;
 }
 
 // ============ KASHF - الكشف الرسمي العمودي ============
 function selPrExam(n,el){curPrEx=n;document.querySelectorAll('#pr-exams .etab').forEach(e=>e.classList.remove('active'));el.classList.add('active');renderResSel();}
 
+// أسماء المعلم والمدير في خانة التوقيع بالكشوف (اختيارية، تُحفظ على هذا الجهاز)
+function signPrefs(){try{return JSON.parse(localStorage.getItem('mr_sign_v1')||'{}')||{};}catch(e){return {};}}
+function signNames(ci){
+  const p=signPrefs(),o={t:'',d:''};
+  if(p.t)o.t=String(p.tn||'').trim()||(S.staff||[]).filter(x=>!isDirRec(x)&&(x.classIdxs||[]).includes(ci)).map(x=>x.name).join('، ');
+  if(p.d){const dr=(S.staff||[]).find(isDirRec);o.d=String(p.dn||'').trim()||(dr?dr.name:'');}
+  return o;
+}
+function signHtml(ci){const n=signNames(ci);return '<div class="bul-sign"><div>المعلم / المعلمة:'+(n.t?'<br><span style="font-weight:700">'+esc(n.t)+'</span>':'')+'</div><div>المدير:'+(n.d?'<br><span style="font-weight:700">'+esc(n.d)+'</span>':'')+'</div></div>';}
+function signSave(){
+  const o={t:$('sg-t').checked,d:$('sg-d').checked,tn:$('sg-tn').value,dn:$('sg-dn').value};
+  try{localStorage.setItem('mr_sign_v1',JSON.stringify(o));}catch(e){}
+}
+function signInit(){
+  const p=signPrefs();
+  if($('sg-t')){$('sg-t').checked=!!p.t;$('sg-d').checked=!!p.d;$('sg-tn').value=p.tn||'';$('sg-dn').value=p.dn||'';}
+}
 function bulHeader(ci,examTitle,ttl){
   return `<div class="bul-top">
       <div class="bul-side">
@@ -3248,7 +3337,7 @@ function buildKashf(ci,exam){
       ${(pass+fail+work)?`<div>الناجحون: <b class="ok">${pass}</b></div><div>الراسبون: <b class="no">${fail}</b></div>${work?`<div>مزيد من العمل: <b class="wk">${work}</b></div>`:''}<div>نسبة النجاح: <b>${total?Math.round(pass/total*100):0}%</b></div>`:''}
     </div>`;
   const tbl=(rs,withHead)=>`<div class="bul-wrap"><table class="bul-cls"><colgroup>${cols}</colgroup>${withHead?`<thead>${head}</thead>`:''}<tbody>${rs.map(r=>r.html).join('')}</tbody></table></div>`;
-  const sign='<div class="bul-sign"><div>المعلم / المعلمة:</div><div>المدير:</div></div>';
+  const sign=signHtml(ci);
   return pages.map((pg,pi)=>`<div class="bul bulc kp${prOrient==='l'?' kl':''}${pi<pages.length-1?' kfull':''}">${pi===0?bulHeader(ci,examTitle)+info:''}${tbl(pg.rs,pi===0)}${pi===pages.length-1?sign:''}<div class="kp-no">صفحة ${pi+1} من ${pages.length}</div></div>`).join('');
 }
 
@@ -4544,6 +4633,7 @@ function showPage(name,el){
     if(name==='students')renderStuTable();
     if(name==='grades')renderGrades();
     if(name==='ranking')renderRanking();
+    if(name==='print')signInit();
     if(name==='staff'){renderStaff();if(isAdmin)loadSeen();}
     if(name==='setup')renderSetup();
     if(name==='schedule')renderSchedule();
