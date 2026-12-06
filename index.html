@@ -305,6 +305,10 @@ body.syncing main .dash-item,body.syncing main .ctab{pointer-events:auto}
 /* ROLE / AUTH */
 .viewer .admin-only{display:none!important}
 /* نمط المعلم الفردي: إخفاء ما يخص إدارة الطاقم */
+/* نمط «الامتحانات والكشوف» (config.js: focus:'exams'): يُخفي كل ما ليس التلاميذ والدرجات (الامتحانات الثلاثة) والكشوف المطبوعة */
+body.focus #tab-tdocs,body.focus #tab-att,body.focus #tab-schedule,body.focus #tab-satt,body.focus #tab-timetable,body.focus #tab-prep,body.focus #tab-sweep,body.focus #tab-library,body.focus #tab-risk,body.focus #tab-announce,
+body.focus .dash-item[data-pg="schedule"],body.focus .dash-item[data-pg="satt"],body.focus .dash-item[data-pg="timetable"],body.focus .dash-item[data-pg="prep"],body.focus .dash-item[data-pg="sweep"],body.focus .dash-item[data-pg="library"],body.focus .dash-item[data-pg="risk"],body.focus .dash-item[data-pg="announce"],
+body.focus #att-banner,body.focus #ann-banner,body.focus #today-badge{display:none!important}
 body.solo #tab-satt,body.solo #tab-sweep,body.solo #tab-announce,body.solo #staff-add,
 body.solo .dash-item[data-pg="satt"],body.solo .dash-item[data-pg="sweep"],body.solo .dash-item[data-pg="announce"]{display:none!important}
 input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
@@ -1281,6 +1285,9 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
 // ============ CONFIG ============
 let isAdmin = false;
 const CFG=self.APP_CONFIG||{};
+try{if(CFG.focus==='exams')document.body.classList.add('focus');}catch(e){}
+const FOCUS_HIDE=['tdocs','att','schedule','satt','timetable','prep','sweep','library','risk','announce'];
+function homePage(){return document.body.classList.contains('focus')?'students':'att';}
 const H=CFG.header||{};
 const LOGO_B64=CFG.logo||'';
 let LOGO_DATA=/^data:/.test(LOGO_B64)?LOGO_B64:'';   // نسخة data: من الشعار (تلزم لتصدير النتائج إلى المنصة العامة)
@@ -4469,9 +4476,9 @@ function setRole(r,id){
   if((r==='teacher'&&!isAdmin)||(SOLO&&m)){
     const mc=myClasses();
     if(mc.length){curSC=curGC=curAC=curRkC=curPrC=mc[0];}
-    if(!restoreNav())showPage('att',$('tab-att'));
+    if(!restoreNav())showPage(homePage(),$('tab-'+homePage()));
   }else{
-    if(!restoreNav())showPage('att',$('tab-att'));
+    if(!restoreNav())showPage(homePage(),$('tab-'+homePage()));
   }
   updateHdr();
   refreshAll();
@@ -4781,6 +4788,7 @@ function restoreNav(){
   try{
     const n=JSON.parse(sessionStorage.getItem(NAV_KEY)||'null');
     if(!n||typeof n.p!=='string'||!document.getElementById('page-'+n.p))return false;
+    if(document.body.classList.contains('focus')&&FOCUS_HIDE.includes(n.p))return false;
     const tab=document.querySelector('.tab[onclick^="showPage(\''+n.p+'\'"]');
     if(!tab||(tab.classList.contains('admin-only')&&!isAdmin))return false;
     const okc=i=>Number.isInteger(i)&&i>=0&&i<S.classes.length&&((isAdmin&&!SOLO)||(role!=='teacher'&&!SOLO)||myClasses().includes(i));
