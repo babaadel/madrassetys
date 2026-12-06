@@ -317,6 +317,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
 .auth-err{color:var(--red);font-size:12px;font-weight:700;min-height:16px;margin-top:4px;text-align:center}
 .au-tiles{display:none;gap:10px;margin:6px 0 10px}.au-tiles.c2{grid-template-columns:1fr 1fr}.au-tiles.c3{grid-template-columns:1fr 1fr 1fr}
 .au-tile{aspect-ratio:1/1;border:2px solid #d1d5db;background:#f9fafb;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;font-family:inherit;color:var(--gd);padding:6px;min-width:0}
+.wa-btn{display:block;background:#25d366;color:#fff;text-decoration:none;font-weight:700;font-size:13px;padding:9px 12px;border-radius:10px;line-height:1.6}.wa-btn span{display:block;font-size:12px;font-weight:600;opacity:.95}
 .au-tile span{font-size:30px;line-height:1}.au-tile b{font-size:13px}.au-tile small{font-size:10px;color:var(--gray);font-weight:500;text-align:center;line-height:1.3}
 .au-tile:active{background:#ecfdf5;border-color:var(--gm)}.au-tile.plat{border-color:#f59e0b;background:#fffbeb}
 .auth-btn{background:rgba(255,255,255,.2);color:white;border:none;border-radius:20px;padding:3px 10px;font-family:Arial,Tahoma,sans-serif;font-size:10px;font-weight:700;cursor:pointer;margin-top:4px}
@@ -993,6 +994,8 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <button class="btn btn-green" style="flex:1" onclick="changePass()">🔑 تغيير كلمة المرور</button>
       <button class="btn btn-red" style="flex:1" onclick="logout()">🚪 خروج</button>
     </div>
+    <a id="me-wa" class="wa-btn" href="#" target="_blank" rel="noopener" style="display:none;margin-bottom:6px">💬 تواصل مع إدارة المنصة (واتساب)<span id="me-wa-n" dir="ltr"></span></a>
+    <button class="btn btn-full" id="me-install" style="display:none;background:#eef2ff;color:#3730a3;margin-bottom:6px" onclick="installApp()">📲 ثبّت التطبيق على هاتفك</button>
     <button class="btn btn-full" id="me-plat" style="display:none;background:#fef3c7;margin-bottom:6px" onclick="closeModal('modal-me');openPlat()">🛠 إدارة المنصة (المدارس المشتركة)</button>
     <button class="btn btn-full" style="background:#f3f4f6" onclick="closeModal('modal-me')">إغلاق</button>
   </div>
@@ -1212,6 +1215,11 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <button class="btn btn-sm" id="au-school-link" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="showAuth('setup','','school')">مدير مدرسة؟ أنشئ حساب مدرسة (مدير ومعلمون)</button>
     <button class="btn btn-sm" id="au-login-link" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="showAuth('login')">لديك حساب؟ تسجيل الدخول</button>
     <button class="btn btn-sm" id="au-back" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="authPick('')">⬅ تغيير نوع الحساب</button>
+    <div style="margin-top:10px;text-align:center">
+      <a id="au-wa" class="wa-btn" href="#" target="_blank" rel="noopener" style="display:none">💬 تواصل مع إدارة المنصة (واتساب)<span id="au-wa-n" dir="ltr"></span></a>
+      <button class="btn btn-sm" id="au-install" style="display:none;background:#eef2ff;color:#3730a3;width:100%;margin-top:6px" onclick="installApp()">📲 ثبّت التطبيق على هاتفك</button>
+      <div style="font-size:10px;color:#6b7280;margin-top:5px;line-height:1.5">بعد أول دخول بالإنترنت يعمل التطبيق دون اتصال، وتُحفظ تعديلاتك في هاتفك وتُرفع تلقائياً عند عودة الإنترنت.</div>
+    </div>
   </div>
 </div>
 
@@ -1223,6 +1231,11 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
   <div class="auth-box" style="max-width:640px">
     <div class="auth-title">🛠 إدارة المنصة</div>
     <div class="auth-sub">المدارس المشتركة. لا يدخل طاقم أي مدرسة إلا بعد تفعيلها هنا (بعد دفع الرسوم)، ويتوقف دخوله عند انتهاء المدة أو الإيقاف.</div>
+    <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:8px;margin-bottom:8px;text-align:right">
+      <label style="font-size:12px;font-weight:700;color:#065f46">💬 رقم واتساب إدارة المنصة (يراه المشتركون في شاشة الدخول وفي رسائل الاشتراك)</label>
+      <div style="display:flex;gap:6px;margin-top:5px"><input id="plat-wa" dir="ltr" inputmode="tel" autocomplete="off" placeholder="مثال: 22233445566 أو 33445566" style="flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid #d1d5db;font-family:inherit"><button class="btn btn-green btn-sm" onclick="platWaSave()">💾 حفظ</button></div>
+      <div id="plat-wa-st" style="font-size:11px;color:var(--gray);margin-top:4px">اكتب الرقم بصيغة دولية، وإن كتبت 8 أرقام فقط أُضيف رمز موريتانيا 222 تلقائياً.</div>
+    </div>
     <input id="plat-q" placeholder="🔍 بحث بالاسم أو البريد أو الرمز" oninput="platRender()" style="width:100%;padding:8px;border-radius:8px;border:1px solid #d1d5db;margin-bottom:6px;font-family:inherit">
     <div id="plat-count" style="font-size:11px;color:var(--gray);margin-bottom:6px;text-align:right"></div>
     <div id="plat-list" style="text-align:right;margin-bottom:8px"></div>
@@ -4087,11 +4100,65 @@ function showAuth(mode,msg,kind){
     :T==='teacher'?'ادخل ببريدك الإلكتروني وكلمة المرور.'
     :'أدخل رمز مدرستك واسم المستخدم وكلمة المرور (أو بريدك إن كنت مشرف المدرسة).';
   $('au-submit').textContent=setup?(solo?'إنشاء الحساب':'إنشاء المدرسة'):'دخول';
+  waUi();instUi();
 }
 function hideAuth(){$('auth-overlay').style.display='none';}
 // ===== اشتراك المدرسة: لا يدخل طاقمها إلا إذا كانت مفعّلة ولم تنتهِ مدتها =====
+// ===== رقم واتساب مدير المنصة: يُحفظ في platform/contact (يكتبه مدير المنصة فقط) ويُخزَّن في الهاتف ليظهر دون إنترنت =====
+function waClean(x){
+  let n=String(x==null?'':x).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'').replace(/^00/,'');
+  if(n.length===8)n='222'+n;
+  return n;
+}
+function waFmt(n){
+  n=waClean(n);if(!n)return '';
+  if(n.length===11&&n.indexOf('222')===0)return '+222 '+n.slice(3).replace(/(\d{2})(?=\d)/g,'$1 ');
+  return '+'+n;
+}
+function platWa(){let v='';try{v=localStorage.getItem('mr_plat_wa')||'';}catch(e){}return waClean(v)||waClean((CFG.platform||{}).contact);}
+function waUi(){
+  const n=platWa(),t=waFmt(n);
+  let h='';if(n){h='https://wa.me/'+n+'?text='+encodeURIComponent('السلام عليكم، بخصوص اشتراك منصة مدرستي'+(window.SCH?' (رمز المدرسة: '+window.SCH+')':''));}
+  [['au-wa','au-wa-n'],['me-wa','me-wa-n']].forEach(p=>{
+    const a=$(p[0]);if(!a)return;
+    a.style.display=n?'block':'none';
+    if(n){a.href=h;const sp=$(p[1]);if(sp)sp.textContent=t;}
+  });
+}
+async function waSync(){
+  try{
+    if(!navigator.onLine)return;
+    const FB=await window.fbReady;if(!FB)return;
+    const sn=await withTO(FB.Fs.getDoc(FB.Fs.doc(FB.db,'platform','contact')),8000,'timeout');
+    if(sn.exists()){try{localStorage.setItem('mr_plat_wa',waClean(sn.data().wa));}catch(e){}}
+    waUi();
+  }catch(e){}
+}
+async function platWaSave(){
+  const st=$('plat-wa-st'),raw=$('plat-wa').value.trim(),n=waClean(raw);
+  if(raw&&n.length<10){st.style.color='#b91c1c';st.textContent='⚠️ الرقم غير صحيح، اكتبه بصيغة دولية (مثل 22233445566).';return;}
+  st.style.color='var(--gray)';st.textContent='⏳ جارٍ الحفظ...';
+  try{
+    const FB=await window.fbReady,{db,Fs}=FB;
+    await withTO(Fs.setDoc(Fs.doc(db,'platform','contact'),{wa:n,t:Date.now()}),12000,'timeout');
+    try{localStorage.setItem('mr_plat_wa',n);}catch(e){}
+    $('plat-wa').value=n;waUi();
+    st.style.color='#166534';st.textContent=n?('✅ تم الحفظ، يراه المشتركون الآن: '+waFmt(n)):'🧹 أُزيل الرقم';
+  }catch(e){st.style.color='#b91c1c';st.textContent='تعذّر الحفظ: '+authErrMsg(e)+' (تأكد من نشر قواعد Firestore الجديدة)';}
+}
+// ===== تثبيت التطبيق على الشاشة الرئيسية =====
+let deferredInstall=null;
+function isStandalone(){try{return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}catch(e){return false;}}
+function instUi(){const sh=isStandalone()?'none':'';['au-install','me-install'].forEach(i=>{const b=$(i);if(b)b.style.display=sh;});}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;instUi();});
+window.addEventListener('appinstalled',()=>{deferredInstall=null;instUi();showToast('✅ تم تثبيت التطبيق');});
+async function installApp(){
+  if(deferredInstall){const d=deferredInstall;deferredInstall=null;try{d.prompt();await d.userChoice;}catch(e){}instUi();return;}
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  alert(ios?'لتثبيت التطبيق: اضغط زر المشاركة ⬆️ في Safari ثم اختر «إضافة إلى الشاشة الرئيسية».':'لتثبيت التطبيق: افتح قائمة المتصفح (⋮) ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».\nبعدها يفتح كتطبيق مستقل ويعمل دون إنترنت.');
+}
 function gateOf(d){
-  d=d||{};const exp=Number(d.until)||0,c=((CFG.platform||{}).contact)||'',tail=c?(' للتواصل: '+c):'';
+  d=d||{};const exp=Number(d.until)||0,c=waFmt(platWa()),tail=c?(' للتواصل (واتساب): '+c):'';
   if(d.st==='active'&&(!exp||exp>Date.now()))return {ok:true,note:String(d.note||''),left:exp?Math.ceil((exp-Date.now())/86400000):0,contact:c,m:d.m==='solo'?'solo':'school',n:String(d.n||'')};
   if(d.st==='deleted')return {ok:false,msg:'تم حذف هذه المدرسة من المنصة.'};
   if(d.st==='suspended')return {ok:false,msg:'تم إيقاف اشتراك هذه المدرسة.'+tail};
@@ -4111,7 +4178,7 @@ function showSubNote(g,isAdm){
   if(!g||!isAdm)return;
   const parts=[];
   if(g.note)parts.push('📢 رسالة من إدارة المنصة: '+g.note);
-  if(g.left>0&&g.left<=7)parts.push('⚠️ ينتهي اشتراك مدرستكم بعد '+g.left+(g.left===1?' يوم':' أيام')+'. جدّدوه لتفادي توقف الخدمة.'+(g.contact?' للتواصل: '+g.contact:''));
+  if(g.left>0&&g.left<=7)parts.push('⚠️ ينتهي اشتراك مدرستكم بعد '+g.left+(g.left===1?' يوم':' أيام')+'. جدّدوه لتفادي توقف الخدمة.'+(g.contact?' للتواصل (واتساب): '+g.contact:''));
   if(!parts.length)return;
   $('sub-note-t').textContent=parts.join('\n');
   el.style.display='block';
@@ -4170,6 +4237,8 @@ async function platLoad(){
 async function openPlat(standalone){
   $('plat-enter').style.display=standalone?'none':'';
   $('plat-overlay').style.display='flex';
+  $('plat-wa').value=platWa();
+  waSync().then(()=>{const f=$('plat-wa');if(f&&document.activeElement!==f)f.value=platWa();});
   await platLoad();
 }
 function closePlat(){$('plat-overlay').style.display='none';}
@@ -4315,6 +4384,7 @@ function openMe(){
   $('me-info').textContent=role==='admin'?('المشرف: '+em):((isAdmin?'المدير: ':'المعلم: ')+(m?m.name:'')+' — '+(m?(m.classIdxs||[]).map(i=>S.classes[i]).join('، '):''));
   $('cp-old').value='';$('cp-new').value='';$('cp-new2').value='';
   $('me-plat').style.display=window.IS_PLAT?'':'none';
+  waUi();instUi();
   $('modal-me').classList.add('open');
 }
 async function logout(msg){
@@ -7415,6 +7485,7 @@ function showToast(msg,ms){
 }
 init();
 window.addEventListener('online',()=>{
+  waSync();
   if(role==='none')return;
   showToast('🌐 عاد الاتصال');
   if(hasDirty(dirty)||inflight)saveToCloud();else pullLatest();
@@ -7422,6 +7493,7 @@ window.addEventListener('online',()=>{
 });
 window.addEventListener('offline',()=>{if(role!=='none'){setSyncStatus('err');showToast('📴 لا يوجد اتصال، ستُحفظ التعديلات على هاتفك');}});
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
+window.addEventListener('load',()=>{waUi();instUi();setTimeout(waSync,1500);});
 // أيقونة التبويب (favicon) من شعار المدرسة نفسه
 (function(){
   const img=new Image();

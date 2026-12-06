@@ -34,8 +34,13 @@ service cloud.firestore {
     // رمز دعوة اختياري للمنصة: أنشئ يدوياً وثيقة platform/invite فيها الحقل code.
     // إن وُجدت لا تُنشأ مدرسة جديدة إلا برمز التفعيل المطابق (يمنع إنشاء مدارس عشوائية). وإن لم توجد فالإنشاء مفتوح،
     // لكن كل مدرسة جديدة تبدأ «بانتظار التفعيل» ولا يدخلها أحد حتى تفعّلها أنت.
+    // الوثيقة الوحيدة المقروءة من التطبيق: platform/contact (رقم واتساب مدير المنصة، يقرؤه الجميع حتى قبل الدخول ويكتبه مدير المنصة فقط).
+    // أما platform/invite فلا يقرؤها أحد من التطبيق (تُقرأ داخل القواعد فقط).
     match /platform/{d} {
-      allow read, write: if false;
+      allow get: if d == 'contact';
+      allow create, update: if d == 'contact' && isPlat()
+        && request.resource.data.wa is string && request.resource.data.wa.size() <= 20;
+      allow delete: if d == 'contact' && isPlat();
     }
 
     // مديرو المنصة: يقرأ المستخدم وثيقته فقط ليعرف أنه مدير منصة، ولا كتابة من التطبيق (تُنشأ من لوحة Firebase)
