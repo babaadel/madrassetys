@@ -3467,6 +3467,19 @@ function pdfRotHeads(host){
     el.innerHTML='<img alt="" src="'+c.toDataURL('image/png')+'" style="display:block;width:'+lh+'px;height:'+tw+'px">';
   });
 }
+// html2canvas يرسم حدود border-collapse لكل خلية كاملة فتتضاعف الخطوط الداخلية ويبقى إطار الجدول أرق؛ نحوّل كل جدول إلى نموذج separate بحد أيمن/سفلي لكل خلية وحد علوي/أيسر للجدول فيتساوى السمك كله
+function pdfFixBorders(host){
+  host.querySelectorAll('table').forEach(t=>{
+    const cells=[...t.querySelectorAll('th,td')];if(!cells.length)return;
+    const info=cells.map(c=>{const cs=getComputedStyle(c);
+      const g=(w,st,col)=>{const n=parseFloat(cs[w])||0;return (n>0&&cs[st]!=='none')?n+'px solid '+cs[col]:'0';};
+      return {c,r:g('borderRightWidth','borderRightStyle','borderRightColor'),b:g('borderBottomWidth','borderBottomStyle','borderBottomColor'),t:g('borderTopWidth','borderTopStyle','borderTopColor')};});
+    if(!info.some(x=>x.r!=='0'||x.b!=='0'))return;
+    const top=(info.find(x=>x.t!=='0')||info.find(x=>x.b!=='0')||{}).t||(info.find(x=>x.b!=='0')||{}).b||'0';
+    t.style.borderCollapse='separate';t.style.borderSpacing='0';t.style.borderTop=top;t.style.borderLeft=(info.find(x=>x.r!=='0')||{}).r||top;
+    info.forEach(x=>{x.c.style.border='0';x.c.style.borderRight=x.r;x.c.style.borderBottom=x.b;});
+  });
+}
 // الحاوية المخفية التي تُرسم منها صفحات PDF (عرضها يطابق الصفحة المطبوعة: 190مم للكشف الفردي)
 function pdfHost(html,isCls,land){
   const hostW=isCls?(land?1062:733):718;
@@ -3479,6 +3492,7 @@ function pdfHost(html,isCls,land){
   host.querySelectorAll('.bul-wrap').forEach(w=>w.style.overflow='visible');
   host.querySelectorAll('table.bul-cls').forEach(t=>t.style.minWidth='0');
   if(isCls)pdfRotHeads(host);
+  pdfFixBorders(host);
   return {host,hostW};
 }
 // يبني ملف الكشف PDF من المحتوى المعروض (يُمرَّر html ليُطابق ما يُرسَل ما يراه المستخدم) ويُعيد {pdf,name}
