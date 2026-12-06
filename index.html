@@ -17,7 +17,7 @@
   if(!C.firebase||!C.firebase.projectId){document.addEventListener('DOMContentLoaded',function(){var d=document.createElement('div');d.textContent='⚠️ config.js: إعدادات Firebase ناقصة — لن يعمل تسجيل الدخول';d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#b91c1c;color:#fff;padding:10px;text-align:center;font:14px sans-serif';document.body.appendChild(d);});}
 })();
 </script>
-<script>window.fbReady=new Promise(function(r){window.__fbDone=r;});</script>
+<script>window.fbReady=new Promise(function(r){window.__fbDone=r;});try{window.SCH=localStorage.getItem('mr_sch')||'';}catch(e){window.SCH='';}</script>
 <script type="module">
 try{
   const B='https://www.gstatic.com/firebasejs/13.4.0/';
@@ -27,7 +27,14 @@ try{
   const app=A.initializeApp(cfg);
   const auth=Au.getAuth(app);
   let db;try{db=Fs.initializeFirestore(app,{experimentalAutoDetectLongPolling:true});}catch(e){db=Fs.getFirestore(app);}
-  window.FB={A,Au,Fs,cfg,app,auth,db};
+  // منصة متعددة المدارس: كل بيانات المدرسة تحت schools/{رمز المدرسة}/ ؛ نغلّف doc وcollection فيبقى بقية الكود كما هو
+  const TEN=new Set(['cfg','cls','att','satt','arch','users','loginmap','log','seen','meta']);
+  const pre=c=>TEN.has(c)?['schools',window.SCH||'_nosch']:[];
+  const FsT=Object.assign({},Fs,{
+    doc:(d,c,...r)=>d===db?Fs.doc(d,...pre(c),c,...r):Fs.doc(d,c,...r),
+    collection:(d,c,...r)=>d===db?Fs.collection(d,...pre(c),c,...r):Fs.collection(d,c,...r)
+  });
+  window.FB={A,Au,Fs:FsT,cfg,app,auth,db};
   window.__fbDone(window.FB);
 }catch(e){console.log('Firebase load failed',e);window.__fbDone(null);}
 </script>
@@ -1124,16 +1131,18 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="auth-title" id="au-title"></div>
     <div class="auth-sub" id="au-sub"></div>
     <div id="au-fields">
+      <div class="fg" id="au-sch-wrap" style="margin-bottom:8px"><label id="au-sch-lbl">رمز المدرسة</label><input id="au-sch" dir="ltr" autocomplete="off" autocapitalize="off" placeholder="مثال: ecole-kankossa4"></div>
       <div class="fg" style="margin-bottom:8px"><label id="au-user-lbl">اسم المستخدم</label><input id="au-user" autocomplete="username" autocapitalize="off"></div>
       <div class="fg" style="margin-bottom:8px"><label>كلمة المرور</label><input id="au-pass" type="password" autocomplete="current-password"></div>
       <div class="fg" id="au-confirm-wrap" style="margin-bottom:8px"><label>تأكيد كلمة المرور</label><input id="au-pass2" type="password" autocomplete="new-password"></div>
-      <div class="fg" id="au-code-wrap" style="margin-bottom:8px"><label>رمز الإعداد (من ملف القواعد)</label><input id="au-code" dir="ltr" autocomplete="off" autocapitalize="characters"></div>
+      <div class="fg" id="au-code-wrap" style="margin-bottom:8px"><label>رمز التفعيل (إن طُلب منك، اتركه فارغاً وإلا)</label><input id="au-code" dir="ltr" autocomplete="off" autocapitalize="characters"></div>
     </div>
     <div class="auth-err" id="au-err"></div>
     <button class="btn btn-green btn-full" id="au-submit" onclick="submitAuth()">دخول</button>
     <button class="btn btn-green btn-full" id="au-retry" style="display:none" onclick="location.reload()">🔄 إعادة المحاولة</button>
     <button class="btn btn-sm" id="au-forgot" style="display:none;background:none;color:#006233;width:100%;margin-top:6px;text-decoration:underline" onclick="forgotAdmin()">نسيت كلمة المرور؟</button>
-    <button class="btn btn-sm" id="au-setup-link" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="showAuth('setup')">أول تشغيل؟ إنشاء حساب المشرف</button>
+    <button class="btn btn-sm" id="au-setup-link" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="showAuth('setup')">مدرسة جديدة؟ أنشئ مدرستك على المنصة</button>
+    <button class="btn btn-sm" id="au-login-link" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="showAuth('login')">لديك حساب؟ تسجيل الدخول</button>
   </div>
 </div>
 
@@ -1946,14 +1955,16 @@ async function makeIdentity(user,pw,oldLogin,rec,id){
   const ud=userDocOf(Object.assign({},rec,{id:id}));
   const b=Fs.writeBatch(db);
   b.set(Fs.doc(db,'users',uid),ud);
+  b.set(Fs.doc(db,'uidmap',uid),{sid:window.SCH});
   b.set(Fs.doc(db,'loginmap',key),{ver:ver});
-  if(oldLogin&&oldLogin.uid&&oldLogin.uid!==uid)b.delete(Fs.doc(db,'users',oldLogin.uid));
+  if(oldLogin&&oldLogin.uid&&oldLogin.uid!==uid){b.delete(Fs.doc(db,'users',oldLogin.uid));b.delete(Fs.doc(db,'uidmap',oldLogin.uid));}
   await b.commit();
   srv.users[uid]=stable(ud);if(oldLogin&&oldLogin.uid)delete srv.users[oldLogin.uid];
   return {user:user,ver:ver,uid:uid};
 }
 async function dropUserDoc(uid){
-  try{const FB=await window.fbReady;await FB.Fs.deleteDoc(FB.Fs.doc(FB.db,'users',uid));delete srv.users[uid];}catch(e){}
+  try{const FB=await window.fbReady;await FB.Fs.deleteDoc(FB.Fs.doc(FB.db,'users',uid));delete srv.users[uid];
+    try{await FB.Fs.deleteDoc(FB.Fs.doc(FB.db,'uidmap',uid));}catch(e2){}}catch(e){}
 }
 async function saveStaff(){
   if(!isAdmin)return;
@@ -3493,9 +3504,22 @@ function setSession(r,id,h){try{localStorage.setItem(SESSION_KEY,JSON.stringify(
 function getSession(){try{return JSON.parse(localStorage.getItem(SESSION_KEY)||'null');}catch(e){return null;}}
 
 
-const MAIL_DOM=CFG.mailDomain||('@'+((CFG.firebase||{}).projectId||'school')+'.app');
+function mailDom(){return '@'+(window.SCH||'school')+'.app';}
+function normSch(x){return String(x||'').trim().toLowerCase().replace(/\s+/g,'-');}
+function okSch(x){return /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(x);}
+// تثبيت رمز المدرسة؛ إن تغيّرت المدرسة على هذا الجهاز نمسح النسخ المخزَّنة للمدرسة السابقة (دفتر التحضير المحلي لا يُمسّ)
+function setSch(sc){
+  let old='';try{old=localStorage.getItem('mr_sch')||'';}catch(e){}
+  if(old&&old!==sc){try{[PROF_KEY,'mr_dirty_v1','mr_school_v4',LOG_KEY].forEach(k=>localStorage.removeItem(k));}catch(e){}}
+  window.SCH=sc;try{localStorage.setItem('mr_sch',sc);}catch(e){}
+}
+async function resolveSch(user){
+  const FB=await window.fbReady,{db,Fs}=FB;
+  const sn=await withTO(Fs.getDoc(Fs.doc(db,'uidmap',user.uid)),12000,'timeout');
+  return sn.exists()?String(sn.data().sid||''):'';
+}
 function hexU(x){return Array.from(new TextEncoder().encode(String(x).trim().toLowerCase())).map(b=>b.toString(16).padStart(2,'0')).join('');}
-function userEmail(u,ver){u=String(u).trim();if(u.indexOf('@')>=0)return u.toLowerCase();return 'u'+hexU(u)+'.'+(ver||0)+MAIL_DOM;}
+function userEmail(u,ver){u=String(u).trim();if(u.indexOf('@')>=0)return u.toLowerCase();return 'u'+hexU(u)+'.'+(ver||0)+mailDom();}
 function authErrMsg(e){
   const c=(e&&e.code)||'';
   if(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c))return 'اسم المستخدم أو كلمة المرور غير صحيحة';
@@ -3508,10 +3532,12 @@ function authErrMsg(e){
   if(c==='permission-denied')return 'لا تملك صلاحية لهذه العملية';
   return (e&&e.message)||c||'خطأ غير معروف';
 }
-async function fbLogin(user,pass){
+async function fbLogin(user,pass,sch){
   const FB=await window.fbReady;if(!FB)throw new Error('تعذّر تحميل خدمة الدخول');
   let ver=0;
   if(user.indexOf('@')<0){
+    if(!okSch(sch||''))throw new Error('اكتب رمز المدرسة الصحيح');
+    window.SCH=sch;
     try{const m=await withTO(FB.Fs.getDoc(FB.Fs.doc(FB.db,'loginmap',hexU(user))),8000,'timeout');if(m.exists())ver=m.data().ver||0;}catch(e){}
   }
   return FB.Au.signInWithEmailAndPassword(FB.auth,userEmail(user,ver),pass);
@@ -3522,7 +3548,7 @@ function endSync(){syncing=false;document.body.classList.remove('syncing');$('sy
 async function startAuth(){
   let c=null;try{c=JSON.parse(localStorage.getItem(PROF_KEY)||'null');}catch(e){}
   let fast=false;
-  if(c&&c.uid&&localStorage.getItem('mr_school_v4')){
+  if(c&&c.uid&&window.SCH&&localStorage.getItem('mr_school_v4')){
     try{
       const cached=JSON.parse(localStorage.getItem('mr_school_v4'));
       if(cached&&typeof cached==='object'&&!Array.isArray(cached)){
@@ -3553,6 +3579,11 @@ async function enterApp(user,fast){
   let prof=null;
   try{
     if(!navigator.onLine)throw new Error('offline');
+    if(!window.SCH||!fast){
+      const sc=await resolveSch(user);
+      if(!sc){try{await Au.signOut(FB.auth);}catch(e2){}bail('login','هذا الحساب غير مرتبط بأي مدرسة. أنشئ مدرسة جديدة، أو اطلب من مدير مدرستك رمز المدرسة وحسابك.');return;}
+      setSch(sc);
+    }
     const sn=await withTO(Fs.getDoc(Fs.doc(db,'users',user.uid)),12000,'timeout');
     if(sn.exists()){prof=sn.data();try{localStorage.setItem(PROF_KEY,JSON.stringify(Object.assign({uid:user.uid},prof)));}catch(e){}}
     else{try{await Au.signOut(FB.auth);}catch(e){}bail('login','هذا الحساب غير مفعّل لدى المدرسة. اطلب من المدير تفعيله.');return;}
@@ -3587,6 +3618,9 @@ function showAuth(mode,msg){
   const setup=mode==='setup',retry=mode==='retry';
   $('auth-overlay').style.display='flex';
   $('au-user').value='';$('au-pass').value='';$('au-pass2').value='';$('au-code').value='';
+  try{$('au-sch').value=localStorage.getItem('mr_sch')||'';}catch(e){}
+  $('au-sch-lbl').textContent=setup?'رمز مدرستك الجديدة (إنجليزي صغير وأرقام وشرطة، 3–30)':'رمز المدرسة (يعطيه لك مدير مدرستك)';
+  $('au-login-link').style.display=setup?'':'none';
   $('au-err').textContent=msg||'';
   $('au-fields').style.display=retry?'none':'block';
   $('au-confirm-wrap').style.display=setup?'flex':'none';
@@ -3595,14 +3629,14 @@ function showAuth(mode,msg){
   $('au-retry').style.display=retry?'':'none';
   $('au-forgot').style.display=(!setup&&!retry)?'':'none';
   $('au-setup-link').style.display=(!setup&&!retry)?'':'none';
-  $('au-user-lbl').textContent=setup?'البريد الإلكتروني للمشرف':'اسم المستخدم أو البريد الإلكتروني';
-  $('au-title').textContent=setup?'إنشاء حساب المشرف (أول تشغيل)':retry?'تعذّر الاتصال':'تسجيل الدخول';
+  $('au-user-lbl').textContent=setup?'بريدك الإلكتروني (مشرف المدرسة)':'اسم المستخدم أو البريد الإلكتروني';
+  $('au-title').textContent=setup?'إنشاء مدرسة جديدة':retry?'تعذّر الاتصال':'تسجيل الدخول';
   $('au-sub').innerHTML=setup
-    ?'أدخل بريدك الحقيقي وكلمة مرور قوية ورمز الإعداد الموجود في ملف القواعد. يعمل هذا مرة واحدة فقط.<br><b>احفظ كلمة المرور جيداً.</b>'
+    ?'اختر رمزاً قصيراً لمدرستك، وأدخل بريدك الحقيقي وكلمة مرور قوية. تصير مشرف المدرسة وتنشئ حسابات معلميك، وبيانات مدرستك خاصة بها وحدها.<br><b>احفظ رمز المدرسة وكلمة المرور جيداً.</b>'
     :retry
     ?'تعذّر الاتصال بالسحابة ولا توجد نسخة محفوظة على هذا الهاتف. تحقق من الإنترنت وأعد المحاولة.'
-    :'هذه المنصة خاصة بالطاقم المسجَّل فقط. أدخل اسم المستخدم وكلمة المرور.';
-  $('au-submit').textContent=setup?'إنشاء الحساب':'دخول';
+    :'أدخل رمز مدرستك واسم المستخدم وكلمة المرور (أو بريدك إن كنت مشرف المدرسة).';
+  $('au-submit').textContent=setup?'إنشاء المدرسة':'دخول';
 }
 function hideAuth(){$('auth-overlay').style.display='none';}
 async function forgotAdmin(){
@@ -3621,29 +3655,35 @@ async function submitAuth(){
   $('au-submit').disabled=true;
   try{
     if(authMode==='setup'){
+      const sch=normSch($('au-sch').value);
+      if(!okSch(sch)){err('رمز المدرسة: من 3 إلى 30 حرفاً إنجليزياً صغيراً أو رقماً أو شرطة، ويبدأ وينتهي بحرف أو رقم');return;}
       if(user.indexOf('@')<0){err('أدخل بريداً إلكترونياً صحيحاً');return;}
       if(pass.length<6){err('كلمة المرور 6 أحرف على الأقل');return;}
       if(pass!==$('au-pass2').value){err('كلمتا المرور غير متطابقتين');return;}
       const code=$('au-code').value.trim();
-      if(!code){err('أدخل رمز الإعداد');return;}
       err('⏳ جاري الإنشاء...');
+      window.SCH=sch;
       let cr;
       try{cr=await Au.createUserWithEmailAndPassword(FB.auth,user.toLowerCase(),pass);}
       catch(e){if(e.code==='auth/email-already-in-use')cr=await Au.signInWithEmailAndPassword(FB.auth,user.toLowerCase(),pass);else throw e;}
       const uid=cr.user.uid;
       const b=Fs.writeBatch(db);
+      b.set(Fs.doc(db,'schools',sch),{t:Date.now()});
       b.set(Fs.doc(db,'meta','bootstrap'),{code:code,uid:uid});
       b.set(Fs.doc(db,'users',uid),{role:'admin',name:user});
+      b.set(Fs.doc(db,'uidmap',uid),{sid:sch});
       try{await b.commit();}
       catch(e){
-        let ok=false;try{const sn=await Fs.getDoc(Fs.doc(db,'users',uid));ok=sn.exists()&&sn.data().role==='admin';}catch(e2){}
-        if(!ok){err('رمز الإعداد غير صحيح، أو أن المشرف موجود بالفعل');return;}
+        let ok=false;try{const sn=await Fs.getDoc(Fs.doc(db,'uidmap',uid));ok=sn.exists()&&sn.data().sid===sch;}catch(e2){}
+        if(!ok){try{await Au.signOut(FB.auth);}catch(e3){}err('تعذّر إنشاء المدرسة: رمزها مستعمل من قبل (اختر رمزاً آخر)، أو رمز التفعيل غير صحيح، أو أن هذا البريد يملك مدرسة بالفعل');return;}
       }
       await enterApp(cr.user);
     }else{
       if(!user||!pass){err('أدخل اسم المستخدم وكلمة المرور');return;}
       err('⏳ جاري الدخول...');
-      const cr=await fbLogin(user,pass);
+      const sch=normSch($('au-sch').value);
+      if(user.indexOf('@')<0&&!okSch(sch)){err('اكتب رمز المدرسة الصحيح');return;}
+      const cr=await fbLogin(user,pass,sch);
       err('');
       await enterApp(cr.user);
     }
