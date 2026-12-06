@@ -1,7 +1,7 @@
 {
-  "name": "مدرستي",
-  "short_name": "مدرستي",
-  "description": "البوابة الرقمية للنتائج المدرسية",
+  "name": "كشوفي",
+  "short_name": "كشوفي",
+  "description": "الامتحانات الثلاثة وطباعة الكشوف المدرسية",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
