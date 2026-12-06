@@ -71,6 +71,6 @@ self.APP_CONFIG = {
   mailDomain: '',   // اتركه فارغًا: يُشتق تلقائيًا من معرّف مشروع Firebase ('@' + projectId + '.app'). لا تغيّره بعد إنشاء حسابات المعلمين.
 
   // ---------- Firebase (مشروع خاص بكل مدرسة، لا تستعمل مشروع مدرسة أخرى!) ----------
-  // هذه النسخة لا تحوي إعدادات Firebase عمدًا، كي لا تكتب أبدًا في قاعدة بيانات مدرسة كنكوصة 4 الحية.
-  firebase: {apiKey:"",authDomain:"",projectId:"",storageBucket:"",messagingSenderId:"",appId:""}   // ← الصق هنا كتلة firebaseConfig الخاصة بمشروع Firebase جديد لهذه النسخة (انظر «إعداد-مدرسة-جديدة.txt»، الخطوة 1)
+  // مشروع Firebase الخاص بالنسخة التجريبية (madressetys): منفصل تمامًا عن مشروع مدرسة كنكوصة 4 الحية.
+  firebase: {apiKey:"AIzaSyBqyPupQsrpZIbf1DjqRVCMUo3xgKBJ47I",authDomain:"madressetys.firebaseapp.com",projectId:"madressetys",storageBucket:"madressetys.firebasestorage.app",messagingSenderId:"782427487906",appId:"1:782427487906:web:985c24a4e9f356f766e1fb"}
 };
