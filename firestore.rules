@@ -49,6 +49,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // مدير المنصة يقرأ ملفات الطاقم (الاسم والدور فقط) من كل المدارس ليعرض حساباتهم في لوحته. لا يصل إلى التلاميذ ولا الدرجات.
+    match /{path=**}/users/{uid} {
+      allow read: if isPlat();
+    }
+
     // خريطة: معرّف الحساب ← رمز مدرسته. يقرؤها صاحبها فقط عند الدخول.
     match /uidmap/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;

@@ -317,6 +317,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
 .auth-err{color:var(--red);font-size:12px;font-weight:700;min-height:16px;margin-top:4px;text-align:center}
 .au-tiles{display:none;gap:10px;margin:6px 0 10px}.au-tiles.c2{grid-template-columns:1fr 1fr}.au-tiles.c3{grid-template-columns:1fr 1fr 1fr}
 .au-tile{aspect-ratio:1/1;border:2px solid #d1d5db;background:#f9fafb;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;font-family:inherit;color:var(--gd);padding:6px;min-width:0}
+.pchip{border:1px solid #d1d5db;background:#fff;border-radius:16px;padding:5px 10px;font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap;color:#374151}.pchip.on{background:#1a3a2a;color:#fff;border-color:#1a3a2a}.pchip b{margin-right:3px}
 .wa-btn{display:block;background:#25d366;color:#fff;text-decoration:none;font-weight:700;font-size:13px;padding:9px 12px;border-radius:10px;line-height:1.6}.wa-btn span{display:block;font-size:12px;font-weight:600;opacity:.95}
 .au-tile span{font-size:30px;line-height:1}.au-tile b{font-size:13px}.au-tile small{font-size:10px;color:var(--gray);font-weight:500;text-align:center;line-height:1.3}
 .au-tile:active{background:#ecfdf5;border-color:var(--gm)}.au-tile.plat{border-color:#f59e0b;background:#fffbeb}
@@ -1230,14 +1231,14 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
 <div class="auth-overlay" id="plat-overlay" style="z-index:3500;align-items:flex-start">
   <div class="auth-box" style="max-width:640px">
     <div class="auth-title">🛠 إدارة المنصة</div>
-    <div class="auth-sub">المدارس المشتركة. لا يدخل طاقم أي مدرسة إلا بعد تفعيلها هنا (بعد دفع الرسوم)، ويتوقف دخوله عند انتهاء المدة أو الإيقاف.</div>
+    <div class="auth-sub">كل الحسابات المسجَّلة (مدارس ومعلمون). يتقدّم «بانتظار التفعيل» في القائمة، ولا يدخل أي حساب إلا بعد تفعيله هنا (بعد دفع الرسوم). اضغط على أي بطاقة لفتح تفاصيلها وأدوات التفعيل.</div>
     <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:8px;margin-bottom:8px;text-align:right">
       <label style="font-size:12px;font-weight:700;color:#065f46">💬 رقم واتساب إدارة المنصة (يراه المشتركون في شاشة الدخول وفي رسائل الاشتراك)</label>
       <div style="display:flex;gap:6px;margin-top:5px"><input id="plat-wa" dir="ltr" inputmode="tel" autocomplete="off" placeholder="مثال: 22233445566 أو 33445566" style="flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid #d1d5db;font-family:inherit"><button class="btn btn-green btn-sm" onclick="platWaSave()">💾 حفظ</button></div>
       <div id="plat-wa-st" style="font-size:11px;color:var(--gray);margin-top:4px">اكتب الرقم بصيغة دولية، وإن كتبت 8 أرقام فقط أُضيف رمز موريتانيا 222 تلقائياً.</div>
     </div>
     <input id="plat-q" placeholder="🔍 بحث بالاسم أو البريد أو الرمز" oninput="platRender()" style="width:100%;padding:8px;border-radius:8px;border:1px solid #d1d5db;margin-bottom:6px;font-family:inherit">
-    <div id="plat-count" style="font-size:11px;color:var(--gray);margin-bottom:6px;text-align:right"></div>
+    <div id="plat-count" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
     <div id="plat-list" style="text-align:right;margin-bottom:8px"></div>
     <div class="auth-err" id="plat-err"></div>
     <button class="btn btn-green btn-full" onclick="platLoad()">🔄 تحديث القائمة</button>
@@ -4193,36 +4194,95 @@ function platSt(r){
   if(r.st==='suspended')return {t:'موقوفة',c:'#92400e',bg:'#fef3c7'};
   return {t:'بانتظار التفعيل',c:'#1e40af',bg:'#dbeafe'};
 }
+let platF='all',platOpen='',platStaff=null;
+const PLAT_FILTERS=[['all','الكل'],['school','🏫 مدارس'],['solo','👤 معلمون'],['staff','👥 طاقم المدارس'],['pending','⏳ بانتظار التفعيل'],['active','✅ مفعّلة'],['off','⛔ منتهية/موقوفة']];
+function platKind(r){const t=platSt(r).t;return t==='مفعّلة'?'active':t==='بانتظار التفعيل'?'pending':t==='قيد الحذف'?'del':'off';}
+function platMatch(r,f){
+  if(f==='all'||f==='staff')return true;
+  if(f==='school')return r.m!=='solo';
+  if(f==='solo')return r.m==='solo';
+  return platKind(r)===f;
+}
+function platFilt(f){platF=f;platOpen='';platRender();}
+function platTog(i){const r=platRows[i];if(!r)return;platOpen=(platOpen===r.id?'':r.id);platRender();}
+function platStaffOf(r){return platStaff?(platStaff[r.id]||[]):null;}
+function platRole(u){return u.role==='admin'?'مدير':'معلم';}
+function platCard(r,i,dt){
+  const st=platSt(r),exp=Number(r.until)||0,open=platOpen===r.id,solo=r.m==='solo';
+  const bdg=(t,c,bg)=>'<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;color:'+c+';background:'+bg+';white-space:nowrap">'+t+'</span>';
+  if(r.st==='deleted')return '<div class="card" style="margin-bottom:8px;padding:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+esc(r.n||r.id)+'</b>'+bdg(st.t,st.c,st.bg)+'</div>'
+    +'<div style="font-size:11px;color:var(--gray)" dir="ltr">'+esc(r.id)+'</div>'
+    +'<div style="font-size:11px;color:#b91c1c;margin:4px 0">وُسمت للحذف ولم يكتمل مسح بياناتها.</div>'
+    +'<button class="btn btn-sm btn-red" onclick="platDel('+i+')">🗑 إكمال الحذف</button></div>';
+  const left=(r.st==='active'&&exp&&exp>Date.now())?Math.ceil((exp-Date.now())/86400000):0;
+  const isNew=(Date.now()-(r.t||0))<3*86400000;
+  const stf=platStaffOf(r);
+  const subTxt=r.st==='active'?(exp?('حتى '+dt(exp)+(left?(' ('+left+' يوماً)'):'')):'بلا نهاية'):'—';
+  let h='<div class="card" style="margin-bottom:8px;padding:10px'+(platKind(r)==='pending'?';border-right:4px solid #3b82f6':'')+'">'
+    +'<div onclick="platTog('+i+')" style="cursor:pointer">'
+    +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+(solo?'👤 ':'🏫 ')+esc(r.n||r.id)+'</b>'
+    +'<span style="display:flex;gap:4px;align-items:center">'+(isNew?bdg('جديد','#065f46','#d1fae5'):'')+bdg(st.t,st.c,st.bg)+'<span style="color:var(--gray);font-size:12px">'+(open?'▲':'▼')+'</span></span></div>'
+    +(r.e?'<div style="font-size:12px;margin-top:3px" dir="ltr">✉️ '+esc(r.e)+'</div>':'')
+    +'<div style="font-size:11px;color:var(--gray);margin-top:2px">'+(solo?'معلم مستقل':'مدرسة')+' — الرمز: <span dir="ltr">'+esc(r.id)+'</span></div>'
+    +'<div style="font-size:11px;color:var(--gray)">سجّل: '+dt(r.t)+' — الاشتراك: '+subTxt+(!solo&&stf?(' — 👥 '+stf.length+' من الطاقم'):'')+'</div>'
+    +'</div>';
+  if(!open)return h+'</div>';
+  h+='<div style="margin-top:8px;border-top:1px dashed #d1d5db;padding-top:8px">';
+  if(!solo){
+    h+='<div style="font-size:12px;font-weight:700;margin-bottom:3px">👥 طاقم المدرسة'+(stf?(' ('+stf.length+')'):'')+'</div>';
+    if(stf===null)h+='<div style="font-size:11px;color:var(--gray);margin-bottom:6px">تعذّر تحميل الطاقم (انشر قواعد Firestore الجديدة ثم حدّث القائمة).</div>';
+    else if(!stf.length)h+='<div style="font-size:11px;color:var(--gray);margin-bottom:6px">لا حسابات بعد.</div>';
+    else h+='<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px">'+stf.slice().sort((x,y)=>(x.role==='admin'?0:1)-(y.role==='admin'?0:1)).map(u=>'<span style="font-size:11px;padding:3px 8px;border-radius:10px;background:'+(u.role==='admin'?'#fef3c7':'#f3f4f6')+'">'+platRole(u)+': '+esc(u.name||'—')+'</span>').join('')+'</div>';
+  }
+  h+='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'
+    +'<select id="pd-'+i+'" style="padding:6px;border-radius:8px;border:1px solid #d1d5db"><option value="14">14 يوماً (تجربة)</option><option value="30">شهر</option><option value="90">3 أشهر</option><option value="180">6 أشهر</option><option value="365" selected>سنة</option><option value="0">بلا نهاية</option></select>'
+    +'<button class="btn btn-sm btn-green" onclick="platSet('+i+',\'active\')">✅ تفعيل / تمديد</button>'
+    +'<button class="btn btn-sm btn-red" onclick="platSet('+i+',\'suspended\')">⛔ إيقاف</button></div>'
+    +'<div style="margin-top:8px;border-top:1px dashed #d1d5db;padding-top:6px">'
+    +'<div style="font-size:11px;color:var(--gray);margin-bottom:3px">'+(r.note?'📢 تنبيه ظاهر لصاحب الحساب منذ '+dt(r.noteAt):'تنبيه لصاحب الحساب (يظهر له عند دخوله)')+'</div>'
+    +'<textarea id="pn-'+i+'" rows="2" maxlength="300" style="width:100%;padding:6px;border-radius:8px;border:1px solid #d1d5db;font-family:inherit;font-size:12px">'+esc(r.note||PLAT_MSG)+'</textarea>'
+    +'<div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap"><button class="btn btn-sm" style="background:#fef3c7" onclick="platNote('+i+')">📢 إرسال التنبيه</button>'
+    +(r.note?'<button class="btn btn-sm" style="background:#f3f4f6" onclick="platNote('+i+',true)">🧹 إلغاء التنبيه</button>':'')
+    +'<button class="btn btn-sm" style="background:#fff;color:#b91c1c;border:1px solid #fca5a5;margin-right:auto" onclick="platDel('+i+')">🗑 حذف الحساب</button></div></div></div></div>';
+  return h;
+}
 function platRender(){
   const box=$('plat-list');
-  if(!platRows.length){box.innerHTML='<div style="text-align:center;color:var(--gray);padding:12px">لا توجد مدارس بعد.</div>';return;}
+  if(!platRows.length){box.innerHTML='<div style="text-align:center;color:var(--gray);padding:12px">لا توجد حسابات بعد.</div>';try{$('plat-count').innerHTML='';}catch(e){}return;}
   const dt=x=>x?new Date(x).toLocaleDateString('ar'):'—';
   const qq=String(($('plat-q')||{}).value||'').trim().toLowerCase();
-  try{const ns=platRows.filter(r=>r.m==='solo').length;$('plat-count').textContent='الكل: '+platRows.length+' — معلمون: '+ns+' — مدارس: '+(platRows.length-ns)+' — مفعّلة: '+platRows.filter(r=>platSt(r).t==='مفعّلة').length;}catch(e){}
-  box.innerHTML=platRows.map((r,i)=>{
-    if(qq&&!((r.n||'')+' '+r.id+' '+(r.e||'')).toLowerCase().includes(qq))return '';
-    const st=platSt(r),exp=Number(r.until)||0;
-    if(r.st==='deleted')return '<div class="card" style="margin-bottom:8px;padding:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+esc(r.n||r.id)+'</b>'
-      +'<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;color:'+st.c+';background:'+st.bg+'">'+st.t+'</span></div>'
-      +'<div style="font-size:11px;color:var(--gray)" dir="ltr">'+esc(r.id)+'</div>'
-      +'<div style="font-size:11px;color:#b91c1c;margin:4px 0">وُسمت للحذف ولم يكتمل مسح بياناتها.</div>'
-      +'<button class="btn btn-sm btn-red" onclick="platDel('+i+')">🗑 إكمال الحذف</button></div>';
-    return '<div class="card" style="margin-bottom:8px;padding:10px">'
-      +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+esc(r.n||r.id)+'</b>'
-      +'<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;color:'+st.c+';background:'+st.bg+'">'+st.t+'</span></div>'
-      +'<div style="font-size:11px;color:var(--gray);margin-top:3px">'+(r.m==='solo'?'👤 معلم':'🏫 مدرسة')+(r.e?' — <span dir="ltr">'+esc(r.e)+'</span>':'')+' — <span dir="ltr">'+esc(r.id)+'</span></div>'
-      +'<div style="font-size:11px;color:var(--gray)">أُنشئت: '+dt(r.t)+' — الاشتراك حتى: '+(r.st==='active'?(exp?dt(exp):'بلا نهاية'):'—')+'</div>'
-      +'<div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap">'
-      +'<select id="pd-'+i+'" style="padding:6px;border-radius:8px;border:1px solid #d1d5db"><option value="14">14 يوماً (تجربة)</option><option value="30">شهر</option><option value="90">3 أشهر</option><option value="180">6 أشهر</option><option value="365" selected>سنة</option><option value="0">بلا نهاية</option></select>'
-      +'<button class="btn btn-sm btn-green" onclick="platSet('+i+',\'active\')">✅ تفعيل / تمديد</button>'
-      +'<button class="btn btn-sm btn-red" onclick="platSet('+i+',\'suspended\')">⛔ إيقاف</button></div>'
-      +'<div style="margin-top:8px;border-top:1px dashed #d1d5db;padding-top:6px">'
-      +'<div style="font-size:11px;color:var(--gray);margin-bottom:3px">'+(r.note?'📢 تنبيه ظاهر لمشرف المدرسة منذ '+dt(r.noteAt):'تنبيه لمشرف المدرسة (يظهر له عند دخوله)')+'</div>'
-      +'<textarea id="pn-'+i+'" rows="2" maxlength="300" style="width:100%;padding:6px;border-radius:8px;border:1px solid #d1d5db;font-family:inherit;font-size:12px">'+esc(r.note||PLAT_MSG)+'</textarea>'
-      +'<div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap"><button class="btn btn-sm" style="background:#fef3c7" onclick="platNote('+i+')">📢 إرسال التنبيه</button>'
-      +(r.note?'<button class="btn btn-sm" style="background:#f3f4f6" onclick="platNote('+i+',true)">🧹 إلغاء التنبيه</button>':'')
-      +'<button class="btn btn-sm" style="background:#fff;color:#b91c1c;border:1px solid #fca5a5;margin-right:auto" onclick="platDel('+i+')">🗑 حذف المدرسة</button></div></div></div>';
-  }).join('');
+  let nStaff=0;if(platStaff){platRows.forEach(r=>{if(r.m!=='solo'&&r.st!=='deleted')nStaff+=(platStaff[r.id]||[]).length;});}
+  try{$('plat-count').innerHTML=PLAT_FILTERS.map(f=>{
+    const n=f[0]==='staff'?(platStaff?nStaff:'؟'):platRows.filter(r=>platMatch(r,f[0])).length;
+    return '<button class="pchip'+(platF===f[0]?' on':'')+'" onclick="platFilt(\''+f[0]+'\')">'+f[1]+' <b>'+n+'</b></button>';
+  }).join('');}catch(e){}
+  const hit=r=>{
+    if(!qq)return true;
+    const names=(platStaff&&r.m!=='solo'?(platStaff[r.id]||[]).map(u=>u.name||'').join(' '):'');
+    return ((r.n||'')+' '+r.id+' '+(r.e||'')+' '+names).toLowerCase().includes(qq);
+  };
+  if(platF==='staff'){
+    if(!platStaff){box.innerHTML='<div style="text-align:center;color:var(--gray);padding:12px">تعذّر تحميل الطاقم. انشر قواعد Firestore الجديدة ثم اضغط «تحديث القائمة».</div>';return;}
+    const out=platRows.filter(r=>r.m!=='solo'&&r.st!=='deleted'&&hit(r)&&(platStaff[r.id]||[]).length).map(r=>{
+      const stf=platStaff[r.id].slice().sort((x,y)=>(x.role==='admin'?0:1)-(y.role==='admin'?0:1));
+      return '<div class="card" style="margin-bottom:8px;padding:10px"><div style="font-weight:700;margin-bottom:5px">🏫 '+esc(r.n||r.id)+' <span style="font-size:11px;color:var(--gray);font-weight:500">('+stf.length+')</span></div>'
+        +'<div style="display:flex;flex-wrap:wrap;gap:4px">'+stf.map(u=>'<span style="font-size:11px;padding:3px 8px;border-radius:10px;background:'+(u.role==='admin'?'#fef3c7':'#f3f4f6')+'">'+platRole(u)+': '+esc(u.name||'—')+'</span>').join('')+'</div></div>';
+    }).join('');
+    box.innerHTML=out||'<div style="text-align:center;color:var(--gray);padding:12px">لا نتائج.</div>';
+    return;
+  }
+  const out=platRows.map((r,i)=>(platMatch(r,platF)&&hit(r))?platCard(r,i,dt):'').join('');
+  box.innerHTML=out||'<div style="text-align:center;color:var(--gray);padding:12px">لا نتائج.</div>';
+}
+async function platLoadStaff(){
+  try{
+    const FB=await window.fbReady,{db,Fs}=FB;
+    const sn=await withTO(Fs.getDocs(Fs.collectionGroup(db,'users')),15000,'timeout');
+    const m={};
+    sn.forEach(d=>{const p=d.ref.parent&&d.ref.parent.parent;if(!p||!p.parent||p.parent.id!=='schools')return;(m[p.id]=m[p.id]||[]).push(Object.assign({uid:d.id},d.data()));});
+    platStaff=m;
+  }catch(e){platStaff=null;}
+  platRender();
 }
 async function platLoad(){
   const box=$('plat-list'),err=$('plat-err');err.textContent='';box.innerHTML='<div style="text-align:center;padding:12px">⏳ جارٍ التحميل...</div>';
@@ -4230,9 +4290,9 @@ async function platLoad(){
     const FB=await window.fbReady,{db,Fs}=FB;
     const sn=await withTO(Fs.getDocs(Fs.collection(db,'schools')),15000,'timeout');
     platRows=[];sn.forEach(d=>platRows.push(Object.assign({id:d.id},d.data())));
-    platRows.sort((a,b)=>(b.t||0)-(a.t||0));
-    platRender();
-  }catch(e){box.innerHTML='';err.textContent='تعذّر تحميل المدارس: '+authErrMsg(e);}
+    platRows.sort((a,b)=>((platKind(a)==='pending'?0:1)-(platKind(b)==='pending'?0:1))||((b.t||0)-(a.t||0)));
+    platRender();platLoadStaff();
+  }catch(e){box.innerHTML='';err.textContent='تعذّر تحميل الحسابات: '+authErrMsg(e);}
 }
 async function openPlat(standalone){
   $('plat-enter').style.display=standalone?'none':'';
