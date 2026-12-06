@@ -21,6 +21,11 @@ service cloud.firestore {
     // كل بيانات المدرسة لا يصل إليها إلا عضو في مدرسة مشتركة اشتراكاً ساريًا
     function mem(sid)     { return member(sid) && active(sid); }
     function isAdmin(sid) { return mem(sid) && get(profPath(sid)).data.role == 'admin'; }
+    // وثيقة تحضير تخص صاحب الحساب (المعرّف يبدأ بمعرّف طاقمه ثم «_»)
+    function ownPrep(sid, id) {
+      return mem(sid) && get(profPath(sid)).data.role == 'teacher'
+             && id.split('_')[0] == string(get(profPath(sid)).data.staffId);
+    }
     function teaches(sid, ci) {
       return mem(sid) && get(profPath(sid)).data.role == 'teacher'
              && get(profPath(sid)).data.classes.get(ci, false) == true;
@@ -54,7 +59,8 @@ service cloud.firestore {
           || isAdmin(request.resource.data.sid)
         );
       allow update: if false;
-      allow delete: if isAdmin(resource.data.sid);
+      allow delete: if isAdmin(resource.data.sid)
+        || (isPlat() && get(schoolPath(resource.data.sid)).data.st == 'deleted');
     }
 
     match /schools/{sid} {
@@ -73,11 +79,17 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/schools/$(sid)/meta/bootstrap);
       allow update: if isPlat()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'until', 'note', 'noteAt'])
-        && request.resource.data.st in ['pending', 'active', 'suspended']
+        && request.resource.data.st in ['pending', 'active', 'suspended', 'deleted']
         && request.resource.data.until is number
         && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 300))
         && (!('noteAt' in request.resource.data) || request.resource.data.noteAt is number);
-      allow delete: if false;
+      // حذف المدرسة: مدير المنصة وحده وبعد وسمها «deleted» (يتم من لوحته بعد تأكيد رمز المدرسة)
+      allow delete: if isPlat() && resource.data.st == 'deleted';
+
+      // مدير المنصة لا يصل إلى بيانات أي مدرسة، إلا لحظة حذفها: بعد وسمها «deleted» يسرد وثائقها ليمسحها فقط
+      match /{path=**} {
+        allow list, delete: if isPlat() && get(schoolPath(sid)).data.st == 'deleted';
+      }
 
       // إعدادات المدرسة والطاقم: قراءة لكل الطاقم، كتابة للمشرف فقط
       match /cfg/{doc} {
@@ -95,6 +107,12 @@ service cloud.firestore {
       match /att/{id} {
         allow read: if mem(sid);
         allow write: if isAdmin(sid) || teaches(sid, id.split('_')[0]);
+      }
+
+      // دفتر التحضير السحابي: لكل معلم وثائقه، والمدير يقرأ الجميع ويؤشّر «اطلعت» (وثيقة _seen لا يكتبها المعلم)
+      match /prep/{id} {
+        allow read: if isAdmin(sid) || ownPrep(sid, id);
+        allow write: if isAdmin(sid) || (ownPrep(sid, id) && !id.matches('.*_seen'));
       }
 
       // غياب الطاقم والأرشيف: للمشرف فقط
