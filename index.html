@@ -951,6 +951,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <button class="btn btn-green" style="flex:1" onclick="changePass()">🔑 تغيير كلمة المرور</button>
       <button class="btn btn-red" style="flex:1" onclick="logout()">🚪 خروج</button>
     </div>
+    <button class="btn btn-full" id="me-plat" style="display:none;background:#fef3c7;margin-bottom:6px" onclick="closeModal('modal-me');openPlat()">🛠 إدارة المنصة (المدارس المشتركة)</button>
     <button class="btn btn-full" style="background:#f3f4f6" onclick="closeModal('modal-me')">إغلاق</button>
   </div>
 </div>
@@ -1132,6 +1133,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="auth-sub" id="au-sub"></div>
     <div id="au-fields">
       <div class="fg" id="au-sch-wrap" style="margin-bottom:8px"><label id="au-sch-lbl">رمز المدرسة</label><input id="au-sch" dir="ltr" autocomplete="off" autocapitalize="off" placeholder="مثال: ecole-kankossa4"></div>
+      <div class="fg" id="au-sname-wrap" style="margin-bottom:8px"><label>اسم المدرسة</label><input id="au-sname" autocomplete="off" placeholder="مثال: مدرسة كنكوصة 4 الابتدائية"></div>
       <div class="fg" style="margin-bottom:8px"><label id="au-user-lbl">اسم المستخدم</label><input id="au-user" autocomplete="username" autocapitalize="off"></div>
       <div class="fg" style="margin-bottom:8px"><label>كلمة المرور</label><input id="au-pass" type="password" autocomplete="current-password"></div>
       <div class="fg" id="au-confirm-wrap" style="margin-bottom:8px"><label>تأكيد كلمة المرور</label><input id="au-pass2" type="password" autocomplete="new-password"></div>
@@ -1143,6 +1145,18 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <button class="btn btn-sm" id="au-forgot" style="display:none;background:none;color:#006233;width:100%;margin-top:6px;text-decoration:underline" onclick="forgotAdmin()">نسيت كلمة المرور؟</button>
     <button class="btn btn-sm" id="au-setup-link" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="showAuth('setup')">مدرسة جديدة؟ أنشئ مدرستك على المنصة</button>
     <button class="btn btn-sm" id="au-login-link" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="showAuth('login')">لديك حساب؟ تسجيل الدخول</button>
+  </div>
+</div>
+
+<div class="auth-overlay" id="plat-overlay" style="z-index:3500;align-items:flex-start">
+  <div class="auth-box" style="max-width:640px">
+    <div class="auth-title">🛠 إدارة المنصة</div>
+    <div class="auth-sub">المدارس المشتركة. لا يدخل طاقم أي مدرسة إلا بعد تفعيلها هنا (بعد دفع الرسوم)، ويتوقف دخوله عند انتهاء المدة أو الإيقاف.</div>
+    <div id="plat-list" style="text-align:right;margin-bottom:8px"></div>
+    <div class="auth-err" id="plat-err"></div>
+    <button class="btn btn-green btn-full" onclick="platLoad()">🔄 تحديث القائمة</button>
+    <button class="btn btn-full" id="plat-enter" style="display:none;background:#f3f4f6;margin-top:6px" onclick="closePlat()">⬅️ العودة إلى التطبيق</button>
+    <button class="btn btn-red btn-full" style="margin-top:6px" onclick="platLogout()">🚪 خروج</button>
   </div>
 </div>
 
@@ -3579,10 +3593,22 @@ async function enterApp(user,fast){
   let prof=null;
   try{
     if(!navigator.onLine)throw new Error('offline');
+    let isPlat=false;
+    try{isPlat=(await withTO(Fs.getDoc(Fs.doc(db,'plat',user.uid)),8000,'timeout')).exists();}catch(e2){}
+    window.IS_PLAT=isPlat;
+    const toPlat=()=>{if(fast){endSync();setRole('none');}hideAuth();openPlat(true);};
     if(!window.SCH||!fast){
       const sc=await resolveSch(user);
-      if(!sc){try{await Au.signOut(FB.auth);}catch(e2){}bail('login','هذا الحساب غير مرتبط بأي مدرسة. أنشئ مدرسة جديدة، أو اطلب من مدير مدرستك رمز المدرسة وحسابك.');return;}
+      if(!sc){
+        if(isPlat){toPlat();return;}
+        try{await Au.signOut(FB.auth);}catch(e2){}bail('login','هذا الحساب غير مرتبط بأي مدرسة. أنشئ مدرسة جديدة، أو اطلب من مدير مدرستك رمز المدرسة وحسابك.');return;
+      }
       setSch(sc);
+    }
+    const gate=await schoolGate();
+    if(!gate.ok){
+      if(isPlat){toPlat();return;}
+      try{await Au.signOut(FB.auth);}catch(e2){}bail('login',gate.msg);return;
     }
     const sn=await withTO(Fs.getDoc(Fs.doc(db,'users',user.uid)),12000,'timeout');
     if(sn.exists()){prof=sn.data();try{localStorage.setItem(PROF_KEY,JSON.stringify(Object.assign({uid:user.uid},prof)));}catch(e){}}
@@ -3621,6 +3647,7 @@ function showAuth(mode,msg){
   try{$('au-sch').value=localStorage.getItem('mr_sch')||'';}catch(e){}
   $('au-sch-lbl').textContent=setup?'رمز مدرستك الجديدة (إنجليزي صغير وأرقام وشرطة، 3–30)':'رمز المدرسة (يعطيه لك مدير مدرستك)';
   $('au-login-link').style.display=setup?'':'none';
+  $('au-sname').value='';$('au-sname-wrap').style.display=setup?'flex':'none';
   $('au-err').textContent=msg||'';
   $('au-fields').style.display=retry?'none':'block';
   $('au-confirm-wrap').style.display=setup?'flex':'none';
@@ -3639,6 +3666,79 @@ function showAuth(mode,msg){
   $('au-submit').textContent=setup?'إنشاء المدرسة':'دخول';
 }
 function hideAuth(){$('auth-overlay').style.display='none';}
+// ===== اشتراك المدرسة: لا يدخل طاقمها إلا إذا كانت مفعّلة ولم تنتهِ مدتها =====
+function gateOf(d){
+  d=d||{};const exp=Number(d.until)||0,c=((CFG.platform||{}).contact)||'',tail=c?(' للتواصل: '+c):'';
+  if(d.st==='active'&&(!exp||exp>Date.now()))return {ok:true};
+  if(d.st==='suspended')return {ok:false,msg:'تم إيقاف اشتراك هذه المدرسة.'+tail};
+  if(d.st==='active')return {ok:false,msg:'انتهى اشتراك هذه المدرسة بتاريخ '+new Date(exp).toLocaleDateString('ar')+'. جدّد الاشتراك للمتابعة.'+tail};
+  return {ok:false,msg:'مدرستك بانتظار التفعيل بعد دفع الرسوم.'+tail};
+}
+async function schoolGate(){
+  const FB=await window.fbReady,{db,Fs}=FB;
+  const sn=await withTO(Fs.getDoc(Fs.doc(db,'schools',window.SCH)),12000,'timeout');
+  if(!sn.exists())return {ok:false,msg:'هذه المدرسة غير موجودة.'};
+  return gateOf(sn.data());
+}
+// ===== لوحة مدير المنصة (تظهر لمن أُضيف إلى مجموعة plat فقط، والقواعد هي التي تحمي) =====
+let platRows=[];
+function platSt(r){
+  const exp=Number(r.until)||0;
+  if(r.st==='active')return (exp&&exp<=Date.now())?{t:'منتهية',c:'#b91c1c',bg:'#fee2e2'}:{t:'مفعّلة',c:'#166534',bg:'#dcfce7'};
+  if(r.st==='suspended')return {t:'موقوفة',c:'#92400e',bg:'#fef3c7'};
+  return {t:'بانتظار التفعيل',c:'#1e40af',bg:'#dbeafe'};
+}
+function platRender(){
+  const box=$('plat-list');
+  if(!platRows.length){box.innerHTML='<div style="text-align:center;color:var(--gray);padding:12px">لا توجد مدارس بعد.</div>';return;}
+  const dt=x=>x?new Date(x).toLocaleDateString('ar'):'—';
+  box.innerHTML=platRows.map((r,i)=>{
+    const st=platSt(r),exp=Number(r.until)||0;
+    return '<div class="card" style="margin-bottom:8px;padding:10px">'
+      +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+esc(r.n||r.id)+'</b>'
+      +'<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;color:'+st.c+';background:'+st.bg+'">'+st.t+'</span></div>'
+      +'<div style="font-size:11px;color:var(--gray);margin-top:3px" dir="ltr">'+esc(r.id)+'</div>'
+      +'<div style="font-size:11px;color:var(--gray)">أُنشئت: '+dt(r.t)+' — الاشتراك حتى: '+(r.st==='active'?(exp?dt(exp):'بلا نهاية'):'—')+'</div>'
+      +'<div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap">'
+      +'<select id="pd-'+i+'" style="padding:6px;border-radius:8px;border:1px solid #d1d5db"><option value="14">14 يوماً (تجربة)</option><option value="30">شهر</option><option value="90">3 أشهر</option><option value="180">6 أشهر</option><option value="365" selected>سنة</option><option value="0">بلا نهاية</option></select>'
+      +'<button class="btn btn-sm btn-green" onclick="platSet('+i+',\'active\')">✅ تفعيل / تمديد</button>'
+      +'<button class="btn btn-sm btn-red" onclick="platSet('+i+',\'suspended\')">⛔ إيقاف</button></div></div>';
+  }).join('');
+}
+async function platLoad(){
+  const box=$('plat-list'),err=$('plat-err');err.textContent='';box.innerHTML='<div style="text-align:center;padding:12px">⏳ جارٍ التحميل...</div>';
+  try{
+    const FB=await window.fbReady,{db,Fs}=FB;
+    const sn=await withTO(Fs.getDocs(Fs.collection(db,'schools')),15000,'timeout');
+    platRows=[];sn.forEach(d=>platRows.push(Object.assign({id:d.id},d.data())));
+    platRows.sort((a,b)=>(b.t||0)-(a.t||0));
+    platRender();
+  }catch(e){box.innerHTML='';err.textContent='تعذّر تحميل المدارس: '+authErrMsg(e);}
+}
+async function openPlat(standalone){
+  $('plat-enter').style.display=standalone?'none':'';
+  $('plat-overlay').style.display='flex';
+  await platLoad();
+}
+function closePlat(){$('plat-overlay').style.display='none';}
+async function platLogout(){closePlat();await logout();}
+async function platSet(i,st){
+  const r=platRows[i];if(!r)return;
+  const err=$('plat-err');err.textContent='';
+  const days=Number($('pd-'+i).value)||0;
+  let until=0;
+  if(st==='active'){
+    if(days>0){const cur=(r.st==='active'&&Number(r.until))?Number(r.until):0;until=Math.round(Math.max(Date.now(),cur)+days*86400000);}
+  }else{
+    if(!confirm('إيقاف مدرسة «'+(r.n||r.id)+'»؟ لن يستطيع طاقمها الدخول حتى تعيد تفعيلها.'))return;
+    until=Number(r.until)||0;
+  }
+  try{
+    const FB=await window.fbReady,{db,Fs}=FB;
+    await withTO(Fs.updateDoc(Fs.doc(db,'schools',r.id),{st:st,until:until}),15000,'timeout');
+    r.st=st;r.until=until;platRender();showToast(st==='active'?'✅ تم التفعيل':'⛔ تم الإيقاف');
+  }catch(e){err.textContent='تعذّر الحفظ: '+authErrMsg(e);}
+}
 async function forgotAdmin(){
   const u=$('au-user').value.trim(),err=m=>{$('au-err').textContent=m;};
   if(u.indexOf('@')<0){err('المشرف: اكتب بريدك الإلكتروني في خانة الاسم ثم اضغط هنا. المعلم: اطلب من المدير إعادة تعيين كلمة مرورك.');return;}
@@ -3661,6 +3761,8 @@ async function submitAuth(){
       if(pass.length<6){err('كلمة المرور 6 أحرف على الأقل');return;}
       if(pass!==$('au-pass2').value){err('كلمتا المرور غير متطابقتين');return;}
       const code=$('au-code').value.trim();
+      const sname=$('au-sname').value.trim();
+      if(sname.length<3||sname.length>80){err('اكتب اسم المدرسة (من 3 إلى 80 حرفاً)');return;}
       err('⏳ جاري الإنشاء...');
       window.SCH=sch;
       let cr;
@@ -3668,7 +3770,7 @@ async function submitAuth(){
       catch(e){if(e.code==='auth/email-already-in-use')cr=await Au.signInWithEmailAndPassword(FB.auth,user.toLowerCase(),pass);else throw e;}
       const uid=cr.user.uid;
       const b=Fs.writeBatch(db);
-      b.set(Fs.doc(db,'schools',sch),{t:Date.now()});
+      b.set(Fs.doc(db,'schools',sch),{t:Date.now(),st:'pending',n:sname,until:0});
       b.set(Fs.doc(db,'meta','bootstrap'),{code:code,uid:uid});
       b.set(Fs.doc(db,'users',uid),{role:'admin',name:user});
       b.set(Fs.doc(db,'uidmap',uid),{sid:sch});
@@ -3715,6 +3817,7 @@ function openMe(){
   const m=meObj(),FB=window.FB,em=FB&&FB.auth.currentUser?FB.auth.currentUser.email:'';
   $('me-info').textContent=role==='admin'?('المشرف: '+em):((isAdmin?'المدير: ':'المعلم: ')+(m?m.name:'')+' — '+(m?(m.classIdxs||[]).map(i=>S.classes[i]).join('، '):''));
   $('cp-old').value='';$('cp-new').value='';$('cp-new2').value='';
+  $('me-plat').style.display=window.IS_PLAT?'':'none';
   $('modal-me').classList.add('open');
 }
 async function logout(msg){
