@@ -1002,7 +1002,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     </div>
     <a id="me-wa" class="wa-btn" href="#" target="_blank" rel="noopener" style="display:none;margin-bottom:6px">💬 تواصل مع إدارة المنصة (واتساب)<span id="me-wa-n" dir="ltr"></span></a>
     <button class="btn btn-full" id="me-install" style="display:none;background:#eef2ff;color:#3730a3;margin-bottom:6px" onclick="installApp()">📲 ثبّت التطبيق على هاتفك</button>
-    <button class="btn btn-full" id="me-plat" style="display:none;background:#fef3c7;margin-bottom:6px" onclick="closeModal('modal-me');openPlat()">🛠 إدارة المنصة (المدارس المشتركة)</button>
+    <button class="btn btn-full" id="me-plat" style="display:none;background:#fef3c7;margin-bottom:6px" onclick="closeModal('modal-me');openPlat()">🛠 العملاء وإدارة المنصة</button>
     <button class="btn btn-full" style="background:#f3f4f6" onclick="closeModal('modal-me')">إغلاق</button>
   </div>
 </div>
@@ -1236,8 +1236,8 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
 <div class="auth-overlay" id="plat-overlay" style="z-index:3500;align-items:flex-start">
   <div class="auth-box" style="max-width:640px">
     <div class="auth-title">🛠 إدارة المنصة</div>
-    <div class="auth-sub">«عملائي» معلمون تدير بياناتهم أنت (بلا حساب لهم)، ثم كل الحسابات المسجَّلة (مدارس ومعلمون). يتقدّم «بانتظار التفعيل» في القائمة، ولا يدخل أي حساب إلا بعد تفعيله هنا (بعد دفع الرسوم). اضغط على أي بطاقة لفتح تفاصيلها وأدوات التفعيل.</div>
-    <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:8px;margin-bottom:8px;text-align:right">
+    <div class="auth-sub" id="plat-sub">«عملائي» معلمون تدير بياناتهم أنت (بلا حساب لهم)، ثم كل الحسابات المسجَّلة (مدارس ومعلمون). يتقدّم «بانتظار التفعيل» في القائمة، ولا يدخل أي حساب إلا بعد تفعيله هنا (بعد دفع الرسوم). اضغط على أي بطاقة لفتح تفاصيلها وأدوات التفعيل.</div>
+    <div id="plat-wa-box" style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:8px;margin-bottom:8px;text-align:right">
       <label style="font-size:12px;font-weight:700;color:#065f46">💬 رقم واتساب إدارة المنصة (يراه المشتركون في شاشة الدخول وفي رسائل الاشتراك)</label>
       <div style="display:flex;gap:6px;margin-top:5px"><input id="plat-wa" dir="ltr" inputmode="tel" autocomplete="off" placeholder="مثال: 22233445566 أو 33445566" style="flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid #d1d5db;font-family:inherit"><button class="btn btn-green btn-sm" onclick="platWaSave()">💾 حفظ</button></div>
       <div id="plat-wa-st" style="font-size:11px;color:var(--gray);margin-top:4px">اكتب الرقم بصيغة دولية، وإن كتبت 8 أرقام فقط أُضيف رمز موريتانيا 222 تلقائياً.</div>
@@ -4133,10 +4133,12 @@ function platTileOk(){try{return location.hash==='#plat'||localStorage.getItem('
 function authLogoTap(){logoTaps++;if(logoTaps>=5){logoTaps=0;try{localStorage.setItem('mr_plat_dev','1');}catch(e){}if(authMode==='login'&&!authTile)showAuth('login');}}
 function authPick(t){authTile=t;try{localStorage.setItem('mr_tile',t);}catch(e){}showAuth('login');}
 function showAuth(mode,msg,kind){
+  const OO=!!CFG.office;   // نمط المكتب: الدخول لصاحب المنصة وحده، فلا إنشاء حسابات ولا بطاقات «مدرسة/معلم»
+  if(OO){if(mode==='setup')mode='login';kind='';authTile='plat';}
   authMode=mode;
   const setup=mode==='setup',retry=mode==='retry';
   if(setup&&kind){authKind=kind;authTile=kind==='school'?'school':'teacher';}
-  const pl=platTileOk();
+  const pl=OO||platTileOk();
   if(!setup&&authTile==='plat'&&!pl)authTile='';
   const solo=setup&&authKind==='solo';
   const pick=(mode==='login'&&!authTile),T=setup?(solo?'teacher':'school'):authTile;
@@ -4156,13 +4158,13 @@ function showAuth(mode,msg,kind){
   $('au-code-wrap').style.display=setup?'flex':'none';
   $('au-sch-wrap').style.display=(solo||(!setup&&T!=='school'))?'none':'flex';
   $('au-school-link').style.display=(!setup&&!retry&&!pick&&T==='school')?'':'none';
-  $('au-back').style.display=(!setup&&!retry&&!pick)?'':'none';
+  $('au-back').style.display=(!OO&&!setup&&!retry&&!pick)?'':'none';
   $('au-submit').style.display=(retry||pick)?'none':'';
   $('au-retry').style.display=retry?'':'none';
   $('au-forgot').style.display=(!setup&&!retry&&!pick)?'':'none';
   $('au-setup-link').style.display=(!setup&&!retry&&!pick&&T==='teacher')?'':'none';
   $('au-user-lbl').textContent=T==='plat'&&!setup?'بريد مدير المنصة':'اسم المستخدم أو البريد الإلكتروني';
-  $('au-title').textContent=setup?(solo?'إنشاء حساب معلم':'إنشاء حساب مدرسة'):retry?'تعذّر الاتصال':pick?'اختر نوع حسابك':T==='plat'?'🛡️ مدير المنصة':T==='teacher'?'👤 دخول المعلم':'🏫 دخول المدرسة';
+  $('au-title').textContent=setup?(solo?'إنشاء حساب معلم':'إنشاء حساب مدرسة'):retry?'تعذّر الاتصال':pick?'اختر نوع حسابك':T==='plat'?(OO?'📂 دخول صاحب المنصة':'🛡️ مدير المنصة'):T==='teacher'?'👤 دخول المعلم':'🏫 دخول المدرسة';
   $('au-sub').innerHTML=solo
     ?'أنشئ حسابك باسم مستخدم (أو ببريدك إن وجد) وكلمة مرور قوية، ثم أدر أقسامك وتلاميذك ودرجاتك وحدك. بياناتك خاصة بك. <b>يُفعَّل حسابك بعد دفع الاشتراك.</b><br><span style="font-size:11px">من يسجّل بلا بريد لا يمكن استرجاع كلمة مروره، فليحفظها جيداً.</span>'
     :setup
@@ -4170,7 +4172,7 @@ function showAuth(mode,msg,kind){
     :retry
     ?'تعذّر الاتصال بالسحابة ولا توجد نسخة محفوظة على هذا الهاتف. تحقق من الإنترنت وأعد المحاولة.'
     :pick?'مدرسة: مدير المدرسة وطاقمها. معلم: حساب معلم مستقل يدير أقسامه وحده.'
-    :T==='plat'?'ادخل ببريد حساب مدير المنصة وكلمة مروره.'
+    :T==='plat'?(OO?'تدير أنت وحدك بيانات المعلمين (العملاء). ادخل ببريدك وكلمة المرور.':'ادخل ببريد حساب مدير المنصة وكلمة مروره.')
     :T==='teacher'?'ادخل باسم المستخدم (أو بريدك) وكلمة المرور.'
     :'أدخل رمز مدرستك واسم المستخدم (أو بريدك) وكلمة المرور.';
   $('au-submit').textContent=setup?(solo?'إنشاء الحساب':'إنشاء المدرسة'):'دخول';
@@ -4195,7 +4197,7 @@ function waUi(){
   let h='';if(n){h='https://wa.me/'+n+'?text='+encodeURIComponent('السلام عليكم، بخصوص اشتراك منصة كشوفي'+(window.SCH?' (رمز المدرسة: '+window.SCH+')':''));}
   [['au-wa','au-wa-n'],['me-wa','me-wa-n']].forEach(p=>{
     const a=$(p[0]);if(!a)return;
-    a.style.display=n?'block':'none';
+    a.style.display=(n&&!CFG.office)?'block':'none';
     if(n){a.href=h;const sp=$(p[1]);if(sp)sp.textContent=t;}
   });
 }
@@ -4354,7 +4356,7 @@ function platSt(r){
   return {t:'بانتظار التفعيل',c:'#1e40af',bg:'#dbeafe'};
 }
 let platF='all',platOpen='',platStaff=null,platOrph=[],platInit=false;
-const PLAT_FILTERS=[['all','الكل'],['client','📂 عملائي'],['orph','⚠️ لم يكتمل'],['school','🏫 مدارس'],['solo','👤 معلمون'],['staff','👥 طاقم المدارس'],['pending','⏳ بانتظار التفعيل'],['active','✅ مفعّلة'],['off','⛔ منتهية/موقوفة']];
+const PLAT_FILTERS=CFG.office?[['client','📂 عملائي'],['all','🗂 كل الحسابات (قديمة)']]:[['all','الكل'],['client','📂 عملائي'],['orph','⚠️ لم يكتمل'],['school','🏫 مدارس'],['solo','👤 معلمون'],['staff','👥 طاقم المدارس'],['pending','⏳ بانتظار التفعيل'],['active','✅ مفعّلة'],['off','⛔ منتهية/موقوفة']];
 function platKind(r){const t=platSt(r).t;return t==='مفعّلة'?'active':t==='بانتظار التفعيل'?'pending':t==='قيد الحذف'?'del':'off';}
 function platMatch(r,f){
   if(f==='all'||f==='staff')return true;
@@ -4484,12 +4486,15 @@ async function platLoad(){
     const sn=await withTO(Fs.getDocs(Fs.collection(db,'schools')),15000,'timeout');
     platRows=[];sn.forEach(d=>platRows.push(Object.assign({id:d.id},d.data())));
     platRows.sort((a,b)=>((platKind(a)==='pending'?0:1)-(platKind(b)==='pending'?0:1))||((b.t||0)-(a.t||0)));
-    if(!platInit){platInit=true;if(platRows.some(r=>r.o))platF='client';}
+    if(!platInit){platInit=true;if(CFG.office||platRows.some(r=>r.o))platF='client';}
     platRender();platLoadStaff();platLoadOrph();
   }catch(e){box.innerHTML='';err.textContent='تعذّر تحميل الحسابات: '+authErrMsg(e);}
 }
 async function openPlat(standalone){
   $('plat-enter').style.display=standalone?'none':'';
+  if(CFG.office){   // نمط المكتب: لا مشتركون يتواصلون معك، فتُخفى خانة الواتساب ويُبسَّط الوصف
+    try{$('plat-wa-box').style.display='none';$('plat-sub').textContent='أضف عميلاً (معلماً) وافتح مساحته لتدخل تلاميذه ودرجاته وتطبع كشوفه. «كل الحسابات (قديمة)» تعرض ما أُنشئ قبل نمط المكتب لتحذفه إن شئت.';}catch(e){}
+  }
   $('plat-enter').textContent=OFFICE?'⬅️ العودة إلى العميل الحالي':'⬅️ العودة إلى التطبيق';
   $('plat-overlay').style.display='flex';
   $('plat-wa').value=platWa();
