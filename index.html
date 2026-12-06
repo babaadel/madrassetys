@@ -3573,14 +3573,18 @@ function randSalt(){
 // ============ AUTH (المشرف والمعلمون) ============
 const $=id=>document.getElementById(id);
 const SESSION_KEY='mr_session_v2';
-let role='none',meId=null,authMode='login',authKind='solo';
+let role='none',meId=null,authMode='login',authKind='solo',SOLO=false;   // SOLO: حساب معلم فردي (مشرف + معلم في آن واحد)
 
 function isDirRec(st){return !!st&&st.role==='مدير المدرسة';}
-function meObj(){return role==='teacher'?(S.staff||[]).find(s=>s.id===meId):null;}
+function soloMe(){return SOLO?((S.staff||[]).find(x=>!isDirRec(x)&&(x.classIdxs||[]).length)||null):null;}
+function meObj(){return role==='teacher'?(S.staff||[]).find(s=>s.id===meId):(role==='admin'?soloMe():null);}
+// asDir: يطالع دفاتر غيره (مدير مدرسة)؛ prepOwner: صاحب الدفتر يكتب فيه (معلم، أو المعلم الفردي)
+function asDir(){return isAdmin&&!SOLO;}
+function prepOwner(){return (role==='teacher'&&!isAdmin)||(SOLO&&!!soloMe());}
 function myClasses(){const m=meObj();return m?(m.classIdxs||[]):[];}
 function canEdit(ci){if(viewingYear)return false;return isAdmin||(role==='teacher'&&myClasses().includes(ci));}
 // الدرجات والنتيجة والتقدير: للمعلم المسنَد إليه القسم وحده، حتى المدير والمشرف (الإدارة تبقى لهما، والتصحيح يكون بإسناد القسم إليهما)
-function canGrade(ci){if(viewingYear)return false;return role==='teacher'&&myClasses().includes(ci);}
+function canGrade(ci){if(viewingYear)return false;return (role==='teacher'||SOLO)&&myClasses().includes(ci);}
 function setSession(r,id,h){try{localStorage.setItem(SESSION_KEY,JSON.stringify({r,id,h}));}catch(e){}}
 function getSession(){try{return JSON.parse(localStorage.getItem(SESSION_KEY)||'null');}catch(e){return null;}}
 
@@ -3635,6 +3639,8 @@ async function startAuth(){
       if(cached&&typeof cached==='object'&&!Array.isArray(cached)){
         S=cached;PROF=c;normalizeState();
         beginSync();hideAuth();
+        try{SOLO=localStorage.getItem('mr_solo')==='1';}catch(e){}
+        document.body.classList.toggle('solo',SOLO);
         setRole(c.staffId!=null?'teacher':'admin',c.staffId!=null?c.staffId:null);
         document.getElementById('loading-overlay').classList.add('hidden');
         fast=true;
@@ -3646,7 +3652,7 @@ async function startAuth(){
   if(!FB){
     if(fast){restoreDirty();normalizeState();endSync();if(hasDirty(dirty))setTimeout(()=>sv(true),800);showToast('📴 تعذّر الاتصال — تعمل على النسخة المخزَّنة في هاتفك');return;}
     // لا توجد خدمة (دون اتصال في أول مرة): نستعمل الملف المخزَّن إن وُجد
-    if(c&&localStorage.getItem('mr_school_v4')){PROF=c;try{S=JSON.parse(localStorage.getItem('mr_school_v4'));}catch(e){}normalizeState();restoreDirty();normalizeState();hideAuth();setRole(c.staffId!=null?'teacher':'admin',c.staffId);return;}
+    if(c&&localStorage.getItem('mr_school_v4')){PROF=c;try{S=JSON.parse(localStorage.getItem('mr_school_v4'));}catch(e){}normalizeState();restoreDirty();normalizeState();hideAuth();try{SOLO=localStorage.getItem('mr_solo')==='1';}catch(e){}document.body.classList.toggle('solo',SOLO);setRole(c.staffId!=null?'teacher':'admin',c.staffId);return;}
     showAuth('retry');return;
   }
   try{await FB.auth.authStateReady();}catch(e){}
@@ -3696,6 +3702,7 @@ async function enterApp(user,fast){
   const sid=prof.staffId,nr=(sid!==undefined&&sid!==null)?'teacher':'admin',nid=(sid!==undefined&&sid!==null)?sid:null;
   showSubNote(sub,nr==='admin');
   const solo=!!(sub&&sub.m==='solo');
+  SOLO=solo;try{localStorage.setItem('mr_solo',solo?'1':'');}catch(e){}
   document.body.classList.toggle('solo',solo);
   window.SOLO_NAME=sub?sub.n:'';
   try{const d=document.querySelector('.dash-item[data-pg="staff"] b');if(d){d.dataset.o=d.dataset.o||d.textContent;d.textContent=solo?'حسابي وأقسامي':d.dataset.o;}}catch(e){}
@@ -3724,7 +3731,8 @@ function saveSolo(){
   if(sc)S.school=sc;
   if(!S.staff)S.staff=[];
   S.staff.push({id:Date.now(),name:name,role:$('solo-role').value,lang:$('solo-lang').value,assign:'fixed',classIdxs:ch,nni:'',fin:'',phone:'',extra:[]});
-  sv();closeModal('modal-solo');updateHdr();refreshAll();showToast('✅ مرحباً بك');
+  curSC=curGC=curAC=curRkC=curPrC=ch[0];
+  sv();closeModal('modal-solo');setRole('admin',null);showToast('✅ مرحباً بك');
 }
 function checkSession(){
   if(role==='teacher'){
@@ -3738,7 +3746,7 @@ function showAuth(mode,msg,kind){
   const setup=mode==='setup',retry=mode==='retry';
   if(setup&&kind)authKind=kind;
   const solo=setup&&authKind==='solo';
-  try{document.body.classList.remove('solo');}catch(e){}
+  SOLO=false;try{document.body.classList.remove('solo');}catch(e){}
   $('auth-overlay').style.display='flex';
   try{$('sub-note').style.display='none';}catch(e){}
   $('au-user').value='';$('au-pass').value='';$('au-pass2').value='';$('au-code').value='';
@@ -3967,8 +3975,8 @@ function setRole(r,id){
   document.body.classList.toggle('viewer',!isAdmin);
   if(r==='none'){$('user-chip').textContent='👤 غير مسجَّل';return;}
   const m=meObj();
-  $('user-chip').textContent='👤 '+(role==='admin'?'المشرف':(m?m.name:'معلم'));
-  if(r==='teacher'&&!isAdmin){
+  $('user-chip').textContent='👤 '+((role==='admin'&&!(SOLO&&m))?'المشرف':(m?m.name:'معلم'));
+  if((r==='teacher'&&!isAdmin)||(SOLO&&m)){
     const mc=myClasses();
     if(mc.length){curSC=curGC=curAC=curRkC=curPrC=mc[0];}
     if(!restoreNav())showPage('att',$('tab-att'));
@@ -4148,6 +4156,7 @@ function attTotals(ci,sid){
 }
 function absTotal(sid,ci){return attTotals(ci,sid).a;}
 function isOnDuty(){
+  if(SOLO)return !!meObj();   // المعلم الفردي لا جدول دوام له
   if(role!=='teacher')return false;
   const m=meObj();if(!m)return false;
   const w=workWindow(),d=new Date();
@@ -4156,10 +4165,10 @@ function isOnDuty(){
   const mins=d.getHours()*60+d.getMinutes();
   return mins>=toMin(e.from)&&mins<=toMin(e.to);
 }
-function attCanEdit(ci,date){return !viewingYear&&role==='teacher'&&myClasses().includes(ci)&&date===todayISO()&&isOnDuty();}
+function attCanEdit(ci,date){return !viewingYear&&(role==='teacher'||SOLO)&&myClasses().includes(ci)&&(SOLO?date<=todayISO():date===todayISO())&&isOnDuty();}
 function attLockMsg(ci,date){
   if(viewingYear)return '🔒 أرشيف سنة سابقة، للاطلاع فقط.';
-  if(role!=='teacher')return '🔒 تسجيل الحضور مخصص للمعلم المداوم فقط.';
+  if(role!=='teacher'&&!SOLO)return '🔒 تسجيل الحضور مخصص للمعلم المداوم فقط.';
   if(!myClasses().includes(ci))return '🔒 هذا القسم ليس من أقسامك، للاطلاع فقط.';
   if(date>todayISO())return '⏳ لا يمكن تسجيل الحضور لتاريخ قادم.';
   if(date<todayISO())return '🔒 يمكن تسجيل الحضور ليوم اليوم فقط.';
@@ -4702,7 +4711,7 @@ function printMyTT(){
 // بطاقة «حصصي اليوم» في صفحة الحضور للمعلم: كل حصص يومه (قبل الظهر وبعده)، وتختفي في يوم الراحة
 function renderMyToday(){
   const c=document.getElementById('my-today');if(!c)return;
-  const st=(role==='teacher'&&!isAdmin&&!viewingYear)?meObj():null;
+  const st=(prepOwner()&&!viewingYear)?meObj():null;
   if(!st||!(st.classIdxs||[]).length){c.style.display='none';return;}
   c.style.display='';
   c.innerHTML='<div class="card-title">📓 دفتر التحضير</div>'
@@ -4727,7 +4736,7 @@ let PREP_REMOTE={},PREP_SH={},PREP_META={},prepBusy={},prepAErr={};
 let prepSyncing=false,prepOff=false,prepTimer=null,prepLastSync=0,prepErr='';
 function prepLocal(){try{return JSON.parse(localStorage.getItem('mr_prep_v1')||'{}')||{};}catch(e){return {};}}
 function prepLocalSave(a){try{localStorage.setItem('mr_prep_v1',JSON.stringify(a));return true;}catch(e){return false;}}
-function prepAll(){return isAdmin?PREP_REMOTE:prepLocal();}
+function prepAll(){return asDir()?PREP_REMOTE:prepLocal();}
 // المستند: نصف الشهر الذي يقع فيه تاريخ التحضير
 function prepShOf(d){const x=String(d||'');return /^\d{4}-\d{2}-\d{2}/.test(x)?x.slice(0,7)+(parseInt(x.slice(8,10),10)<=15?'a':'b'):'0000-00a';}
 function prepShMonths(ms){const o=[];ms.forEach(m=>{o.push(m+'a');o.push(m+'b');});return o;}
@@ -4742,7 +4751,7 @@ function prepEnq(sid,key,val,old){
 }
 function prepPendingCount(){const st=meObj();return st?Object.keys(prepQGet()[st.id]||{}).length:0;}
 function prepPut(sid,key,val){
-  if(isAdmin)return false;   // المدير لا يكتب في دفتر المعلم (اطلاعه في prep/{sid}_seen)
+  if(asDir())return false;   // المدير لا يكتب في دفتر المعلم (اطلاعه في prep/{sid}_seen)
   const a=prepLocal(),m=a[sid]||(a[sid]={}),old=m[key];
   if(val===null)delete m[key];else m[key]=val;
   if(!prepLocalSave(a))return false;
@@ -4754,17 +4763,17 @@ const PRIV_KEY='mr_prep_priv_v1';
 function privAll(){try{return JSON.parse(localStorage.getItem(PRIV_KEY)||'{}')||{};}catch(e){return {};}}
 function privGet(sid){return privAll()[sid]||null;}
 function privSet(sid,o){const a=privAll();a[sid]=o;try{localStorage.setItem(PRIV_KEY,JSON.stringify(a));}catch(e){}}
-function docsHidden(sid){if(isAdmin){const m=PREP_META[sid];return !!(m&&m.hide);}const p=privGet(sid);return !!(p&&p.h);}
+function docsHidden(sid){if(asDir()){const m=PREP_META[sid];return !!(m&&m.hide);}const p=privGet(sid);return !!(p&&p.h);}
 function docsSetHidden(sid,h){privSet(sid,{h:h?1:0,t:Date.now(),d:1});prepSyncSoon(300);}
 function prepMuGet(sid){try{return (JSON.parse(localStorage.getItem('mr_prep_mu_v1')||'{}')||{})[sid]||{};}catch(e){return {};}}
 function prepMuSet(sid,o){try{const a=JSON.parse(localStorage.getItem('mr_prep_mu_v1')||'{}')||{};a[sid]=o;localStorage.setItem('mr_prep_mu_v1',JSON.stringify(a));}catch(e){}}
 function prepSyncSoon(ms){
-  if(isAdmin||role!=='teacher')return;
+  if(!prepOwner())return;
   clearTimeout(prepTimer);prepTimer=setTimeout(()=>prepSync(),ms==null?2500:ms);
 }
-function prepSyncIfStale(){if(!isAdmin&&role==='teacher'&&Date.now()-prepLastSync>90000)prepSyncSoon(300);}
+function prepSyncIfStale(){if(prepOwner()&&Date.now()-prepLastSync>90000)prepSyncSoon(300);}
 async function prepSync(manual){
-  if(prepSyncing||isAdmin||role!=='teacher')return;
+  if(prepSyncing||!prepOwner())return;
   if(prepOff&&!manual)return;
   const st=meObj();if(!st)return;
   if(!navigator.onLine){prepSyncUi();return;}
@@ -4859,7 +4868,7 @@ function prepRerender(){
 }
 function prepHM2(t){const d=new Date(t),z=n=>String(n).padStart(2,'0');return z(d.getHours())+':'+z(d.getMinutes());}
 function prepSyncHtml(){
-  if(isAdmin||role!=='teacher')return '';
+  if(!prepOwner())return '';
   const n=prepPendingCount();let c='',t;
   if(prepSyncing)t='⏳ جارٍ مزامنة دفتر التحضير مع السحابة…';
   else if(prepErr==='permission-denied'){c=' err';t='⚠️ لم يُرفع التحضير إلى السحابة بعد: على المشرف إضافة قاعدة «prep» في Firestore. تحضيراتك محفوظة على هاتفك ولن تضيع.';}
@@ -4932,7 +4941,7 @@ function prepClassFr(ci){
   return k+(k===1?'ère':'ème')+' année'+(m[2]?' '+m[2]:'');
 }
 function prepStaff(){
-  if(role==='teacher'&&!isAdmin)return meObj();
+  if(prepOwner())return meObj();
   const all=(S.staff||[]).filter(x=>!isDirRec(x)&&(x.classIdxs||[]).length);
   if(prepT===null||!all.some(x=>x.id===prepT))prepT=all.length?all[0].id:null;
   return all.find(x=>x.id===prepT)||null;
@@ -4956,33 +4965,33 @@ function renderPrep(){
   const who=document.getElementById('prep-who'),box=document.getElementById('prep-day');if(!who||!box)return;
   if(!prepD)prepD=todayISO();
   const st=prepStaff();
-  if(role==='teacher'&&!isAdmin)who.innerHTML='<div style="font-weight:800;margin-bottom:6px">👤 '+esc(st?st.name:'')+'</div>';
+  if(prepOwner())who.innerHTML='<div style="font-weight:800;margin-bottom:6px">👤 '+esc(st?st.name:'')+'</div>';
   else{
     const all=(S.staff||[]).filter(x=>!isDirRec(x)&&(x.classIdxs||[]).length);
     who.innerHTML='<div class="fr"><div class="fg"><label>المعلم</label><select onchange="prepT=Number(this.value);renderPrep()">'+all.map(x=>'<option value="'+x.id+'"'+(st&&x.id===st.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div></div>';
   }
   prepLibRender();exBanner();
   const dn=document.getElementById('prep-date');if(dn)dn.value=prepD;
-  const nb=document.getElementById('prep-now-btn');if(nb)nb.style.display=(isAdmin||viewingYear)?'none':'';
+  const nb=document.getElementById('prep-now-btn');if(nb)nb.style.display=(asDir()||viewingYear)?'none':'';
   const ab=document.getElementById('prep-all-btn');if(ab)ab.textContent='📚 طباعة الدفتر كاملًا ('+(st?Object.keys(prepAll()[st.id]||{}).length:0)+' تحضير)';
   const pr=document.getElementById('prep-print');if(pr)pr.style.display=prepLocked(st)?'none':'';
   if(!st){box.innerHTML='<div class="stu-count"><span style="font-size:12px;color:#666">لا يوجد معلم بأقسام مسندة.</span></div>';return;}
-  if(isAdmin){
+  if(asDir()){
     if(prepAErr[st.id]){box.innerHTML=prepAdminErrHtml(st.id);return;}
     if(!prepAdminEnsure(st.id,[prepD.slice(0,7)],()=>{const s2=prepStaff(),pg=document.getElementById('page-prep');if(s2&&s2.id===st.id&&pg&&pg.classList.contains('active'))renderPrep();})){
       box.innerHTML='<div class="stu-count"><span style="font-size:12px;color:#666">⏳ جارٍ جلب تحضير المعلم من السحابة…</span></div>';return;}
   }
   if(prepLocked(st)){box.innerHTML='<div class="stu-count"><span style="font-size:12px;color:#854d0e">🔒 أخفى المعلم «'+esc(st.name)+'» دفتر تحضيره عن المدير.</span></div>';return;}
   prepSyncUi();
-  if(!isAdmin)prepWarm(st);
+  if(!asDir())prepWarm(st);
   const mine=prepAll()[st.id]||{};
   prepList=[];
   const ks=Object.keys(mine).filter(k=>mine[k]&&mine[k].d===prepD).sort((x,y)=>{const a=prepSessOf(x,mine[x]).w[0],b=prepSessOf(y,mine[y]).w[0];return a-b||(x<y?-1:1);});
   let h='<div style="font-weight:800;margin:4px 0 6px">'+esc(prepFmt(prepD))+'</div>';
-  if(!ks.length)h+='<div class="stu-count"><span style="font-size:12px;color:#666">'+(isAdmin?'لم يحضّر المعلم شيئًا في هذا اليوم.':'لم تحضّر شيئًا في هذا اليوم. التحضير حسب ما تختاره أنت: اضغط «حضّر الآن»، أو افتح مادة من المكتبة أعلاه.')+'</span></div>';
+  if(!ks.length)h+='<div class="stu-count"><span style="font-size:12px;color:#666">'+(asDir()?'لم يحضّر المعلم شيئًا في هذا اليوم.':'لم تحضّر شيئًا في هذا اليوم. التحضير حسب ما تختاره أنت: اضغط «حضّر الآن»، أو افتح مادة من المكتبة أعلاه.')+'</span></div>';
   else h+=ks.map(k=>{
     const e=mine[k],i=prepList.push(Object.assign(prepSessOf(k,e),{free:e.free?1:0}))-1;
-    return '<div class="pp-row done" onclick="prepOpen('+i+')"><div class="pp-t" dir="ltr">'+esc(e.tm||'')+'</div><div class="pp-m"><b dir="auto">'+esc(e.dm||e.sj||'')+'</b><small>'+esc(e.cn||S.classes[e.ci]||'')+(e.past?' · حُضِّر سابقًا':'')+'</small><span class="pp-s ok" dir="auto">✅ '+esc(e.ti||'محضَّرة')+'</span>'+(e.seen?'<span class="pp-s ok">👁️ اطلع عليه المدير</span>':'')+'</div><button class="btn btn-sm">'+(isAdmin?'👁️ عرض':'✏️ تعديل')+'</button></div>';
+    return '<div class="pp-row done" onclick="prepOpen('+i+')"><div class="pp-t" dir="ltr">'+esc(e.tm||'')+'</div><div class="pp-m"><b dir="auto">'+esc(e.dm||e.sj||'')+'</b><small>'+esc(e.cn||S.classes[e.ci]||'')+(e.past?' · حُضِّر سابقًا':'')+'</small><span class="pp-s ok" dir="auto">✅ '+esc(e.ti||'محضَّرة')+'</span>'+(e.seen?'<span class="pp-s ok">👁️ اطلع عليه المدير</span>':'')+'</div><button class="btn btn-sm">'+(asDir()?'👁️ عرض':'✏️ تعديل')+'</button></div>';
   }).join('');
   const ms=prepMonthStat(st,prepD);
   h+='<div class="stu-count" style="margin-top:10px"><span class="badge bp">📊 تحضير '+esc(ms.name)+': '+ms.n+' درسًا</span></div>';
@@ -5006,7 +5015,7 @@ function prepBooksFor(st){
 }
 function prepLibRender(){
   const box=document.getElementById('prep-lib');if(!box)return;
-  if(isAdmin){box.innerHTML='';return;}
+  if(asDir()){box.innerHTML='';return;}
   bkInit();
   try{
   const bs=prepBooksFor(prepStaff()),multi=new Set(bs.map(b=>b.lv)).size>1;
@@ -5373,7 +5382,7 @@ function prepFigsUi(){
 function prepWarm(st){((st&&st.classIdxs)||[]).forEach(ci=>{const lv=prepLevel(ci);PREP_BOOKS.forEach(b=>{if(b.lv===lv)prepBkGet(b);});});}
 function prepPlanUi(){
   const w=document.getElementById('pp-plan-w'),sel=document.getElementById('pp-plan'),n=document.getElementById('pp-pn');
-  const ctx=prepEd&&!viewingYear&&!isAdmin?prepPlanCtx(prepEd.st,prepEd.s):null;
+  const ctx=prepEd&&!viewingYear&&!asDir()?prepPlanCtx(prepEd.st,prepEd.s):null;
   if(!ctx){w.style.display='none';return;}
   w.style.display='';
   if(ctx.wait){sel.innerHTML='<option value="">… جارٍ تحميل دروس الكتاب</option>';sel.disabled=true;n.textContent='';return;}
@@ -5441,7 +5450,7 @@ function prepFill(e){
 }
 function prepOpen(i){
   const st=prepStaff(),s=prepList[i];if(!st||!s)return;
-  const e=(prepAll()[st.id]||{})[s.key],fr=prepIsFr({n:s.n}),ro=!!viewingYear||isAdmin;
+  const e=(prepAll()[st.id]||{})[s.key],fr=prepIsFr({n:s.n}),ro=!!viewingYear||asDir();
   prepEd={sid:st.id,s:s,key:s.key,st:st,pl:'',dirty:false,isNew:!e,auto:false};
   document.getElementById('pp-head').innerHTML='<b>'+esc(prepFmt(s.d))+'</b> — <span dir="ltr">'+prepTime(s)+'</span> ('+s.m+' د)<br>'+esc(S.classes[s.ci]||'')+' · '+esc(prepSubj(s.n))+(s.n?' · <b dir="auto">'+esc(s.n)+'</b>':'')+(fr?'<br><span style="color:#1d4ed8;font-weight:700">🇫🇷 تُطبع ورقة هذه الحصة بالفرنسية كاملة، فاكتب التحضير بالفرنسية.</span>':'');
   for(let k=0;k<PREP_N;k++){
@@ -5451,7 +5460,7 @@ function prepOpen(i){
   }
   const dtw=document.getElementById('pp-dt');dtw.style.display=(s.free&&!ro)?'':'none';
   if(s.free){document.getElementById('pp-date').value=s.d;document.getElementById('pp-time').value=prepHM(s.w[0]);}
-  const sb=document.getElementById('pp-seen');sb.style.display=(isAdmin&&!viewingYear&&e)?'':'none';sb.textContent=(e&&e.seen)?'✅ اطُّلع عليه — إلغاء التأشير':'👁️ اطلعتُ عليه';
+  const sb=document.getElementById('pp-seen');sb.style.display=(asDir()&&!viewingYear&&e)?'':'none';sb.textContent=(e&&e.seen)?'✅ اطُّلع عليه — إلغاء التأشير':'👁️ اطلعتُ عليه';
   prepFill(e||{st:prepSplit(s.m).map(m=>({m:m}))});
   // نسخ من تحضير سابق لنفس المجال
   const mine=prepAll()[st.id]||{},prev=Object.keys(mine).filter(k=>k!==s.key&&mine[k].dm===s.n&&mine[k].ti).sort().reverse().slice(0,15);
@@ -5467,7 +5476,7 @@ function prepOpen(i){
   openModal('modal-prep');prepGrowAll();
 }
 function prepCopy(k){
-  if(!k||!prepEd||isAdmin||viewingYear)return;
+  if(!k||!prepEd||asDir()||viewingYear)return;
   const e=(prepAll()[prepEd.sid]||{})[k];if(!e)return;
   const c=JSON.parse(JSON.stringify(e));
   // تبقى مدد هذه الحصة إن اختلفت مدتها
@@ -5494,14 +5503,14 @@ function prepRead(){
   return o;
 }
 function prepSave(){
-  if(!prepEd||viewingYear||isAdmin)return;
+  if(!prepEd||viewingYear||asDir())return;
   const e=prepRead();
   if(!e.ti){showToast('⚠️ اكتب عنوان الدرس');document.getElementById('pp-title').focus();return;}
   if(!prepPut(prepEd.sid,prepEd.key,e)){showToast('⚠️ تعذّر الحفظ: مساحة التخزين ممتلئة');return;}
   closeModal('modal-prep');showToast('✅ حُفظ التحضير');renderPrep();renderMyToday();
 }
 function prepDel(){
-  if(!prepEd||viewingYear||isAdmin)return;
+  if(!prepEd||viewingYear||asDir())return;
   if(!confirm('حذف تحضير هذه الحصة؟'))return;
   prepPut(prepEd.sid,prepEd.key,null);closeModal('modal-prep');renderPrep();renderMyToday();
 }
@@ -5514,7 +5523,7 @@ function prepSessOf(key,e){
   return {d:e.d,ci:e.ci,k:0,n:e.dm,m:m,w:[w0,w0+m],key:key,free:1};
 }
 function prepNow(){
-  const st=prepStaff();if(!st||isAdmin||viewingYear)return;
+  const st=prepStaff();if(!st||asDir()||viewingYear)return;
   const cs=st.classIdxs||[];if(!cs.length){showToast('⚠️ لا أقسام مسندة إليك');return;}
   pn={bi:-1,ci:cs[0],d:todayISO(),t:pnHM(),q:''};
   pnRender();openModal('modal-pnow');
@@ -5574,7 +5583,7 @@ function pnPick(id,quick){
   prepEd.auto=true;prepPlanApply(L);
 }
 async function prepSeen(){
-  if(!isAdmin||viewingYear||!prepEd)return;
+  if(!asDir()||viewingYear||!prepEd)return;
   const sid=prepEd.sid,key=prepEd.key,e=(prepAll()[sid]||{})[key];if(!e)return;
   const on=!e.seen;
   try{
@@ -6017,10 +6026,10 @@ function tdSrc(d,p){return d.dir+String(p).padStart(3,'0')+'.webp';}
 function tdRatio(d,p){return d.letter.some(r=>p>=r[0]&&p<=r[1])?'1275/1650':'1241/1754';}
 function tdSecOf(d,p){const s=d.secs.find(x=>p>=x[1]&&p<=x[2]);return s?s[0]:'';}
 // المدير لا يرى تحضير معلم أخفاه عنه
-function prepLocked(st){return isAdmin&&!!st&&docsHidden(st.id);}
+function prepLocked(st){return asDir()&&!!st&&docsHidden(st.id);}
 function prepGuard(st){if(prepLocked(st)){showToast('🔒 أخفى المعلم وثائقه عنك');return true;}return false;}
 function tdShare(h){
-  const st=prepStaff();if(!st||isAdmin||viewingYear)return;
+  const st=prepStaff();if(!st||asDir()||viewingYear)return;
   docsSetHidden(st.id,h);renderTdocs();
   showToast(h?'🔒 أُخفي دفتر تحضيرك عن المدير':'👁️ صار دفتر تحضيرك ظاهرًا للمدير');
 }
@@ -6028,13 +6037,13 @@ function tdShare(h){
 function renderTdocs(){
   const who=document.getElementById('td-who'),sh=document.getElementById('td-share');if(!who||!sh)return;
   const st=prepStaff();
-  if(role==='teacher'&&!isAdmin)who.innerHTML='<div style="font-weight:800;margin-bottom:8px">👤 '+esc(st?st.name:'')+'<small style="font-weight:500;color:var(--gray);margin-inline-start:6px">وثائقك مسجّلة باسمك</small></div>';
+  if(prepOwner())who.innerHTML='<div style="font-weight:800;margin-bottom:8px">👤 '+esc(st?st.name:'')+'<small style="font-weight:500;color:var(--gray);margin-inline-start:6px">وثائقك مسجّلة باسمك</small></div>';
   else{
     const all=(S.staff||[]).filter(x=>!isDirRec(x)&&(x.classIdxs||[]).length);
     who.innerHTML='<div class="fr"><div class="fg"><label>المعلم</label><select onchange="prepT=Number(this.value);renderTdocs()">'+all.map(x=>'<option value="'+x.id+'"'+(st&&x.id===st.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div></div>';
   }
-  if(!st){sh.innerHTML='';}
-  else if(isAdmin){
+  if(!st||SOLO){sh.innerHTML='';}
+  else if(asDir()){
     if(prepAErr[st.id])sh.innerHTML=prepAdminErrHtml(st.id);
     else if(!prepAdminEnsure(st.id,[],()=>{const pg=document.getElementById('page-tdocs');if(pg&&pg.classList.contains('active'))renderTdocs();}))
       sh.innerHTML='<div class="td-sh"><div>⏳ جارٍ جلب حالة دفتر التحضير من السحابة…</div></div>';
