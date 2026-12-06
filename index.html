@@ -1908,6 +1908,7 @@ function updateHdr(){
 
 // ============ CTABS ============
 function mkAllCtabs(){
+  soloNormCur();
   mk('stu-ctabs',i=>{curSC=i;renderStuTable();},curSC);
   mk('gr-ctabs', i=>{curGC=i;renderGrades();}, curGC);
   mk('rk-ctabs', i=>{curRkC=i;renderRanking();},curRkC);
@@ -1917,12 +1918,21 @@ function mkAllCtabs(){
   mk('sw-ctabs',i=>{swC=i;renderSweep();},swC);
   mk('lib-ctabs',i=>{libC=i;renderLib();},libC);
 }
+// المعلم الفردي يرى أقسامه التي اختارها فقط
+function visClasses(){const all=S.classes.map((c,i)=>i);if(!SOLO)return all;const m=soloMe();return m?all.filter(i=>(m.classIdxs||[]).includes(i)):all;}
 function mk(cid,cb,active){
-  const el=document.getElementById(cid);
-  el.innerHTML=S.classes.map((c,i)=>`<button class="ctab ${i===active?'active':''}">${esc(c)}</button>`).join('');
-  el.querySelectorAll('.ctab').forEach((b,i)=>{
-    b.onclick=()=>{el.querySelectorAll('.ctab').forEach(x=>x.classList.remove('active'));b.classList.add('active');cb(i);};
+  const el=document.getElementById(cid),vis=visClasses();
+  el.innerHTML=vis.map(i=>`<button class="ctab ${i===active?'active':''}">${esc(S.classes[i])}</button>`).join('');
+  el.querySelectorAll('.ctab').forEach((b,k)=>{
+    b.onclick=()=>{el.querySelectorAll('.ctab').forEach(x=>x.classList.remove('active'));b.classList.add('active');cb(vis[k]);};
   });
+}
+function soloNormCur(){
+  if(!SOLO||!soloMe())return;
+  const v=visClasses();if(!v.length)return;
+  const f=x=>v.includes(x)?x:v[0];
+  curSC=f(curSC);curGC=f(curGC);curRkC=f(curRkC);curPrC=f(curPrC);
+  try{curAC=f(curAC);}catch(e){}try{ttC=f(ttC);}catch(e){}try{swC=f(swC);}catch(e){}try{libC=f(libC);}catch(e){}
 }
 
 // ============ MODALS ============
@@ -2090,7 +2100,7 @@ async function saveStaff(){
   else{target=Object.assign({id:id},rec);S.staff.push(target);logEvent({k:'__staff',a:'إضافة',n:rec.name});}
   if(login)target.login=login;else delete target.login;
   editingStaff=null;
-  sv();closeModal('modal-staff');renderStaff();
+  sv();closeModal('modal-staff');renderStaff();if(SOLO)refreshAll();
   if(needIdentity)showToast('✅ حُفظ الحساب. كلمة المرور الجديدة نافذة الآن');
 }
 
@@ -3595,7 +3605,8 @@ function meObj(){return role==='teacher'?(S.staff||[]).find(s=>s.id===meId):(rol
 function asDir(){return isAdmin&&!SOLO;}
 function prepOwner(){return (role==='teacher'&&!isAdmin)||(SOLO&&!!soloMe());}
 function myClasses(){const m=meObj();return m?(m.classIdxs||[]):[];}
-function canEdit(ci){if(viewingYear)return false;return isAdmin||(role==='teacher'&&myClasses().includes(ci));}
+function canEdit(ci){if(viewingYear)return false;if(SOLO)return myClasses().includes(ci);   // المعلم الفردي: أقسامه وحدها
+  return isAdmin||(role==='teacher'&&myClasses().includes(ci));}
 // الدرجات والنتيجة والتقدير: للمعلم المسنَد إليه القسم وحده، حتى المدير والمشرف (الإدارة تبقى لهما، والتصحيح يكون بإسناد القسم إليهما)
 function canGrade(ci){if(viewingYear)return false;return (role==='teacher'||SOLO)&&myClasses().includes(ci);}
 function setSession(r,id,h){try{localStorage.setItem(SESSION_KEY,JSON.stringify({r,id,h}));}catch(e){}}
@@ -4327,7 +4338,7 @@ function restoreNav(){
     if(!n||typeof n.p!=='string'||!document.getElementById('page-'+n.p))return false;
     const tab=document.querySelector('.tab[onclick^="showPage(\''+n.p+'\'"]');
     if(!tab||(tab.classList.contains('admin-only')&&!isAdmin))return false;
-    const okc=i=>Number.isInteger(i)&&i>=0&&i<S.classes.length&&(isAdmin||role!=='teacher'||myClasses().includes(i));
+    const okc=i=>Number.isInteger(i)&&i>=0&&i<S.classes.length&&((isAdmin&&!SOLO)||(role!=='teacher'&&!SOLO)||myClasses().includes(i));
     const c=Array.isArray(n.c)?n.c:[];
     if(okc(c[0]))curSC=c[0];if(okc(c[1]))curGC=c[1];if(okc(c[2]))curAC=c[2];if(okc(c[3]))curRkC=c[3];if(okc(c[4]))curPrC=c[4];
     // التبويبات الداخلية: الامتحان في الدرجات والترتيب والكشوف، ونوع الكشف واتجاه الطباعة
@@ -6517,7 +6528,8 @@ function avgDiv(ci){return (AVGDIV==='auto')?((maxTotal(ci)||SCALE*10)/SCALE):Nu
 const EXN=['','الأول','الثاني','الثالث'];
 function exName(e){return 'الامتحان '+EXN[e];}
 function dayWord(n){return n===1?'يومًا واحدًا':n===2?'يومين':(n>=3&&n<=10)?n+' أيام':n+' يومًا';}
-function staffSees(ci){return isAdmin||(role==='teacher'&&myClasses().includes(ci));}
+function staffSees(ci){if(SOLO)return myClasses().includes(ci);
+  return isAdmin||(role==='teacher'&&myClasses().includes(ci));}
 function dlBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 function numOrStr(v){const t=String(v==null?'':v).trim(),n=Number(t);return t!==''&&isFinite(n)&&String(n)===t?n:t;}
 function r2(v){return Math.round(v*100)/100;}
