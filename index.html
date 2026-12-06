@@ -3510,7 +3510,7 @@ function okSch(x){return /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(x);}
 // تثبيت رمز المدرسة؛ إن تغيّرت المدرسة على هذا الجهاز نمسح النسخ المخزَّنة للمدرسة السابقة (دفتر التحضير المحلي لا يُمسّ)
 function setSch(sc){
   let old='';try{old=localStorage.getItem('mr_sch')||'';}catch(e){}
-  if(old&&old!==sc){try{[PROF_KEY,'mr_dirty_v1','mr_school_v4',LOG_KEY].forEach(k=>localStorage.removeItem(k));}catch(e){}}
+  if(old!==sc){try{[PROF_KEY,'mr_dirty_v1','mr_school_v4',LOG_KEY].forEach(k=>localStorage.removeItem(k));}catch(e){}}
   window.SCH=sc;try{localStorage.setItem('mr_sch',sc);}catch(e){}
 }
 async function resolveSch(user){
