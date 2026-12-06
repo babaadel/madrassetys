@@ -3434,6 +3434,38 @@ ${pageStyleCss()}
 
 
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('تعذر تحميل مكتبة PDF، تأكد من الاتصال'));document.head.appendChild(s);});}
+// قواعد الطباعة الخاصة بالكشف الفردي (عرض الصفحة كاملاً، ارتفاع 132مم، صفوف مضغوطة، كشفان في الصفحة) محوَّلة إلى قواعد عادية داخل حاوية PDF،
+// لأن html2canvas يرسم بتنسيق الشاشة لا الطباعة فكان الكشف يخرج أضيق وأطول مما يُطبع.
+function printCardCss(scope){
+  let out='';
+  try{
+    for(const ss of document.styleSheets){
+      let rs;try{rs=ss.cssRules;}catch(e){continue;}
+      for(const r of rs){
+        if(r.type!==CSSRule.MEDIA_RULE||!/print/.test(r.media.mediaText))continue;
+        for(const x of r.cssRules){
+          if(x.type!==CSSRule.STYLE_RULE)continue;
+          const sels=x.selectorText.split(',').map(t=>t.trim()).filter(t=>/^\.bul(?![\w-])/.test(t)&&!/bulc|bul-cls|\.kp/.test(t.replace(/:not\(\.bulc\)/g,'')));
+          if(sels.length)out+=sels.map(t=>scope+' '+t).join(',')+'{'+x.style.cssText+'}\n';
+        }
+      }
+    }
+  }catch(e){}
+  return out;
+}
+// الحاوية المخفية التي تُرسم منها صفحات PDF (عرضها يطابق الصفحة المطبوعة: 190مم للكشف الفردي)
+function pdfHost(html,isCls,land){
+  const hostW=isCls?(land?1062:733):718;
+  const host=document.createElement('div');
+  host.id='pdf-host';
+  host.style.cssText='position:absolute;left:-99999px;top:0;background:#fff;width:'+hostW+'px';
+  host.innerHTML=(isCls?'':'<style>'+printCardCss('#pdf-host')+'</style>')+html;
+  document.body.appendChild(host);
+  host.querySelectorAll('.bul').forEach(b=>{b.style.maxWidth='none';b.style.margin='0';b.style.width='100%';b.style.outline='none';});
+  host.querySelectorAll('.bul-wrap').forEach(w=>w.style.overflow='visible');
+  host.querySelectorAll('table.bul-cls').forEach(t=>t.style.minWidth='0');
+  return {host,hostW};
+}
 // يبني ملف الكشف PDF من المحتوى المعروض (يُمرَّر html ليُطابق ما يُرسَل ما يراه المستخدم) ويُعيد {pdf,name}
 async function buildPDF(html){
   let host=null;
@@ -3441,14 +3473,7 @@ async function buildPDF(html){
     if(!window.html2canvas)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
     if(!window.jspdf)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
     const isCls=prType==='class',land=isCls&&prOrient==='l';
-    const hostW=isCls?(land?1062:733):760;
-    host=document.createElement('div');
-    host.style.cssText='position:absolute;left:-99999px;top:0;background:#fff;width:'+hostW+'px';
-    host.innerHTML=html||buildPrint();
-    document.body.appendChild(host);
-    host.querySelectorAll('.bul').forEach(b=>{b.style.maxWidth='none';b.style.margin='0';b.style.width='100%';b.style.outline='none';});
-    host.querySelectorAll('.bul-wrap').forEach(w=>w.style.overflow='visible');
-    host.querySelectorAll('table.bul-cls').forEach(t=>t.style.minWidth='0');
+    const hh0=pdfHost(html||buildPrint(),isCls,land);host=hh0.host;const hostW=hh0.hostW;
     if(document.fonts&&document.fonts.ready)await document.fonts.ready;
     const {jsPDF}=window.jspdf;
     const pdf=new jsPDF({orientation:land?'l':'p',unit:'mm',format:'a4'});
