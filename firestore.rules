@@ -8,7 +8,18 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function validSch(s) { return s.matches('^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$'); }
     function profPath(sid) { return /databases/$(database)/documents/schools/$(sid)/users/$(request.auth.uid); }
-    function mem(sid)     { return signedIn() && exists(profPath(sid)); }
+    function schoolPath(sid) { return /databases/$(database)/documents/schools/$(sid); }
+    // مدير المنصة (أنت): وثيقة plat/{معرّف-حسابك} تنشئها يدوياً في Firestore
+    function isPlat() { return signedIn() && exists(/databases/$(database)/documents/plat/$(request.auth.uid)); }
+    // عضو في المدرسة (له ملف مستخدم فيها)، دون النظر إلى الاشتراك
+    function member(sid) { return signedIn() && exists(profPath(sid)); }
+    // اشتراك المدرسة مفعّل ولم تنتهِ مدته (until = 0 تعني بلا نهاية)
+    function active(sid) {
+      return get(schoolPath(sid)).data.st == 'active'
+             && (get(schoolPath(sid)).data.until == 0 || get(schoolPath(sid)).data.until > request.time.toMillis());
+    }
+    // كل بيانات المدرسة لا يصل إليها إلا عضو في مدرسة مشتركة اشتراكاً ساريًا
+    function mem(sid)     { return member(sid) && active(sid); }
     function isAdmin(sid) { return mem(sid) && get(profPath(sid)).data.role == 'admin'; }
     function teaches(sid, ci) {
       return mem(sid) && get(profPath(sid)).data.role == 'teacher'
@@ -16,9 +27,16 @@ service cloud.firestore {
     }
 
     // رمز دعوة اختياري للمنصة: أنشئ يدوياً وثيقة platform/invite فيها الحقل code.
-    // إن وُجدت لا تُنشأ مدرسة جديدة إلا برمز التفعيل المطابق (للتحكم في من يشترك). وإن لم توجد فالإنشاء مفتوح.
+    // إن وُجدت لا تُنشأ مدرسة جديدة إلا برمز التفعيل المطابق (يمنع إنشاء مدارس عشوائية). وإن لم توجد فالإنشاء مفتوح،
+    // لكن كل مدرسة جديدة تبدأ «بانتظار التفعيل» ولا يدخلها أحد حتى تفعّلها أنت.
     match /platform/{d} {
       allow read, write: if false;
+    }
+
+    // مديرو المنصة: يقرأ المستخدم وثيقته فقط ليعرف أنه مدير منصة، ولا كتابة من التطبيق (تُنشأ من لوحة Firebase)
+    match /plat/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
     }
 
     // خريطة: معرّف الحساب ← رمز مدرسته. يقرؤها صاحبها فقط عند الدخول.
@@ -41,13 +59,23 @@ service cloud.firestore {
 
     match /schools/{sid} {
 
-      // وثيقة المدرسة: تُنشأ مرة واحدة مع المشرف الأول
-      allow get: if mem(sid);
+      // وثيقة المدرسة (الحالة والاشتراك): تُنشأ مرة واحدة «بانتظار التفعيل» مع المشرف الأول،
+      // وحالتها ومدتها يغيّرها مدير المنصة وحده. يقرؤها أعضاء المدرسة (ليعرفوا سبب المنع) ومدير المنصة.
+      allow get: if member(sid) || isPlat();
+      allow list: if isPlat();
       allow create: if signedIn() && validSch(sid)
-        && request.resource.data.keys().hasOnly(['t'])
+        && request.resource.data.keys().hasOnly(['t', 'st', 'n', 'until'])
         && request.resource.data.t is number
+        && request.resource.data.st == 'pending'
+        && request.resource.data.until == 0
+        && request.resource.data.n is string
+        && request.resource.data.n.size() >= 3 && request.resource.data.n.size() <= 80
         && existsAfter(/databases/$(database)/documents/schools/$(sid)/meta/bootstrap);
-      allow update, delete: if false;
+      allow update: if isPlat()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'until'])
+        && request.resource.data.st in ['pending', 'active', 'suspended']
+        && request.resource.data.until is number;
+      allow delete: if false;
 
       // إعدادات المدرسة والطاقم: قراءة لكل الطاقم، كتابة للمشرف فقط
       match /cfg/{doc} {
