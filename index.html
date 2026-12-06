@@ -1921,9 +1921,11 @@ function openModal(id){
     if(!editingStu)document.getElementById('m-stu-title').textContent='➕ إضافة طالب';
     document.getElementById('m-class').innerHTML=S.classes.map((c,i)=>canEdit(i)?`<option value="${i}">${esc(c)}</option>`:'').join('');
     document.getElementById('m-class').value=curSC;
+    document.getElementById('m-class').disabled=false;
     if(editingStu){
       const s=(S.students||[]).find(x=>x.id===editingStu);
       if(s){
+        if(!isAdmin){document.getElementById('m-class').innerHTML='<option value="'+s.classIdx+'">'+esc(S.classes[s.classIdx]||'')+'</option>';document.getElementById('m-class').disabled=true;}
         document.getElementById('m-class').value=s.classIdx;
         document.getElementById('m-name').value=s.name||'';
         document.getElementById('m-callnum').value=s.callNum||'';
@@ -2191,7 +2193,7 @@ function saveStu(){
     const s=S.students.find(x=>x.id===editingStu);
     if(!s||!canEdit(s.classIdx)){editingStu=null;showToast('⚠️ لا تملك صلاحية تعديل هذا التلميذ');return;}
     const oc=s.classIdx;
-    if(oc!==ci&&!canEdit(ci)){showToast('⚠️ لا تملك صلاحية النقل إلى هذا القسم');return;}
+    if(oc!==ci&&(!isAdmin||!canEdit(ci))){showToast(isAdmin?'⚠️ لا تملك صلاحية النقل إلى هذا القسم':'⚠️ النقل بين الأقسام للمدير وحده');return;}
     const chg=stuDiff(s,data),oldName=s.name;
     if(chg.length)logEvent({k:'__edit',s:s.id,n:data.name,c:ci,fl:chg,o:chg.includes('الاسم')?oldName:''});
     Object.assign(s,data);rec=s;
@@ -2350,7 +2352,8 @@ function editStu(id){
   openModal('modal-student');
 }
 // ---- نقل تلميذ إلى قسم آخر: تبقى درجاته (تتبعه في pushDirty)، وتُنقل غياباته إلى القسم الجديد ----
-function mvTargets(s){return (S.classes||[]).map((c,i)=>i).filter(i=>i!==s.classIdx&&canEdit(i)&&canEdit(s.classIdx));}
+function mvTargets(s){if(!isAdmin)return [];   // النقل بين الأقسام للمدير والمشرف وحدهما؛ المعلم يضيف تلاميذ قسمه ويحذفهم ويعدّلهم فقط
+  return (S.classes||[]).map((c,i)=>i).filter(i=>i!==s.classIdx&&canEdit(i)&&canEdit(s.classIdx));}
 function moveAtt(s,oc,nc){
   // تُنقل أيام الغياب فقط؛ إن لم يكن يوم القسم الجديد مسجَّلًا يُعلَّم بـ _m (فيُحسب الغياب للتلميذ دون أن يُعدّ اليوم مسجَّلًا للقسم)
   let n=0;const A=S.att||(S.att={}),src=A[oc]||{};
