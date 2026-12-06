@@ -642,6 +642,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="btn-group" style="margin-top:8px">
       <button class="btn btn-gold btn-full" onclick="openKashf()">👁️ معاينة وطباعة</button>
       <button class="btn btn-blue btn-full" onclick="downloadPDF()">⬇️ تحميل الكشف بصيغة PDF</button>
+      <button class="btn btn-full" style="background:#25d366;color:#fff" onclick="sharePDF()">📲 إرسال الكشف عبر واتساب (PDF)</button>
     </div>
   </div>
   <div class="card" style="margin-top:10px">
@@ -3433,8 +3434,8 @@ ${pageStyleCss()}
 
 
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('تعذر تحميل مكتبة PDF، تأكد من الاتصال'));document.head.appendChild(s);});}
-async function downloadPDF(){
-  showToast('⏳ جاري إنشاء ملف PDF...');
+// يبني ملف الكشف PDF من المحتوى المعروض (يُمرَّر html ليُطابق ما يُرسَل ما يراه المستخدم) ويُعيد {pdf,name}
+async function buildPDF(html){
   let host=null;
   try{
     if(!window.html2canvas)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
@@ -3443,7 +3444,7 @@ async function downloadPDF(){
     const hostW=isCls?(land?1062:733):760;
     host=document.createElement('div');
     host.style.cssText='position:absolute;left:-99999px;top:0;background:#fff;width:'+hostW+'px';
-    host.innerHTML=buildPrint();
+    host.innerHTML=html||buildPrint();
     document.body.appendChild(host);
     host.querySelectorAll('.bul').forEach(b=>{b.style.maxWidth='none';b.style.margin='0';b.style.width='100%';b.style.outline='none';});
     host.querySelectorAll('.bul-wrap').forEach(w=>w.style.overflow='visible');
@@ -3480,10 +3481,45 @@ async function downloadPDF(){
       }
     }
     const examLbl=curPrEx===1?'الاول':curPrEx===2?'الثاني':curPrEx===3?'الاخير':'المعدل_السنوي';
-    pdf.save('كشف_'+S.classes[curPrC].replace(/ /g,'_')+'_'+examLbl+'.pdf');
-    showToast('✅ تم تحميل ملف PDF');
-  }catch(e){showToast('⚠️ '+(e&&e.message?e.message:'تعذر إنشاء PDF'));}
+    const who=(OFFICE_INFO&&OFFICE_INFO.id===window.SCH&&OFFICE_INFO.c)?'_'+OFFICE_INFO.c:'';   // نمط المكتب: اسم المعلم في اسم الملف
+    const name=('كشف_'+S.classes[curPrC]+who+'_'+examLbl).replace(/[\\\/:*?"<>|]/g,'').replace(/\s+/g,'_')+'.pdf';
+    return {pdf:pdf,name:name};
+  }
   finally{if(host)host.remove();}
+}
+async function downloadPDF(){
+  showToast('⏳ جاري إنشاء ملف PDF...');
+  try{const r=await buildPDF();r.pdf.save(r.name);showToast('✅ تم تحميل ملف PDF');}
+  catch(e){showToast('⚠️ '+(e&&e.message?e.message:'تعذر إنشاء PDF'));}
+}
+// إرسال الكشف عبر واتساب: قائمة المشاركة في الهاتف تعرض كل تطبيقات واتساب المثبَّتة (العادي والبزنس) فتختار منها ثم تختار جهة الاتصال.
+// المتصفح لا يسمح بتحديد تطبيق بعينه عند إرسال ملف. وإن مرّت ثوانٍ طويلة أثناء التجهيز يمنع المتصفح الفتح التلقائي، فنحتفظ بالملف الجاهز ويكفي الضغط مرة ثانية.
+let pdfCache=null;
+function pdfShareText(){
+  const ex=curPrEx===1?'الامتحان الأول':curPrEx===2?'الامتحان الثاني':curPrEx===3?'الامتحان الثالث':'المعدل السنوي';
+  return 'كشف '+(S.classes[curPrC]||'')+' — '+ex+(S.school?(' — '+S.school):'');
+}
+async function sharePDF(){
+  try{
+    const html=buildPrint(),key=prType+'|'+prOrient+'|'+html;   // يُعاد استعمال الملف فقط إن لم يتغير شيء مما يُطبع
+    if(!pdfCache||pdfCache.key!==key){
+      showToast('⏳ جاري تجهيز ملف PDF...');
+      const r=await buildPDF(html);
+      pdfCache={key:key,file:new File([r.pdf.output('blob')],r.name,{type:'application/pdf'})};
+    }
+    const f=pdfCache.file;
+    if(navigator.canShare&&navigator.canShare({files:[f]})){
+      try{await navigator.share({files:[f],title:f.name.replace(/\.pdf$/,''),text:pdfShareText()});return;}
+      catch(e){
+        if(e&&e.name==='AbortError')return;
+        if(e&&e.name==='NotAllowedError'){showToast('✅ الملف جاهز، اضغط «إرسال عبر واتساب» مرة أخرى');return;}
+        throw e;
+      }
+    }
+    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+    showToast('📁 حُفظ الملف في هاتفك، أرفقه في محادثة واتساب');
+  }catch(e){showToast('⚠️ '+(e&&e.message?e.message:'تعذّر تجهيز الملف'));}
 }
 
 
