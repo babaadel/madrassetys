@@ -304,6 +304,9 @@ body.syncing main .dash-item,body.syncing main .ctab{pointer-events:auto}
 .staff-info{font-size:11px;margin-top:6px;line-height:1.8;color:#374151}
 /* ROLE / AUTH */
 .viewer .admin-only{display:none!important}
+/* نمط المعلم الفردي: إخفاء ما يخص إدارة الطاقم */
+body.solo #tab-schedule,body.solo #tab-satt,body.solo #tab-sweep,body.solo #tab-announce,body.solo #staff-add,
+body.solo .dash-item[data-pg="schedule"],body.solo .dash-item[data-pg="satt"],body.solo .dash-item[data-pg="sweep"],body.solo .dash-item[data-pg="announce"]{display:none!important}
 input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
 .chk{display:flex;align-items:center;gap:6px;background:#f0fdf4;border:1.5px solid #d1fae5;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:700;margin:0;cursor:pointer;color:var(--text)}
 .chk-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
@@ -535,7 +538,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
   <div class="card">
     <div class="shdr">
       <div class="sh-t">👨‍🏫 الطاقم المدرسي</div>
-      <button class="btn btn-green btn-sm admin-only" onclick="openStaffModal()">+ إضافة</button>
+      <button class="btn btn-green btn-sm admin-only" id="staff-add" onclick="openStaffModal()">+ إضافة</button>
     </div>
     <div id="seen-sum" class="admin-only"></div>
     <div class="staff-grid" id="staff-grid"></div>
@@ -950,6 +953,20 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
   </div>
 </div>
 
+<div class="modal-bg" id="modal-solo">
+  <div class="modal">
+    <h3>👋 مرحباً بك — أكمل ملفك</h3>
+    <div class="fg" style="margin-bottom:8px"><label>اسمك</label><input id="solo-name" autocomplete="off"></div>
+    <div class="fr">
+      <div class="fg"><label>الصفة</label><select id="solo-role"><option value="معلم">معلم</option><option value="معلمة">معلمة</option></select></div>
+      <div class="fg"><label>لغة التدريس</label><select id="solo-lang"><option value="عربي">عربي</option><option value="فرنسي">فرنسي</option><option value="مزدوج">مزدوج (عربي وفرنسي)</option></select></div>
+    </div>
+    <div class="fg" style="margin-bottom:8px"><label>اسم المدرسة (يظهر في الكشوف)</label><input id="solo-school" autocomplete="off"></div>
+    <div style="font-weight:700;font-size:13px;margin:6px 0 2px">الأقسام التي تدرّسها:</div>
+    <div id="solo-cls" style="max-height:180px;overflow:auto;margin-bottom:8px"></div>
+    <div class="modal-footer"><button class="btn btn-green" style="flex:1" onclick="saveSolo()">✅ ابدأ</button></div>
+  </div>
+</div>
 <div class="modal-bg" id="modal-me">
   <div class="modal">
     <h3>👤 حسابي</h3>
@@ -1140,7 +1157,8 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <button class="btn btn-green btn-full" id="au-submit" onclick="submitAuth()">دخول</button>
     <button class="btn btn-green btn-full" id="au-retry" style="display:none" onclick="location.reload()">🔄 إعادة المحاولة</button>
     <button class="btn btn-sm" id="au-forgot" style="display:none;background:none;color:#006233;width:100%;margin-top:6px;text-decoration:underline" onclick="forgotAdmin()">نسيت كلمة المرور؟</button>
-    <button class="btn btn-sm" id="au-setup-link" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="showAuth('setup')">مدرسة جديدة؟ أنشئ مدرستك على المنصة</button>
+    <button class="btn btn-sm" id="au-setup-link" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="showAuth('setup','','solo')">معلم جديد؟ أنشئ حسابك على المنصة</button>
+    <button class="btn btn-sm" id="au-school-link" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="showAuth('setup','','school')">مدير مدرسة؟ أنشئ حساب مدرسة (مدير ومعلمون)</button>
     <button class="btn btn-sm" id="au-login-link" style="display:none;background:none;color:#555;width:100%;margin-top:2px;font-size:11px" onclick="showAuth('login')">لديك حساب؟ تسجيل الدخول</button>
   </div>
 </div>
@@ -1153,6 +1171,8 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
   <div class="auth-box" style="max-width:640px">
     <div class="auth-title">🛠 إدارة المنصة</div>
     <div class="auth-sub">المدارس المشتركة. لا يدخل طاقم أي مدرسة إلا بعد تفعيلها هنا (بعد دفع الرسوم)، ويتوقف دخوله عند انتهاء المدة أو الإيقاف.</div>
+    <input id="plat-q" placeholder="🔍 بحث بالاسم أو البريد أو الرمز" oninput="platRender()" style="width:100%;padding:8px;border-radius:8px;border:1px solid #d1d5db;margin-bottom:6px;font-family:inherit">
+    <div id="plat-count" style="font-size:11px;color:var(--gray);margin-bottom:6px;text-align:right"></div>
     <div id="plat-list" style="text-align:right;margin-bottom:8px"></div>
     <div class="auth-err" id="plat-err"></div>
     <button class="btn btn-green btn-full" onclick="platLoad()">🔄 تحديث القائمة</button>
@@ -3553,7 +3573,7 @@ function randSalt(){
 // ============ AUTH (المشرف والمعلمون) ============
 const $=id=>document.getElementById(id);
 const SESSION_KEY='mr_session_v2';
-let role='none',meId=null,authMode='login';
+let role='none',meId=null,authMode='login',authKind='solo';
 
 function isDirRec(st){return !!st&&st.role==='مدير المدرسة';}
 function meObj(){return role==='teacher'?(S.staff||[]).find(s=>s.id===meId):null;}
@@ -3675,12 +3695,36 @@ async function enterApp(user,fast){
   hideAuth();
   const sid=prof.staffId,nr=(sid!==undefined&&sid!==null)?'teacher':'admin',nid=(sid!==undefined&&sid!==null)?sid:null;
   showSubNote(sub,nr==='admin');
+  const solo=!!(sub&&sub.m==='solo');
+  document.body.classList.toggle('solo',solo);
+  window.SOLO_NAME=sub?sub.n:'';
+  try{const d=document.querySelector('.dash-item[data-pg="staff"] b');if(d){d.dataset.o=d.dataset.o||d.textContent;d.textContent=solo?'حسابي وأقسامي':d.dataset.o;}}catch(e){}
+  if(solo&&nr==='admin')setTimeout(soloFirst,900);
   if(fast&&role===nr&&meId===(nid||null)){
     // الدور لم يتغير: نحدّث الشاشة الحالية دون إعادة التنقل
     endSync();checkSession();updateHdr();refreshAll();prepSyncSoon(1500);
     if(hasDirty(dirty))setTimeout(()=>sv(true),800);
     setTimeout(autoBackupTick,4000);
   }else{endSync();setRole(nr,nid);}
+}
+// نمط المعلم الفردي: عند أول دخول يُنشأ سجل المعلم تلقائياً (اسمه وأقسامه) فيعمل دفتر التحضير وبقية صفحات المعلم
+function soloFirst(){
+  if(role!=='admin'||!isAdmin||viewingYear||(S.staff||[]).length)return;
+  $('solo-cls').innerHTML=S.classes.map((c,i)=>'<label style="display:flex;gap:6px;align-items:center;margin:4px 0"><input type="checkbox" value="'+i+'"> '+esc(c)+'</label>').join('');
+  $('solo-school').value=S.school||window.SOLO_NAME||'';
+  $('solo-name').value='';
+  openModal('modal-solo');
+}
+function saveSolo(){
+  const name=$('solo-name').value.trim();
+  const ch=Array.from(document.querySelectorAll('#solo-cls input:checked')).map(x=>Number(x.value)).sort((a,b)=>a-b);
+  if(!name){showToast('⚠️ اكتب اسمك');return;}
+  if(!ch.length){showToast('⚠️ اختر قسماً واحداً على الأقل');return;}
+  const sc=$('solo-school').value.trim();
+  if(sc)S.school=sc;
+  if(!S.staff)S.staff=[];
+  S.staff.push({id:Date.now(),name:name,role:$('solo-role').value,lang:$('solo-lang').value,assign:'fixed',classIdxs:ch,nni:'',fin:'',phone:'',extra:[]});
+  sv();closeModal('modal-solo');updateHdr();refreshAll();showToast('✅ مرحباً بك');
 }
 function checkSession(){
   if(role==='teacher'){
@@ -3689,9 +3733,12 @@ function checkSession(){
   }
   return true;
 }
-function showAuth(mode,msg){
+function showAuth(mode,msg,kind){
   authMode=mode;
   const setup=mode==='setup',retry=mode==='retry';
+  if(setup&&kind)authKind=kind;
+  const solo=setup&&authKind==='solo';
+  try{document.body.classList.remove('solo');}catch(e){}
   $('auth-overlay').style.display='flex';
   try{$('sub-note').style.display='none';}catch(e){}
   $('au-user').value='';$('au-pass').value='';$('au-pass2').value='';$('au-code').value='';
@@ -3703,28 +3750,32 @@ function showAuth(mode,msg){
   $('au-fields').style.display=retry?'none':'block';
   $('au-confirm-wrap').style.display=setup?'flex':'none';
   $('au-code-wrap').style.display=setup?'flex':'none';
+  $('au-sch-wrap').style.display=solo?'none':'flex';
+  $('au-school-link').style.display=(!setup&&!retry)?'':'none';
   $('au-submit').style.display=retry?'none':'';
   $('au-retry').style.display=retry?'':'none';
   $('au-forgot').style.display=(!setup&&!retry)?'':'none';
   $('au-setup-link').style.display=(!setup&&!retry)?'':'none';
-  $('au-user-lbl').textContent=setup?'بريدك الإلكتروني (مشرف المدرسة)':'اسم المستخدم أو البريد الإلكتروني';
-  $('au-title').textContent=setup?'إنشاء مدرسة جديدة':retry?'تعذّر الاتصال':'تسجيل الدخول';
-  $('au-sub').innerHTML=setup
+  $('au-user-lbl').textContent=setup?(solo?'بريدك الإلكتروني':'بريدك الإلكتروني (مشرف المدرسة)'):'اسم المستخدم أو البريد الإلكتروني';
+  $('au-title').textContent=setup?(solo?'إنشاء حساب معلم':'إنشاء حساب مدرسة'):retry?'تعذّر الاتصال':'تسجيل الدخول';
+  $('au-sub').innerHTML=solo
+    ?'أنشئ حسابك ببريدك الإلكتروني وكلمة مرور قوية، ثم أدر أقسامك وتلاميذك ودرجاتك وغيابك ودفتر تحضيرك وحدك. بياناتك خاصة بك. <b>يُفعَّل حسابك بعد دفع الاشتراك.</b>'
+    :setup
     ?'اختر رمزاً قصيراً لمدرستك، وأدخل بريدك الحقيقي وكلمة مرور قوية. تصير مشرف المدرسة وتنشئ حسابات معلميك، وبيانات مدرستك خاصة بها وحدها.<br><b>احفظ رمز المدرسة وكلمة المرور جيداً.</b>'
     :retry
     ?'تعذّر الاتصال بالسحابة ولا توجد نسخة محفوظة على هذا الهاتف. تحقق من الإنترنت وأعد المحاولة.'
     :'أدخل رمز مدرستك واسم المستخدم وكلمة المرور (أو بريدك إن كنت مشرف المدرسة).';
-  $('au-submit').textContent=setup?'إنشاء المدرسة':'دخول';
+  $('au-submit').textContent=setup?(solo?'إنشاء الحساب':'إنشاء المدرسة'):'دخول';
 }
 function hideAuth(){$('auth-overlay').style.display='none';}
 // ===== اشتراك المدرسة: لا يدخل طاقمها إلا إذا كانت مفعّلة ولم تنتهِ مدتها =====
 function gateOf(d){
   d=d||{};const exp=Number(d.until)||0,c=((CFG.platform||{}).contact)||'',tail=c?(' للتواصل: '+c):'';
-  if(d.st==='active'&&(!exp||exp>Date.now()))return {ok:true,note:String(d.note||''),left:exp?Math.ceil((exp-Date.now())/86400000):0,contact:c};
+  if(d.st==='active'&&(!exp||exp>Date.now()))return {ok:true,note:String(d.note||''),left:exp?Math.ceil((exp-Date.now())/86400000):0,contact:c,m:d.m==='solo'?'solo':'school',n:String(d.n||'')};
   if(d.st==='deleted')return {ok:false,msg:'تم حذف هذه المدرسة من المنصة.'};
   if(d.st==='suspended')return {ok:false,msg:'تم إيقاف اشتراك هذه المدرسة.'+tail};
   if(d.st==='active')return {ok:false,msg:'انتهى اشتراك هذه المدرسة بتاريخ '+new Date(exp).toLocaleDateString('ar')+'. جدّد الاشتراك للمتابعة.'+tail};
-  return {ok:false,msg:'مدرستك بانتظار التفعيل بعد دفع الرسوم.'+tail};
+  return {ok:false,msg:(d.m==='solo'?'حسابك بانتظار التفعيل بعد دفع الاشتراك.':'مدرستك بانتظار التفعيل بعد دفع الرسوم.')+tail};
 }
 async function schoolGate(){
   const FB=await window.fbReady,{db,Fs}=FB;
@@ -3758,7 +3809,10 @@ function platRender(){
   const box=$('plat-list');
   if(!platRows.length){box.innerHTML='<div style="text-align:center;color:var(--gray);padding:12px">لا توجد مدارس بعد.</div>';return;}
   const dt=x=>x?new Date(x).toLocaleDateString('ar'):'—';
+  const qq=String(($('plat-q')||{}).value||'').trim().toLowerCase();
+  try{const ns=platRows.filter(r=>r.m==='solo').length;$('plat-count').textContent='الكل: '+platRows.length+' — معلمون: '+ns+' — مدارس: '+(platRows.length-ns)+' — مفعّلة: '+platRows.filter(r=>platSt(r).t==='مفعّلة').length;}catch(e){}
   box.innerHTML=platRows.map((r,i)=>{
+    if(qq&&!((r.n||'')+' '+r.id+' '+(r.e||'')).toLowerCase().includes(qq))return '';
     const st=platSt(r),exp=Number(r.until)||0;
     if(r.st==='deleted')return '<div class="card" style="margin-bottom:8px;padding:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+esc(r.n||r.id)+'</b>'
       +'<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;color:'+st.c+';background:'+st.bg+'">'+st.t+'</span></div>'
@@ -3768,7 +3822,7 @@ function platRender(){
     return '<div class="card" style="margin-bottom:8px;padding:10px">'
       +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+esc(r.n||r.id)+'</b>'
       +'<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;color:'+st.c+';background:'+st.bg+'">'+st.t+'</span></div>'
-      +'<div style="font-size:11px;color:var(--gray);margin-top:3px" dir="ltr">'+esc(r.id)+'</div>'
+      +'<div style="font-size:11px;color:var(--gray);margin-top:3px">'+(r.m==='solo'?'👤 معلم':'🏫 مدرسة')+(r.e?' — <span dir="ltr">'+esc(r.e)+'</span>':'')+' — <span dir="ltr">'+esc(r.id)+'</span></div>'
       +'<div style="font-size:11px;color:var(--gray)">أُنشئت: '+dt(r.t)+' — الاشتراك حتى: '+(r.st==='active'?(exp?dt(exp):'بلا نهاية'):'—')+'</div>'
       +'<div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap">'
       +'<select id="pd-'+i+'" style="padding:6px;border-radius:8px;border:1px solid #d1d5db"><option value="14">14 يوماً (تجربة)</option><option value="30">شهر</option><option value="90">3 أشهر</option><option value="180">6 أشهر</option><option value="365" selected>سنة</option><option value="0">بلا نهاية</option></select>'
@@ -3867,7 +3921,8 @@ async function submitAuth(){
   $('au-submit').disabled=true;
   try{
     if(authMode==='setup'){
-      const sch=normSch($('au-sch').value);
+      const kind=authKind==='school'?'school':'solo';
+      const sch=kind==='solo'?('t-'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-3)):normSch($('au-sch').value);
       if(!okSch(sch)){err('رمز المدرسة: من 3 إلى 30 حرفاً إنجليزياً صغيراً أو رقماً أو شرطة، ويبدأ وينتهي بحرف أو رقم');return;}
       if(user.indexOf('@')<0){err('أدخل بريداً إلكترونياً صحيحاً');return;}
       if(pass.length<6){err('كلمة المرور 6 أحرف على الأقل');return;}
@@ -3882,7 +3937,7 @@ async function submitAuth(){
       catch(e){if(e.code==='auth/email-already-in-use')cr=await Au.signInWithEmailAndPassword(FB.auth,user.toLowerCase(),pass);else throw e;}
       const uid=cr.user.uid;
       const b=Fs.writeBatch(db);
-      b.set(Fs.doc(db,'schools',sch),{t:Date.now(),st:'pending',n:sname,until:0});
+      b.set(Fs.doc(db,'schools',sch),{t:Date.now(),st:'pending',n:sname,until:0,m:kind,e:user.toLowerCase().slice(0,120)});
       b.set(Fs.doc(db,'meta','bootstrap'),{code:code,uid:uid});
       b.set(Fs.doc(db,'users',uid),{role:'admin',name:user});
       b.set(Fs.doc(db,'uidmap',uid),{sid:sch});

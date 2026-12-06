@@ -70,8 +70,10 @@ service cloud.firestore {
       allow get: if member(sid) || isPlat();
       allow list: if isPlat();
       allow create: if signedIn() && validSch(sid)
-        && request.resource.data.keys().hasOnly(['t', 'st', 'n', 'until'])
+        && request.resource.data.keys().hasOnly(['t', 'st', 'n', 'until', 'm', 'e'])
         && request.resource.data.t is number
+        && (!('m' in request.resource.data) || request.resource.data.m in ['solo', 'school'])
+        && (!('e' in request.resource.data) || (request.resource.data.e is string && request.resource.data.e.size() <= 120))
         && request.resource.data.st == 'pending'
         && request.resource.data.until == 0
         && request.resource.data.n is string
