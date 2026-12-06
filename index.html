@@ -3453,6 +3453,20 @@ function printCardCss(scope){
   }catch(e){}
   return out;
 }
+// عناوين أعمدة كشف القسم عمودية (writing-mode) ولا يدعمها html2canvas فتخرج مبعثرة؛ نرسم كل عنوان صورة نصية مدارة 90° بالخط نفسه
+function pdfRotHeads(host){
+  const sc=3,font='800 14px Arial,Tahoma,sans-serif',lh=18;
+  const mc=document.createElement('canvas').getContext('2d');mc.font=font;
+  host.querySelectorAll('.rt').forEach(el=>{
+    const t=el.textContent.trim();if(!t)return;
+    const tw=Math.ceil(mc.measureText(t).width)+4;
+    const c=document.createElement('canvas');c.width=lh*sc;c.height=tw*sc;
+    const x=c.getContext('2d');x.scale(sc,sc);x.font=font;x.fillStyle='#000';x.textAlign='center';x.textBaseline='middle';x.direction='rtl';
+    x.translate(lh/2,tw/2);x.rotate(-Math.PI/2);x.fillText(t,0,0);
+    el.style.cssText='writing-mode:horizontal-tb;transform:none;height:auto;min-height:150px;display:flex;align-items:center;justify-content:center';
+    el.innerHTML='<img alt="" src="'+c.toDataURL('image/png')+'" style="display:block;width:'+lh+'px;height:'+tw+'px">';
+  });
+}
 // الحاوية المخفية التي تُرسم منها صفحات PDF (عرضها يطابق الصفحة المطبوعة: 190مم للكشف الفردي)
 function pdfHost(html,isCls,land){
   const hostW=isCls?(land?1062:733):718;
@@ -3464,6 +3478,7 @@ function pdfHost(html,isCls,land){
   host.querySelectorAll('.bul').forEach(b=>{b.style.maxWidth='none';b.style.margin='0';b.style.width='100%';b.style.outline='none';});
   host.querySelectorAll('.bul-wrap').forEach(w=>w.style.overflow='visible');
   host.querySelectorAll('table.bul-cls').forEach(t=>t.style.minWidth='0');
+  if(isCls)pdfRotHeads(host);
   return {host,hostW};
 }
 // يبني ملف الكشف PDF من المحتوى المعروض (يُمرَّر html ليُطابق ما يُرسَل ما يراه المستخدم) ويُعيد {pdf,name}
