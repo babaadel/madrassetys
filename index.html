@@ -3945,7 +3945,10 @@ async function submitAuth(){
       window.SCH=sch;
       let cr;
       try{cr=await Au.createUserWithEmailAndPassword(FB.auth,user.toLowerCase(),pass);}
-      catch(e){if(e.code==='auth/email-already-in-use')cr=await Au.signInWithEmailAndPassword(FB.auth,user.toLowerCase(),pass);else throw e;}
+      catch(e){if(e.code==='auth/email-already-in-use'){
+        try{cr=await Au.signInWithEmailAndPassword(FB.auth,user.toLowerCase(),pass);}
+        catch(e2){err('هذا البريد مسجَّل من قبل في المنصة. سجّل الدخول به (كلمة المرور التي أنشأتَه بها)، أو استعمل بريدًا آخر لحساب جديد.');return;}
+      }else throw e;}
       const uid=cr.user.uid;
       const b=Fs.writeBatch(db);
       b.set(Fs.doc(db,'schools',sch),{t:Date.now(),st:'pending',n:sname,until:0,m:kind,e:user.toLowerCase().slice(0,120)});
