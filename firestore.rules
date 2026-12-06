@@ -1,0 +1,124 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===== منصة «مدرستي» متعددة المدارس =====
+    // كل مدرسة لها وثيقة schools/{رمز-المدرسة} وكل بياناتها تحتها، ولا يرى موظفو مدرسة بيانات مدرسة أخرى.
+
+    function signedIn() { return request.auth != null; }
+    function validSch(s) { return s.matches('^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$'); }
+    function profPath(sid) { return /databases/$(database)/documents/schools/$(sid)/users/$(request.auth.uid); }
+    function mem(sid)     { return signedIn() && exists(profPath(sid)); }
+    function isAdmin(sid) { return mem(sid) && get(profPath(sid)).data.role == 'admin'; }
+    function teaches(sid, ci) {
+      return mem(sid) && get(profPath(sid)).data.role == 'teacher'
+             && get(profPath(sid)).data.classes.get(ci, false) == true;
+    }
+
+    // رمز دعوة اختياري للمنصة: أنشئ يدوياً وثيقة platform/invite فيها الحقل code.
+    // إن وُجدت لا تُنشأ مدرسة جديدة إلا برمز التفعيل المطابق (للتحكم في من يشترك). وإن لم توجد فالإنشاء مفتوح.
+    match /platform/{d} {
+      allow read, write: if false;
+    }
+
+    // خريطة: معرّف الحساب ← رمز مدرسته. يقرؤها صاحبها فقط عند الدخول.
+    match /uidmap/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['sid'])
+        && request.resource.data.sid is string
+        && (
+          // مشرف المدرسة الأول عند إنشائها
+          (request.auth.uid == uid
+            && !exists(/databases/$(database)/documents/schools/$(request.resource.data.sid)/meta/bootstrap)
+            && existsAfter(/databases/$(database)/documents/schools/$(request.resource.data.sid)/meta/bootstrap))
+          // أو مشرف المدرسة يربط حساب معلم جديد بها
+          || isAdmin(request.resource.data.sid)
+        );
+      allow update: if false;
+      allow delete: if isAdmin(resource.data.sid);
+    }
+
+    match /schools/{sid} {
+
+      // وثيقة المدرسة: تُنشأ مرة واحدة مع المشرف الأول
+      allow get: if mem(sid);
+      allow create: if signedIn() && validSch(sid)
+        && request.resource.data.keys().hasOnly(['t'])
+        && request.resource.data.t is number
+        && existsAfter(/databases/$(database)/documents/schools/$(sid)/meta/bootstrap);
+      allow update, delete: if false;
+
+      // إعدادات المدرسة والطاقم: قراءة لكل الطاقم، كتابة للمشرف فقط
+      match /cfg/{doc} {
+        allow read: if mem(sid);
+        allow write: if isAdmin(sid);
+      }
+
+      // التلاميذ والدرجات (وثيقة لكل قسم): المعلم يكتب في أقسامه فقط
+      match /cls/{ci} {
+        allow read: if mem(sid);
+        allow write: if isAdmin(sid) || teaches(sid, ci);
+      }
+
+      // الغياب (وثيقة لكل قسم وشهر، المعرّف: رقم_القسم_السنة-الشهر)
+      match /att/{id} {
+        allow read: if mem(sid);
+        allow write: if isAdmin(sid) || teaches(sid, id.split('_')[0]);
+      }
+
+      // غياب الطاقم والأرشيف: للمشرف فقط
+      match /satt/{m}  { allow read, write: if isAdmin(sid); }
+      match /arch/{id} { allow read, write: if isAdmin(sid); }
+
+      // خريطة اسم المستخدم ← رقم النسخة (غير سرية، قراءة مفردة فقط قبل الدخول)
+      match /loginmap/{h} {
+        allow get: if true;
+        allow write: if isAdmin(sid);
+      }
+
+      // ملفات مستخدمي المدرسة: الصلاحيات
+      match /users/{uid} {
+        allow get: if signedIn() && (request.auth.uid == uid || isAdmin(sid));
+        allow list: if isAdmin(sid);
+        allow write: if isAdmin(sid);
+        // إنشاء المشرف الأول مرة واحدة فقط، مع إنشاء المدرسة
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.role == 'admin'
+          && request.resource.data.keys().hasOnly(['role', 'name'])
+          && !exists(/databases/$(database)/documents/schools/$(sid)/meta/bootstrap)
+          && existsAfter(/databases/$(database)/documents/schools/$(sid)/meta/bootstrap);
+      }
+
+      match /meta/bootstrap {
+        allow read: if isAdmin(sid);
+        allow create: if signedIn() && validSch(sid)
+          && request.resource.data.keys().hasOnly(['code', 'uid'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.code is string
+          && (!exists(/databases/$(database)/documents/platform/invite)
+              || request.resource.data.code == get(/databases/$(database)/documents/platform/invite).data.code);
+      }
+
+      // سجل التعديلات: الطاقم ينشئ فقط، والمشرف وحده يقرأ، ولا تعديل ولا حذف
+      match /log/{id} {
+        allow create: if mem(sid)
+          && request.resource.data.keys().hasOnly(['uid', 't', 'items'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.t is number
+          && request.resource.data.items is list
+          && request.resource.data.items.size() <= 500;
+        allow read: if isAdmin(sid);
+        allow update, delete: if false;
+      }
+
+      // آخر دخول للمعلمين: كل مستخدم يكتب وثيقته فقط، والمشرف وحده يقرأ الجميع
+      match /seen/{uid} {
+        allow create, update: if mem(sid) && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['t', 'sid', 'u'])
+          && request.resource.data.t is number;
+        allow read, delete: if isAdmin(sid);
+      }
+    }
+  }
+}
