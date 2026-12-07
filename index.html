@@ -299,6 +299,9 @@ body.syncing main .dash-item,body.syncing main .ctab{pointer-events:auto}
 .att-b.on.ok{background:#16a34a;color:#fff;border-color:#16a34a}
 .att-b.on.no{background:#dc2626;color:#fff;border-color:#dc2626}
 .att-b.on.wa{background:#ea580c;color:#fff;border-color:#ea580c}
+.att-b.on.auto{opacity:.72;outline:2px dashed #94a3b8;outline-offset:1px}
+.rr-box{background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:10px;padding:8px 10px;margin:8px 0}.rr-h{font-weight:800;font-size:13px;margin-bottom:4px}.rr-n{font-size:11.5px;color:#555;line-height:1.7;margin-bottom:6px}
+.rr-row{margin:6px 0;padding:6px 0;border-top:1px dashed #cbd5e1;font-size:12px}.rr-l{display:flex;gap:5px;align-items:center;margin:3px 0}.rr-row input.rr-in{width:64px;flex:none;padding:5px 4px;font-size:13px;text-align:center}.rr-row select.rr-sel{width:auto;flex:1 1 90px;min-width:0;padding:5px 6px;font-size:12px}.rr-row input.rr-m{width:100%;flex:1;padding:5px 8px;font-size:12px}.rr-x{flex:none;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:6px;padding:4px 9px;cursor:pointer}.rr-warn{font-size:11.5px;color:#b45309;margin-top:5px}
 .att-b.on.in{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
 .satt-ctl{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:180px}
 .rot-row{display:flex;gap:6px;align-items:center;margin-bottom:6px}.rot-row .chk{flex:1}.rot-row select{width:110px}
@@ -599,7 +602,8 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="fg" id="pr-stu-wrap" style="margin-top:8px"><label>الطالب</label><select id="pr-stu"></select></div>
     <details class="res-box" id="res-box">
       <summary>✅ عمود النتيجة <small id="res-sum"></small></summary>
-      <div style="font-size:12px;color:#666;margin:6px 0">اختياري: يبقى عمود النتيجة فارغاً حتى تختار «ناجح» أو «راسب» لكل تلميذ. (يُطبَّق على الكشف الفردي وكشف القسم). نتيجة الامتحان الثالث والمعدل السنوي واحدة، وهي نتيجة نهاية السنة.</div>
+      <div style="font-size:12px;color:#666;margin:6px 0">اختياري: تُملأ النتيجة والتقدير آليًا إن ضبطتَ القواعد أدناه، وإلا يبقى العمود فارغًا حتى تختار «ناجح» أو «راسب» لكل تلميذ. (يُطبَّق على الكشف الفردي وكشف القسم). نتيجة الامتحان الثالث والمعدل السنوي واحدة، وهي نتيجة نهاية السنة.</div>
+      <div id="res-rules"></div>
       <div class="btn-group" id="res-tools"><button class="btn btn-blue btn-sm" onclick="resAuto()">⚡ تعبئة حسب المعدل</button><button class="btn btn-sm" style="background:#e5e7eb" onclick="resClear()">🧹 تفريغ الكل</button></div>
       <div id="res-list"></div>
     </details>
@@ -920,7 +924,7 @@ let curSC=0,curGC=0,curEx=1,curRkC=0,curRkEx=1,curPrC=0,curPrEx=1;
 let saveTimer=null;
 
 // ============ JSONBIN SYNC (دمج آمن لعدة مستخدمين) ============
-const ADMIN_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','staff','students','schedule','satt','archive','dirPhone','examClosed','examDates','timetable','sweep','library','announce'];
+const ADMIN_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','staff','students','schedule','satt','archive','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules'];
 function newDirty(){return {year:false,admin:false,g:{},att:{},login:{},loginSet:{},stu:{}};}
 let dirty=newDirty(),saving=false,againSave=false,inflight=null;
 // نمط المكتب: مدير المنصة يفتح «عملاء» داخل حسابه (مدارس فردية أنشأها هو، حقل o في وثيقة المدرسة). OFFICE = رمز العميل المفتوح
@@ -1078,7 +1082,7 @@ function stable(x){
   if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}';
   return JSON.stringify(x===undefined?null:x);
 }
-const CFG_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','lev','schedule','dirPhone','examClosed','examDates','timetable','sweep','library','announce'];
+const CFG_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','lev','schedule','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules'];
 function cfgOf(st){const o={};CFG_KEYS.forEach(k=>{if(st[k]!==undefined)o[k]=st[k];});return clean(o);}
 function staffOf(st){return clean({list:(st.staff||[])});}
 function userDocOf(st){const cl={};(st.classIdxs||[]).forEach(i=>{cl[String(i)]=true;});return {role:isDirRec(st)?'admin':'teacher',staffId:st.id,name:st.name||'',classes:cl};}
@@ -1319,6 +1323,7 @@ function sv(noAdmin){
 // ============ INIT ============
 function normalizeState(){
   if(!S.staff)S.staff=[];
+  if(!Array.isArray(S.resRules))S.resRules=[];
   if(!S.students)S.students=[];
   if(!S.grades)S.grades={};
   if(!S.att)S.att={};
@@ -2384,7 +2389,19 @@ function isF(st){return !!st&&st.gender==='أنثى';}
 function resL(x,st){return (isF(st)?RESLF:RESL)[x]||x;}
 function wAbs(st){return isF(st)?'غائبة':'غائب';}
 
-function getMen(id,ex){return (((S.grades||{})[id]||{})[ex]||{})._men||'';}
+// قواعد النتيجة حسب المعدل: [{a:من,b:إلى,r:'p'|'f'|'w',m:تقدير}] — إن وُجدت تُحسب النتيجة والتقدير آليًا، وما يختاره المستخدم بيده يغلب
+function resRules(){return (S.resRules||[]).filter(x=>x&&typeof x.a==='number'&&typeof x.b==='number'&&isFinite(x.a)&&isFinite(x.b)&&(x.r==='p'||x.r==='f'||x.r==='w'));}
+function autoRes(id,ex){
+  const rl=resRules();if(!rl.length)return null;
+  const stu=(S.students||[]).find(x=>x.id===id);if(!stu||!hasGr(id,ex))return null;
+  if(ex<3&&isExAbs(id,ex))return null;
+  const f=parseFloat(ex>=3?calcYearAvg(id,stu.classIdx):calcAvg(id,ex,stu.classIdx));
+  if(!isFinite(f))return null;
+  const r=rl.find(x=>f>=x.a&&f<=x.b);
+  return r?{r:r.r,m:r.r==='p'?String(r.m||''):''}:null;
+}
+function getMenS(id,ex){return (((S.grades||{})[id]||{})[ex]||{})._men||'';}
+function getMen(id,ex){const s=getMenS(id,ex);if(s)return s;const a=autoRes(id,ex);return(a&&a.r==='p'&&getRes(id,ex)==='p')?a.m:'';}
 function setMen(id,ex,v){
   const stu=(S.students||[]).find(x=>x.id===id);
   if(!stu||!canGrade(stu.classIdx))return false;
@@ -2397,7 +2414,8 @@ function setMen(id,ex,v){
 }
 function rxOf(){return curPrEx===4?3:curPrEx;}   // نتيجة المعدل السنوي = نتيجة الامتحان الثالث (نهاية السنة)
 function pickMen(id,v){setMen(id,rxOf(),v);sv();}
-function getRes(id,ex){return (((S.grades||{})[id]||{})[ex]||{})._res||'';}
+function getResS(id,ex){return (((S.grades||{})[id]||{})[ex]||{})._res||'';}
+function getRes(id,ex){const s=getResS(id,ex);if(s)return s;const a=autoRes(id,ex);return a?a.r:'';}
 function setRes(id,ex,v){
   const stu=(S.students||[]).find(x=>x.id===id);
   if(!stu||!canGrade(stu.classIdx))return false;
@@ -2407,29 +2425,69 @@ function setRes(id,ex,v){
   if(v)S.grades[id][ex]._res=v;else delete S.grades[id][ex]._res;
   markG(id,ex,'_res',v||'');logGrade(stu,ex,'_res',old,v||'');return true;
 }
-function pickRes(id,v){const rx=rxOf(),cur=getRes(id,rx),nr=cur===v?'':v;setRes(id,rx,nr);if(nr!=='p')setMen(id,rx,'');sv();renderResSel();}
+function pickRes(id,v){const rx=rxOf(),cur=getResS(id,rx),nr=cur===v?'':v;setRes(id,rx,nr);if(nr!=='p')setMen(id,rx,'');sv();renderResList();}
 function resAuto(){
   let n=0;
   getStuByClass(curPrC).forEach(st=>{
     if(!(curPrEx===4?hasAnn(st.id):hasGr(st.id,curPrEx)))return;
     if(curPrEx<3&&isExAbs(st.id,curPrEx))return;   // الغائب عن الامتحان لا تُملأ نتيجته آليًا
     const f=parseFloat(curPrEx>=3?calcYearAvg(st.id,curPrC):calcAvg(st.id,curPrEx,curPrC));
-    if(setRes(st.id,rxOf(),f>=PASS?'p':'f'))n++;
+    const a=autoRes(st.id,rxOf()),r=a?a.r:(f>=PASS?'p':'f');
+    if(setRes(st.id,rxOf(),r)){n++;setMen(st.id,rxOf(),r==='p'&&a?a.m:'');}
   });
-  sv();renderResSel();showToast(n?'✅ تمت التعبئة حسب المعدل، يمكنك تعديل أي تلميذ':'⚠️ لا توجد درجات أو لا تملك صلاحية هذا القسم');
+  sv();renderResList();showToast(n?'✅ تمت التعبئة حسب المعدل، يمكنك تعديل أي تلميذ':'⚠️ لا توجد درجات أو لا تملك صلاحية هذا القسم');
 }
-function resClear(){const rx=rxOf();getStuByClass(curPrC).forEach(st=>{setRes(st.id,rx,'');setMen(st.id,rx,'');});sv();renderResSel();}
-function renderResSel(){
+function resClear(){const rx=rxOf();getStuByClass(curPrC).forEach(st=>{setRes(st.id,rx,'');setMen(st.id,rx,'');});sv();renderResList();}
+// ----- واجهة قواعد المعدل -----
+function ruleSet(i,k,v){
+  const x=(S.resRules||[])[i];if(!x)return;
+  if(k==='a'||k==='b'){const n=parseFloat(String(v).replace(',','.'));x[k]=isNaN(n)?null:n;}
+  else if(k==='r'){x.r=v;if(v!=='p')x.m='';}
+  else x.m=String(v||'').trim();
+  dirty.admin=true;sv();renderResList();
+  if(k==='r')renderResRules();else resRulesWarn();
+}
+function ruleAdd(){if(!S.resRules)S.resRules=[];const last=S.resRules[S.resRules.length-1];S.resRules.push({a:last&&typeof last.b==='number'?Math.round((last.b+0.01)*100)/100:null,b:null,r:'p',m:''});dirty.admin=true;sv();renderResRules();}
+function ruleDel(i){(S.resRules||[]).splice(i,1);dirty.admin=true;sv();renderResRules();renderResList();}
+function ruleTpl(){
+  if((S.resRules||[]).length&&!confirm('استبدال القواعد الحالية بالقالب المقترح؟'))return;
+  const k=(Number(SCALE)||20)/20,q=v=>Math.round(v*k*100)/100;
+  S.resRules=[{a:0,b:q(9.99),r:'f',m:''},{a:q(10),b:q(11.99),r:'p',m:'مقبول'},{a:q(12),b:q(13.99),r:'p',m:'حسن'},{a:q(14),b:q(15.99),r:'p',m:'جيد'},{a:q(16),b:q(17.99),r:'p',m:'جيد جدا'},{a:q(18),b:q(20),r:'p',m:'ممتاز'}];
+  dirty.admin=true;sv();renderResRules();renderResList();
+}
+function resRulesWarn(){
+  const el=$('rr-warn');if(!el)return;
+  const rl=resRules().slice().sort((x,y)=>x.a-y.a),w=[];
+  rl.forEach((x,i)=>{if(x.a>x.b)w.push('«من» أكبر من «إلى» في أحد الأسطر');const n=rl[i+1];if(!n)return;if(n.a<=x.b)w.push('تداخل بين '+x.b+' و'+n.a+' (يُؤخذ أول سطر مطابق)');else if(n.a-x.b>0.0101)w.push('فراغ بين '+x.b+' و'+n.a+': من يقع معدله هناك بلا نتيجة');});
+  el.innerHTML=w.length?'⚠️ '+[...new Set(w)].map(esc).join(' • '):'';
+}
+function renderResRules(){
+  const box=$('res-rules');if(!box)return;
+  const R=S.resRules||[],ed=isAdmin&&!viewingYear;
+  if(!ed){box.innerHTML=R.length?'<div class="empty" style="padding:6px">تُحسب النتيجة والتقدير آليًا من المعدل حسب قواعد المدير.</div>':'';return;}
+  const opt=(v,l,c)=>`<option value="${v}"${c===v?' selected':''}>${l}</option>`;
+  box.innerHTML=`<div class="rr-box"><div class="rr-h">📐 قواعد النتيجة والتقدير حسب المعدل</div>
+    <div class="rr-n">اكتب مجال المعدل ونتيجته وتقديره، فتُملأ النتيجة والتقدير آليًا لكل التلاميذ (والذي تختاره بيدك لتلميذ يغلب القاعدة). مثال: من 10 إلى 11.99 ← ناجح، تقدير مقبول. اتركها فارغة لتدوين النتيجة يدويًا.</div>
+    ${R.map((x,i)=>`<div class="rr-row"><div class="rr-l"><span>من</span><input class="rr-in" type="number" inputmode="decimal" step="0.01" value="${typeof x.a==='number'?x.a:''}" onchange="ruleSet(${i},'a',this.value)"><span>إلى</span><input class="rr-in" type="number" inputmode="decimal" step="0.01" value="${typeof x.b==='number'?x.b:''}" onchange="ruleSet(${i},'b',this.value)">
+      <select class="rr-sel" onchange="ruleSet(${i},'r',this.value)">${opt('p','ناجح',x.r)}${opt('w','مزيد من العمل',x.r)}${opt('f','راسب',x.r)}</select>
+      <button type="button" class="rr-x" onclick="ruleDel(${i})">✖</button></div>
+      <div class="rr-l"><input class="rr-m" list="men-list" placeholder="${x.r==='p'?'التقدير (مقبول، جيد...)':'بلا تقدير'}" value="${esc(x.m||'')}" ${x.r==='p'?'':'disabled'} onchange="ruleSet(${i},'m',this.value)"></div></div>`).join('')}
+    <div class="btn-group"><button class="btn btn-blue btn-sm" onclick="ruleAdd()">➕ إضافة سطر</button><button class="btn btn-sm" style="background:#e5e7eb" onclick="ruleTpl()">📋 قالب مقترح</button></div>
+    <div id="rr-warn" class="rr-warn"></div></div>`;
+  resRulesWarn();
+}
+function renderResSel(){renderResRules();renderResList();}
+function renderResList(){
   const box=$('res-list');if(!box)return;
   const stus=getStuByClass(curPrC),ok=canGrade(curPrC);
   const rx=rxOf(),np=stus.filter(x=>getRes(x.id,rx)==='p').length,nf=stus.filter(x=>getRes(x.id,rx)==='f').length,nw=stus.filter(x=>getRes(x.id,rx)==='w').length;
   const sm=$('res-sum');if(sm)sm.textContent=(np+nf+nw)?('— ناجح '+np+' • راسب '+nf+(nw?' • مزيد من العمل '+nw:'')):'— فارغ';
   const tools=$('res-tools');if(tools)tools.style.display=ok&&stus.length?'':'none';
-  box.innerHTML=ok?'<datalist id="men-list"><option value="ممتاز"><option value="جيد جدا"><option value="جيد"><option value="حسن"><option value="مقبول"></datalist>'+stus.map(x=>{const r=getRes(x.id,rx);
+  box.innerHTML=ok?'<datalist id="men-list"><option value="ممتاز"><option value="جيد جدا"><option value="جيد"><option value="حسن"><option value="مقبول"></datalist>'+stus.map(x=>{const r=getRes(x.id,rx),au=(r&&!getResS(x.id,rx))?' auto':'';
     return `<div class="att-row"><div class="att-name"><b>${esc(x.callNum||'—')}</b> ${esc(x.name)}</div><div class="att-btns">
-      <button class="att-b ok ${r==='p'?'on':''}" onclick="pickRes(${x.id},'p')">${resL('p',x)}</button>
-      <button class="att-b wa ${r==='w'?'on':''}" onclick="pickRes(${x.id},'w')">مزيد من العمل</button>
-      <button class="att-b no ${r==='f'?'on':''}" onclick="pickRes(${x.id},'f')">${resL('f',x)}</button></div>
+      <button class="att-b ok ${r==='p'?'on':''}${au}" onclick="pickRes(${x.id},'p')">${resL('p',x)}</button>
+      <button class="att-b wa ${r==='w'?'on':''}${au}" onclick="pickRes(${x.id},'w')">مزيد من العمل</button>
+      <button class="att-b no ${r==='f'?'on':''}${au}" onclick="pickRes(${x.id},'f')">${resL('f',x)}</button></div>
       ${r==='p'?`<div class="men-wrap"><label>التقدير:</label><input class="men-in" list="men-list" placeholder="اكتب أو اختر (ممتاز، جيد جدا...)" value="${esc(getMen(x.id,rx))}" onchange="pickMen(${x.id},this.value)"></div>`:''}</div>`;}).join('')
     :'<div class="empty">🔒 هذا القسم ليس من أقسامك</div>';
 }
