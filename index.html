@@ -2237,6 +2237,7 @@ const BUL_CSS=`
 .bul-top{display:flex;align-items:flex-start;justify-content:space-between;gap:6px}
 .bul-side{flex:1;font-size:16px;font-weight:800;line-height:1.4}
 .bul-side.l{font-weight:800;text-align:left}
+.bul-blk{display:inline-block;max-width:100%}.bul-blk>div{text-align:justify;text-align-last:justify}   /* سطور الترويسة بعرض أطول سطر في كل جهة */
 .bul-logo{width:68px;height:68px;border-radius:50%;object-fit:cover;flex:none}
 .bul-exam{text-align:center;font-size:17px;font-weight:800;margin:10px 0 6px}
 .bul-banner{width:62%;margin:0 auto 12px;text-align:center;font-size:21px;font-weight:800;color:#1a3a2a;background:linear-gradient(#e3f4de,#c9e8c1);border:2px solid #9ccc9c;border-radius:12px;padding:8px 0;box-shadow:0 2px 0 #8bb88b}
@@ -2539,19 +2540,19 @@ function signInit(){
 }
 function bulHeader(ci,examTitle,ttl){
   return `<div class="bul-top">
-      <div class="bul-side">
+      <div class="bul-side"><div class="bul-blk">
         ${H.country?`<div>${esc(H.country)}</div>`:''}
         ${H.ministry?`<div>${esc(H.ministry)}</div>`:''}
         ${S.regLine?`<div>${esc(S.regLine)}</div>`:''}
         ${S.distLine?`<div>${esc(S.distLine)}</div>`:''}
-      </div>
+      </div></div>
       ${LOGO_B64?`<img class="bul-logo" src="${LOGO_B64}">`:'<span></span>'}
-      <div class="bul-side l">
+      <div class="bul-side l"><div class="bul-blk">
         ${H.motto?`<div>${esc(H.motto)}</div>`:''}
         <div>العام الدراسي: ${esc(S.year||'———')}</div>
         <div>المدرسة: ${esc(S.school||'———')}</div>
         ${(ci===null||ci===undefined)?'':`<div>القسم: ${esc(S.classes[ci])}</div>`}
-      </div>
+      </div></div>
     </div>
     <div class="bul-exam">${examTitle}</div>
     <div class="bul-banner">${ttl===undefined?'كشف الدرجات':esc(ttl)}</div>`;
