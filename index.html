@@ -128,6 +128,7 @@ th.total-cell{background:#fde68a;color:#1a3a2a}
 th.avg-cell{background:#b7e4c7;color:#1a3a2a}
 th.dom-h{cursor:pointer;background:#0b7a43;user-select:none}th.dom-h.on{background:#0f9d58}th.dom-h small{opacity:.85}
 th.dom-s{background:#e0f2e9;color:#064e3b;font-size:11px;border-color:#a7d3bb}th.dom-s.tot{background:#fde68a;color:#1a3a2a}
+tr td.dom-in,tr:nth-child(even) td.dom-in{background:#f1f8ff}
 tr td.dom-sum,tr:nth-child(even) td.dom-sum{cursor:pointer;font-weight:800;background:#f1f8ff;min-width:46px}
 tr td.dom-t,tr:nth-child(even) td.dom-t{font-weight:800;background:#fff9e6;min-width:40px}
 tr td.dom-c,tr:nth-child(even) td.dom-c{background:#f6fff9}.dom-e{color:#9ca3af}
@@ -2140,7 +2141,7 @@ function renderGrades(){
     const tn=(S.staff||[]).filter(s=>(s.classIdxs||[]).includes(curGC)).map(s=>esc(s.name)).join('، ');
     gnote=`<div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:8px;padding:8px 12px;margin-bottom:8px;font-size:12px;text-align:center">👁️ عرض فقط — يدوّن الدرجات المعلم المسنَد إليه هذا القسم${tn?' ('+tn+')':''}</div>`;
   }
-  else if(canG)gnote='<div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:12px;text-align:center">💡 اضغط على اسم «اللغة العربية» أو «التربية الإسلامية» أو «الرياضيات» في أعلى الجدول لتدوين درجات مجالاتها، ويظهر مجموعها في خانة المادة عند الإغلاق.</div><div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12px;text-align:center">💡 غاب تلميذ عن الامتحان؟ اضغط خانة «الغياب» في صفّه فيظهر «غائب»</div>';
+  else if(canG)gnote='<div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:12px;text-align:center">💡 اكتب مجموع «اللغة العربية» أو «التربية الإسلامية» أو «الرياضيات» مباشرة في خانتها، أو اضغط على اسم المادة في أعلى الجدول لتدوين درجات مجالاتها فيُحسب مجموعها تلقائيًا.</div><div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12px;text-align:center">💡 غاب تلميذ عن الامتحان؟ اضغط خانة «الغياب» في صفّه فيظهر «غائب»</div>';
   wrap.innerHTML=gnote+`<table><thead>${th}</thead><tbody>${rows}</tbody></table>`;
 }
 function gradeRowHtml(stu){
@@ -2155,6 +2156,9 @@ function gradeRowHtml(stu){
     const tg=abs?{}:g;
     if(s.name===curDomSub)return dm.map(d=>{const v=g[domKey(s.name,d)];return`<td class="dom-c"><input class="gi" type="number" min="0" max="${s.coeff[levOf(curGC)]}" step="0.5"
       value="${(!abs&&v!==undefined)?v:''}" ${(can&&!abs)?'':'disabled'} onchange="domIn(this,${stu.id},'${s.name}','${d}')"></td>`;}).join('')+`<td class="dom-t" id="ds-${stu.id}-${si}">${domTotHtml(tg,s,true)}</td>`;
+    // لا مجالات مدوَّنة لهذا التلميذ: خانة إدخال مباشر لمجموع المادة (العميل يرسل المجموع بلا مجالات)
+    if(!dm.some(d=>tg[domKey(s.name,d)]!==undefined))return`<td class="dom-in"><input class="gi" type="number" min="0" max="${s.coeff[levOf(curGC)]}" step="0.5"
+      value="${(!abs&&g[s.name]!==undefined)?g[s.name]:''}" ${(can&&!abs)?'':'disabled'} onchange="setG(${stu.id},${curEx},'${s.name}',this.value);liveUpdate(${stu.id})"></td>`;
     return`<td class="dom-sum" id="ds-${stu.id}-${si}" onclick="domToggle('${s.name}')">${domTotHtml(tg,s,false)}</td>`;
   }).join('');
   const tot=abs?`<span class="abs-chip">${wAbs(stu)}</span>`:calcTotal(stu.id,curEx,curGC);
@@ -2193,7 +2197,7 @@ function liveUpdate(id){
   if(te)te.textContent=tot;
   if(ae){ae.textContent=avg;ae.className='avg-cell '+grCls(avg);}
   const gg=((((S.grades||{})[id]||{})[curEx])||{});
-  getSubs(curGC).forEach((sb,si)=>{if(!SUB_DOMS[sb.name])return;const c=document.getElementById('ds-'+id+'-'+si);if(c)c.innerHTML=domTotHtml(gg,sb,sb.name===curDomSub);});
+  getSubs(curGC).forEach((sb,si)=>{if(!SUB_DOMS[sb.name]||sb.name!==curDomSub)return;const c=document.getElementById('ds-'+id+'-'+si);if(c)c.innerHTML=domTotHtml(gg,sb,sb.name===curDomSub);});
   if(curEx===3){
     const ye=document.getElementById('yr-'+id);
     if(ye){const yr=calcYearAvg(id,curGC);ye.textContent=yr;ye.className='avg-cell '+grCls(yr);}
