@@ -3433,7 +3433,7 @@ ${pageStyleCss()}
 }
 
 
-function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('تعذر تحميل مكتبة PDF، تأكد من الاتصال'));document.head.appendChild(s);});}
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('تعذر تحميل مكتبة PDF، أعد تحميل التطبيق'));document.head.appendChild(s);});}
 // قواعد الطباعة الخاصة بالكشف الفردي (عرض الصفحة كاملاً، ارتفاع 132مم، صفوف مضغوطة، كشفان في الصفحة) محوَّلة إلى قواعد عادية داخل حاوية PDF،
 // لأن html2canvas يرسم بتنسيق الشاشة لا الطباعة فكان الكشف يخرج أضيق وأطول مما يُطبع.
 function printCardCss(scope){
@@ -3499,8 +3499,8 @@ function pdfHost(html,isCls,land){
 async function buildPDF(html){
   let host=null;
   try{
-    if(!window.html2canvas)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
-    if(!window.jspdf)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    if(!window.html2canvas)await loadScript('lib/pdf/html2canvas.min.js');
+    if(!window.jspdf)await loadScript('lib/pdf/jspdf.umd.min.js');
     const isCls=prType==='class',land=isCls&&prOrient==='l';
     const hh0=pdfHost(html||buildPrint(),isCls,land);host=hh0.host;const hostW=hh0.hostW;
     if(document.fonts&&document.fonts.ready)await document.fonts.ready;
