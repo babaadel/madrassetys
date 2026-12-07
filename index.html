@@ -1306,6 +1306,7 @@ function setSyncStatus(status){
   else{el.className='sync-indicator sync-loading';el.textContent='⏳ جاري المزامنة...';}
 }
 function sv(noAdmin){
+  try{updateStats();}catch(e){}   // كل تعديل في التلاميذ أو الدرجات يحدّث عدّادات الترويسة
   if(role==='none'||viewingYear||syncing)return;
   if(isAdmin&&!noAdmin)dirty.admin=true;
   try{localStorage.setItem('mr_school_v4',JSON.stringify(S));}catch(e){}
@@ -1351,7 +1352,7 @@ function refreshAll(){
   if(isAdmin);
   if(isAdmin);
   
-  fillPrStu();updateHdr();
+  fillPrStu();updateHdr();updateStats();
   
 }
 async function init(){
@@ -1441,6 +1442,13 @@ function updateHdr(){
   if(S.school)document.getElementById('hdr-school').textContent=S.school;
   document.getElementById('hdr-region').textContent=S.regLine||'';
   document.getElementById('hdr-dist').textContent=S.distLine||'';
+}
+// عدّادات الترويسة: عدد التلاميذ والذكور والإناث والناجحين (بالمعدل السنوي) في كل الأقسام
+function updateStats(){
+  const L=S.students||[],set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+  const gc=genderCounts(L);
+  set('h-total',L.length);set('h-male',gc.m);set('h-female',gc.f);
+  set('h-pass',L.filter(s=>{const a=parseFloat(calcYearAvg(s.id,s.classIdx));return a>0&&a>=PASS;}).length);
 }
 
 // ============ CTABS ============
