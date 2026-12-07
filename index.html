@@ -1119,7 +1119,6 @@ async function loadFromCloud(fresh){
     lastPull=Date.now();
     setSyncStatus('ok');
     touchSeen(FB);
-    setTimeout(autoBackupTick,2500);
     return true;
   }catch(e){
     window.lastSyncErr=(e&&e.code)||(e&&e.message)||'';
@@ -3124,7 +3123,6 @@ async function enterApp(user,fast,client){
     // الدور لم يتغير: نحدّث الشاشة الحالية دون إعادة التنقل
     endSync();checkSession();updateHdr();refreshAll();
     if(hasDirty(dirty))setTimeout(()=>sv(true),800);
-    setTimeout(autoBackupTick,4000);
   }else{endSync();setRole(nr,nid);}
   if(asClient){closePlat();officeBar();try{$('plat-err').textContent='';}catch(e){}}
 }
@@ -3690,7 +3688,6 @@ function setRole(r,id){
   updateHdr();
   refreshAll();
   
-  setTimeout(autoBackupTick,4000);
 }
 function openMe(){
   if(role==='none')return;
