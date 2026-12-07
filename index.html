@@ -3480,6 +3480,23 @@ function pdfFixBorders(host){
     info.forEach(x=>{x.c.style.border='0';x.c.style.borderRight=x.r;x.c.style.borderBottom=x.b;});
   });
 }
+// رقم لاصق بحرف عربي («باسكنو6») يُرسم في html2canvas ككتلة واحدة فتتبعثر حروف الكلمة؛ نعزل كل رقم في عنصر مستقل فيُرسم كلٌّ منهما على حدة وبترتيبه الصحيح
+function pdfIsoDigits(host){
+  const AR='[؀-ۿ]',DG='[0-9٠-٩]',bad=new RegExp(AR+DG+'|'+DG+AR),isd=new RegExp('^'+DG+'+$');
+  const w=document.createTreeWalker(host,NodeFilter.SHOW_TEXT),nodes=[];
+  while(w.nextNode())nodes.push(w.currentNode);
+  nodes.forEach(n=>{
+    const t=n.nodeValue,p=n.parentNode;
+    if(!p||!bad.test(t)||(p.closest&&p.closest('style,script')))return;
+    const f=document.createDocumentFragment();
+    t.split(new RegExp('('+DG+'+)')).forEach(x=>{
+      if(!x)return;
+      if(isd.test(x)){const s=document.createElement('span');s.style.cssText='display:inline-block;unicode-bidi:isolate;direction:ltr';s.textContent=x;f.appendChild(s);}
+      else f.appendChild(document.createTextNode(x));
+    });
+    p.replaceChild(f,n);
+  });
+}
 // الحاوية المخفية التي تُرسم منها صفحات PDF (عرضها يطابق الصفحة المطبوعة: 190مم للكشف الفردي)
 function pdfHost(html,isCls,land){
   const hostW=isCls?(land?1062:733):718;
@@ -3493,6 +3510,7 @@ function pdfHost(html,isCls,land){
   host.querySelectorAll('table.bul-cls').forEach(t=>t.style.minWidth='0');
   if(isCls)pdfRotHeads(host);
   pdfFixBorders(host);
+  pdfIsoDigits(host);
   return {host,hostW};
 }
 // يبني ملف الكشف PDF من المحتوى المعروض (يُمرَّر html ليُطابق ما يُرسَل ما يراه المستخدم) ويُعيد {pdf,name}
