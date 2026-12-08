@@ -299,6 +299,7 @@ body.syncing main .dash-item,body.syncing main .ctab{pointer-events:auto}
 .att-b.on.ok{background:#16a34a;color:#fff;border-color:#16a34a}
 .att-b.on.no{background:#dc2626;color:#fff;border-color:#dc2626}
 .att-b.on.wa{background:#ea580c;color:#fff;border-color:#ea580c}
+.sc-row{display:flex;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px dashed #e5e7eb;font-size:14px;cursor:pointer}.sc-row input{width:20px;height:20px;flex:none}.sc-row small{margin-inline-start:auto;color:#6b7280}
 .att-b.on.auto{opacity:.72;outline:2px dashed #94a3b8;outline-offset:1px}
 .rr-box{background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:10px;padding:8px 10px;margin:8px 0}.rr-h{font-weight:800;font-size:13px;margin-bottom:4px}.rr-n{font-size:11.5px;color:#555;line-height:1.7;margin-bottom:6px}
 .rr-row{margin:6px 0;padding:6px 0;border-top:1px dashed #cbd5e1;font-size:12px}.rr-l{display:flex;gap:5px;align-items:center;margin:3px 0}.rr-row input.rr-in{width:64px;flex:none;padding:5px 4px;font-size:13px;text-align:center}.rr-row select.rr-sel{width:auto;flex:1 1 90px;min-width:0;padding:5px 6px;font-size:12px}.rr-row input.rr-m{width:100%;flex:1;padding:5px 8px;font-size:12px}.rr-x{flex:none;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:6px;padding:4px 9px;cursor:pointer}.rr-warn{font-size:11.5px;color:#b45309;margin-top:5px}
@@ -513,6 +514,11 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="fr"><div class="fg"><label>رقم واتساب المدير (لاستقبال ملخص الغياب)</label><input id="inp-dirphone" type="tel" placeholder="مثال: 22212345678"></div></div>
     <button class="btn btn-green" onclick="saveSchool()">💾 حفظ ومزامنة</button>
   </div>
+  <div class="card" id="solo-cls-card" style="display:none">
+    <div class="card-title">🗂️ أقسام هذا العميل</div>
+    <div style="font-size:12px;color:#666;margin-bottom:6px;line-height:1.7">قد يتولّى العميل أكثر من قسم. علّم كل قسم يخصّه فيظهر في تبويبات التلاميذ والدرجات والكشوف (ويمكنك تغيير ذلك متى شئت). لشعبة ثانية لنفس السنة استعمل «إضافة قسم جديد» في الأسفل.</div>
+    <div id="solo-cls-setup"></div>
+  </div>
   <div class="card">
     <div class="card-title">🏛️ أسماء الأقسام الستة</div>
     <div id="classes-setup"></div>
@@ -653,7 +659,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <div class="fg"><label>لغة التدريس</label><select id="solo-lang"><option value="عربي">عربي</option><option value="فرنسي">فرنسي</option><option value="مزدوج">مزدوج (عربي وفرنسي)</option></select></div>
     </div>
     <div class="fg" style="margin-bottom:8px"><label>اسم المدرسة (يظهر في الكشوف)</label><input id="solo-school" autocomplete="off"></div>
-    <div style="font-weight:700;font-size:13px;margin:6px 0 2px">الأقسام التي تدرّسها:</div>
+    <div style="font-weight:700;font-size:13px;margin:6px 0 2px">الأقسام (اختر قسمًا أو أكثر — يمكن تغييرها لاحقًا من «الإعداد»):</div>
     <div id="solo-cls" style="max-height:180px;overflow:auto;margin-bottom:8px"></div>
     <div class="modal-footer"><button class="btn btn-green" style="flex:1" onclick="saveSolo()">✅ ابدأ</button></div>
   </div>
@@ -1377,6 +1383,7 @@ async function init(){
 
 // ============ SETUP ============
 function renderSetup(){
+  renderSoloCls();
   document.getElementById('inp-school').value=S.school;
   document.getElementById('inp-year').value=S.year;
   document.getElementById('inp-district').value=S.distLine||'';
@@ -1405,6 +1412,20 @@ function renderSetup(){
     </div>`;
   document.getElementById('classes-setup').innerHTML=h;
 }
+// أقسام العميل (المعلم الفردي): يختار منها ما يخصّه، وتظهر تبويباتها وحدها
+function renderSoloCls(){
+  const card=$('solo-cls-card');if(!card)return;
+  const m=(SOLO&&isAdmin)?soloMe():null;card.style.display=m?'':'none';if(!m)return;
+  const on=new Set(m.classIdxs||[]),cnt=i=>(S.students||[]).filter(s=>s.classIdx===i).length;
+  $('solo-cls-setup').innerHTML=S.classes.map((c,i)=>`<label class="sc-row"><input type="checkbox" ${on.has(i)?'checked':''} onchange="soloToggleCls(${i},this.checked)"><b>${esc(c)}</b><small>${cnt(i)} تلميذ</small></label>`).join('');
+}
+function soloToggleCls(i,on){
+  const m=(SOLO&&isAdmin&&!viewingYear)?soloMe():null;if(!m)return;
+  const set=new Set(m.classIdxs||[]);
+  if(on)set.add(i);else{if(set.size<=1){showToast('⚠️ يلزم قسم واحد على الأقل');renderSoloCls();return;}set.delete(i);}
+  m.classIdxs=[...set].sort((a,b)=>a-b);
+  sv();mkAllCtabs();renderStuTable();renderGrades();renderRanking();fillPrStu();updateStats();renderSoloCls();
+}
 function addExtraClass(){
   if(!isAdmin||viewingYear)return;
   if(S.classes.length>=24){showToast('⚠️ بلغتَ الحد الأقصى للأقسام (24)');return;}
@@ -1412,6 +1433,7 @@ function addExtraClass(){
   let name='',k=0;do{name=base+' ('+L[k]+')';k++;}while(S.classes.includes(name)&&k<L.length);
   if(!S.lev||typeof S.lev!=='object')S.lev={};
   S.classes.push(name);S.lev[S.classes.length-1]=lv;
+  const me=SOLO?soloMe():null;if(me){me.classIdxs=[...new Set([...(me.classIdxs||[]),S.classes.length-1])].sort((a,b)=>a-b);}   // قسم جديد للعميل يظهر له فورًا
   sv();mkAllCtabs();renderSetup();showToast('✅ أُضيف القسم «'+name+'» — غيّر اسمه إن شئت ثم اضغط حفظ الأقسام');
 }
 function delExtraClass(){
