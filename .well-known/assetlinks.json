@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.pages.madrassetys.twa",
+      "sha256_cert_fingerprints": [
+        "BB:62:25:8C:58:A9:02:04:65:AD:2E:D2:73:EB:5D:DC:E8:8C:6F:5A:03:15:59:98:CE:11:BC:D7:35:90:C8:84"
+      ]
+    }
+  }
+]
