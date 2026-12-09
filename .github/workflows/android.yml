@@ -2,7 +2,7 @@ name: بناء تطبيق الأندرويد (APK)
 
 on:
   push:
-    branches: [main]
+    branches: [main, android-twa]
     paths:
       - 'android/**'
       - '.github/workflows/android.yml'
@@ -17,19 +17,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - id: java
+        continue-on-error: true
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - id: sdk
+        continue-on-error: true
+        uses: android-actions/setup-android@v3
 
-      - uses: gradle/actions/setup-gradle@v4
+      - id: gsetup
+        continue-on-error: true
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: مفتاح التوقيع
+        id: ks
+        continue-on-error: true
         run: |
+          exec > >(tee keystore.log) 2>&1
           PASS=$(openssl rand -hex 16)
           echo "::add-mask::$PASS"
           keytool -genkeypair -keystore "$RUNNER_TEMP/kashoufi.jks" -alias kashoufi \
@@ -43,10 +52,15 @@ jobs:
           echo "بصمة SHA-256: $FP"
 
       - name: بناء الـAPK
+        id: build
+        continue-on-error: true
         working-directory: android
-        run: gradle --no-daemon assembleRelease
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleRelease 2>&1 | tee ../build.log
 
       - name: ملف assetlinks.json (ملء الشاشة بلا شريط عنوان)
+        if: steps.build.outcome == 'success' && github.ref == 'refs/heads/main'
         run: |
           mkdir -p .well-known
           python3 - <<'PY'
@@ -72,6 +86,7 @@ jobs:
           fi
 
       - name: نشر الـAPK
+        if: steps.build.outcome == 'success' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -82,6 +97,36 @@ jobs:
             --notes "ثبّت الملف kashoufi.apk على الهاتف. بصمة التوقيع SHA-256: $FP"
 
       - uses: actions/upload-artifact@v4
+        if: steps.build.outcome == 'success'
         with:
           name: kashoufi-apk
           path: kashoufi.apk
+
+      - name: تقرير التشخيص (يُنشر في فرع apk-logs)
+        if: always()
+        run: |
+          mkdir -p /tmp/rep
+          {
+            echo "java=${{ steps.java.outcome }}"
+            echo "sdk=${{ steps.sdk.outcome }}"
+            echo "gradle-setup=${{ steps.gsetup.outcome }}"
+            echo "keystore=${{ steps.ks.outcome }}"
+            echo "build=${{ steps.build.outcome }}"
+            echo "ref=${{ github.ref }} sha=${{ github.sha }}"
+            echo "--- java/gradle/sdk ---"
+            java -version 2>&1 | head -3 || true
+            command -v gradle || true
+            echo "ANDROID_HOME=$ANDROID_HOME ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          } > /tmp/rep/report.txt 2>&1
+          cp keystore.log /tmp/rep/ 2>/dev/null || true
+          tail -n 400 build.log > /tmp/rep/build.log 2>/dev/null || true
+          cd /tmp/rep
+          git init -q
+          git checkout -q -b apk-logs
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "تقرير بناء الـAPK"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk-logs
+
+      - name: فشل البناء
+        if: steps.build.outcome != 'success'
+        run: exit 1
