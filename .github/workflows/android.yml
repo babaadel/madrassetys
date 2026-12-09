@@ -22,8 +22,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -80,8 +78,3 @@ jobs:
           gh release create apk-latest kashoufi.apk \
             --title "كشوفي — تطبيق أندرويد" \
             --notes "ثبّت الملف kashoufi.apk على الهاتف. بصمة التوقيع SHA-256: $FP"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: kashoufi-apk
-          path: kashoufi.apk
