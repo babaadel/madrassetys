@@ -14,6 +14,8 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
 
@@ -26,23 +28,53 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: مفتاح التوقيع
+      # مفتاح التوقيع ثابت: يُنشأ مرة واحدة ويُحفظ في Release «مسوّدة» لا يراها إلا من يملك صلاحية الكتابة في المستودع،
+      # وتقرؤه كل الأبنية اللاحقة، فتتثبّت الإصدارات الجديدة فوق القديمة دون حذف.
+      - name: مفتاح التوقيع (ثابت)
         run: |
-          PASS=$(openssl rand -hex 16)
-          echo "::add-mask::$PASS"
-          keytool -genkeypair -keystore "$RUNNER_TEMP/kashoufi.jks" -alias kashoufi \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass "$PASS" -keypass "$PASS" \
-            -dname "CN=Kashoufi, O=Kashoufi, C=MR"
-          FP=$(keytool -list -v -keystore "$RUNNER_TEMP/kashoufi.jks" -storepass "$PASS" -alias kashoufi | grep 'SHA256:' | head -1 | awk '{print $2}')
+          set -euo pipefail
+          exec > >(tee -a key.log) 2>&1
+          REPO="${{ github.repository }}"
+          KR="kashoufi-signing-key"
+          KEYDIR="$RUNNER_TEMP/key"
+          mkdir -p "$KEYDIR"
+          ID=$(gh api "repos/$REPO/releases?per_page=100" --jq "[.[] | select(.draft == true and .name == \"$KR\")][0].id // empty")
+          if [ -n "$ID" ]; then
+            echo "مفتاح محفوظ: نقرأه (release $ID)"
+            for NAME in kashoufi.jks pass.txt; do
+              AID=$(gh api "repos/$REPO/releases/$ID/assets" --jq ".[] | select(.name == \"$NAME\") | .id")
+              [ -n "$AID" ]
+              gh api -H "Accept: application/octet-stream" "repos/$REPO/releases/assets/$AID" > "$KEYDIR/$NAME"
+            done
+            PASS=$(cat "$KEYDIR/pass.txt")
+            echo "::add-mask::$PASS"
+          else
+            echo "لا مفتاح محفوظ: ننشئ مفتاحاً جديداً ونحفظه"
+            PASS=$(openssl rand -hex 16)
+            echo "::add-mask::$PASS"
+            keytool -genkeypair -keystore "$KEYDIR/kashoufi.jks" -alias kashoufi \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$PASS" -keypass "$PASS" \
+              -dname "CN=Kashoufi, O=Kashoufi, C=MR"
+            printf '%s' "$PASS" > "$KEYDIR/pass.txt"
+            gh release create signing-key-store --draft --target main --title "$KR" \
+              --notes "مفتاح توقيع تطبيق كشوفي. لا تنشره ولا تحذفه: حذفه يمنع تثبيت الإصدارات الجديدة فوق القديمة." \
+              "$KEYDIR/kashoufi.jks" "$KEYDIR/pass.txt"
+          fi
+          FP=$(keytool -list -v -keystore "$KEYDIR/kashoufi.jks" -storepass "$PASS" -alias kashoufi | grep 'SHA256:' | head -1 | awk '{print $2}')
+          [ -n "$FP" ]
           echo "KS_PASS=$PASS" >> "$GITHUB_ENV"
-          echo "KS_FILE=$RUNNER_TEMP/kashoufi.jks" >> "$GITHUB_ENV"
+          echo "KS_FILE=$KEYDIR/kashoufi.jks" >> "$GITHUB_ENV"
           echo "FP=$FP" >> "$GITHUB_ENV"
           echo "بصمة SHA-256: $FP"
 
       - name: بناء الـAPK
         working-directory: android
-        run: gradle --no-daemon assembleRelease
+        env:
+          VC: ${{ github.run_number }}
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleRelease 2>&1 | tee ../build.log
 
       - name: ملف assetlinks.json (ملء الشاشة بلا شريط عنوان)
         run: |
@@ -70,11 +102,21 @@ jobs:
           fi
 
       - name: نشر الـAPK
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk kashoufi.apk
           gh release delete apk-latest --yes --cleanup-tag || true
           gh release create apk-latest kashoufi.apk \
             --title "كشوفي — تطبيق أندرويد" \
-            --notes "ثبّت الملف kashoufi.apk على الهاتف. بصمة التوقيع SHA-256: $FP"
+            --notes "ثبّت الملف kashoufi.apk على الهاتف (يتثبّت فوق النسخة السابقة). رقم الإصدار ${{ github.run_number }}. بصمة التوقيع SHA-256: $FP"
+
+      - name: تقرير البناء
+        if: always()
+        run: |
+          {
+            echo "الحالة: ${{ job.status }}  التشغيل: ${{ github.run_number }}  sha: ${{ github.sha }}"
+            echo "== المفتاح =="
+            cat key.log 2>/dev/null || true
+            echo "== آخر سطور البناء =="
+            tail -n 60 build.log 2>/dev/null || true
+          } > report.txt
+          gh release upload apk-latest report.txt --clobber || true

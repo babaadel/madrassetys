@@ -10,7 +10,7 @@ android {
         applicationId 'dev.pages.madrassetys.twa'
         minSdk 21
         targetSdk 34
-        versionCode 1
+        versionCode (System.getenv('VC') ?: '1') as int
         versionName '1.0'
     }
 
