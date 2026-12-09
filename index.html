@@ -153,6 +153,7 @@ tr td.dom-c,tr:nth-child(even) td.dom-c{background:#f6fff9}.dom-e{color:#9ca3af}
 .sh-t{font-size:14px;font-weight:800;color:var(--gd)}
 .btn-group{display:flex;gap:6px;flex-wrap:wrap}
 
+#upd-bar{position:fixed;top:0;left:0;right:0;z-index:100000;background:#b45309;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;text-align:center;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(100px);background:var(--gd);color:white;padding:10px 20px;border-radius:30px;font-size:13px;font-weight:600;z-index:999;transition:transform .3s;white-space:nowrap}
 .toast.show{transform:translateX(-50%) translateY(0)}
 .empty{text-align:center;padding:24px;color:var(--gray);font-size:13px}
@@ -5039,7 +5040,17 @@ window.addEventListener('online',()=>{
   
 });
 window.addEventListener('offline',()=>{if(role!=='none'){setSyncStatus('err');showToast('📴 لا يوجد اتصال، ستُحفظ التعديلات على هاتفك');}});
-if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
+if('serviceWorker' in navigator){
+  // تحديث التطبيق: حين تُنشر نسخة جديدة يظهر شريط «يتوفّر تحديث» ويُحمَّل الجديد بضغطة (لا نُعيد التحميل تلقائياً كي لا تضيع شاشة المعلم)
+  const hadCtl=!!navigator.serviceWorker.controller;
+  const updShow=()=>{if(document.getElementById('upd-bar'))return;const b=document.createElement('div');b.id='upd-bar';b.textContent='🔄 يتوفّر تحديث جديد — اضغط هنا للتحديث';b.onclick=()=>{b.textContent='⏳ جارٍ التحديث…';try{persistDirty();}catch(e){}location.reload();};document.body.appendChild(b);};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl)updShow();});
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(reg=>{
+    const chk=()=>{if(navigator.onLine)reg.update().catch(()=>{});};
+    setInterval(chk,20*60*1000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk();});
+  }).catch(()=>{});});
+}
 window.addEventListener('load',()=>{waUi();instUi();setTimeout(waSync,1500);});
 // أيقونة التبويب (favicon) من شعار المدرسة نفسه
 (function(){
