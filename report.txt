@@ -1,0 +1,12 @@
+java=success
+sdk=failure
+gradle-setup=success
+keystore=success
+build=success
+ref=refs/heads/android-twa sha=9433bbc17b2ee0c7f088c0aa7046241265260285
+--- java/gradle/sdk ---
+openjdk version "17.0.21.1" 2026-11-17
+OpenJDK Runtime Environment Temurin-17.0.21.1+2 (build 17.0.21.1+2)
+OpenJDK 64-Bit Server VM Temurin-17.0.21.1+2 (build 17.0.21.1+2, mixed mode, sharing)
+/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-8.9/bin/gradle
+ANDROID_HOME=/usr/local/lib/android/sdk ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
