@@ -1,0 +1,87 @@
+name: بناء تطبيق الأندرويد (APK)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: مفتاح التوقيع
+        run: |
+          PASS=$(openssl rand -hex 16)
+          echo "::add-mask::$PASS"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/kashoufi.jks" -alias kashoufi \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$PASS" -keypass "$PASS" \
+            -dname "CN=Kashoufi, O=Kashoufi, C=MR"
+          FP=$(keytool -list -v -keystore "$RUNNER_TEMP/kashoufi.jks" -storepass "$PASS" -alias kashoufi | grep 'SHA256:' | head -1 | awk '{print $2}')
+          echo "KS_PASS=$PASS" >> "$GITHUB_ENV"
+          echo "KS_FILE=$RUNNER_TEMP/kashoufi.jks" >> "$GITHUB_ENV"
+          echo "FP=$FP" >> "$GITHUB_ENV"
+          echo "بصمة SHA-256: $FP"
+
+      - name: بناء الـAPK
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+
+      - name: ملف assetlinks.json (ملء الشاشة بلا شريط عنوان)
+        run: |
+          mkdir -p .well-known
+          python3 - <<'PY'
+          import json, os
+          fp = os.environ['FP']
+          data = [{
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+              "namespace": "android_app",
+              "package_name": "dev.pages.madrassetys.twa",
+              "sha256_cert_fingerprints": [fp]
+            }
+          }]
+          json.dump(data, open('.well-known/assetlinks.json', 'w'), indent=2)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .well-known/assetlinks.json
+          if ! git diff --cached --quiet; then
+            git commit -m "assetlinks.json لبصمة تطبيق الأندرويد"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+
+      - name: نشر الـAPK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk kashoufi.apk
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest kashoufi.apk \
+            --title "كشوفي — تطبيق أندرويد" \
+            --notes "ثبّت الملف kashoufi.apk على الهاتف. بصمة التوقيع SHA-256: $FP"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kashoufi-apk
+          path: kashoufi.apk
