@@ -2669,6 +2669,54 @@ function signInit(){
   const p=signPrefs();
   if($('sg-t')){$('sg-t').checked=!!p.t;$('sg-d').checked=!!p.d;$('sg-tn').value=p.tn||'';$('sg-dn').value=p.dn||'';}
 }
+// العام الدراسي بترتيب عربي: تُقرأ السنة الأولى من اليمين (2026 ثم 2027). علامة الاتجاه (RLM) حول الشرطة تمنع المتصفح من دمج الرقمين في كتلة واحدة تُعرض من اليسار
+function yearRtl(y){const m=/^\s*([0-9٠-٩]{4})\s*([\/\-–])\s*([0-9٠-٩]{4})\s*$/.exec(String(y||''));return m?m[1]+'‏'+m[2]+'‏'+m[3]:String(y||'');}
+// اسم القسم في الكشف: «السنة الثالثة» ← «الثالث ابتدائي» (وأي أسماء أخرى تبقى كما هي)
+const _LV={'الأولى':'الأول','الثانية':'الثاني','الثالثة':'الثالث','الرابعة':'الرابع','الخامسة':'الخامس','السادسة':'السادس'};
+function clsShow(n){const m=/^السنة\s+(الأولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة)(\s+.+)?$/.exec(String(n||'').trim());return m?_LV[m[1]]+' ابتدائي'+(m[2]||''):String(n||'');}
+// تمطيط (كشيدة) سطور الترويسة: كل سطر يُمدّ بحرف «ـ» داخل كلماته حتى يبلغ عرض أطول سطر، بدل فراغات واسعة بين الكلمات.
+// في «س: قيمة» يُمدّ الاسم فقط (القــســم). دالة قائمة بذاتها (تُضمَّن كما هي في ملف HTML المحفوظ).
+function kashFit(root){
+  try{
+    root=root||document;
+    const JOIN='بتثجحخسشصضطظعغفقكلمنهيئى',AR=/[\u0621-\u064A]/;
+    const c=document.createElement('canvas').getContext('2d');
+    root.querySelectorAll('.bul-blk').forEach(blk=>{
+      const ds=[...blk.children].filter(d=>d.tagName==='DIV');
+      ds.forEach(d=>{if(d.dataset.k0===undefined)d.dataset.k0=d.textContent;d.textContent=d.dataset.k0;});
+      const W=blk.offsetWidth;if(!(W>0))return;
+      ds.forEach(d=>{
+        const t=d.dataset.k0,cs=getComputedStyle(d);
+        c.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+        const mw=x=>c.measureText(x).width,tw=mw('\u0640');
+        if(!(tw>0))return;
+        const stretch=seg=>{
+          const w0=mw(seg);if(w0>=W-tw)return seg;
+          const k=seg.indexOf(':'),end=k>0?k:seg.length,pos=[];
+          for(let i=0;i<end-1;i++){
+            const a=seg[i],b=seg[i+1];
+            if(!JOIN.includes(a)||!AR.test(b))continue;
+            if(a==='ل'&&'اأإآ'.includes(b))continue;                          // لا نفصل لام الألف
+            if(a==='ل'&&i>0&&seg[i-1]==='ا'&&(i===1||seg[i-2]===' '))continue;   // لا نمدّ بعد «ال» التعريف
+            pos.push(i);
+          }
+          const P=pos.length;if(!P)return seg;
+          const build=n=>{const q=Math.floor(n/P),r=n%P,cnt=new Array(P).fill(q);for(let j=0;j<r;j++)cnt[Math.floor((j+.5)*P/r)]++;   // المدّات موزّعة بالتساوي على السطر
+            let o='',last=0;pos.forEach((i,j)=>{o+=seg.slice(last,i+1)+'\u0640'.repeat(cnt[j]);last=i+1;});return o+seg.slice(last);};
+          let n=Math.min(Math.floor((W-w0)/tw),P*6);
+          while(n>0&&mw(build(n))>W-1)n--;
+          return n>0?build(n):seg;
+        };
+        // السطر الأطول من العرض يلتفّ: نقسمه بأنفسنا عند حدود الكلمات ونمدّ كل سطر ليملأ العرض، فلا تتباعد كلماته
+        if(mw(t)<=W+3){d.textContent=stretch(t);return;}   // يتّسع في سطر واحد (هامش 3px لفرق القياس بين الكانفس والصفحة)
+        const lines=[];let cur='';
+        t.split(' ').forEach(w=>{const nx=cur?cur+' '+w:w;if(!cur||mw(nx)<=W-1)cur=nx;else{lines.push(cur);cur=w;}});
+        lines.push(cur);
+        d.textContent=lines.map((ln,i)=>(lines.length===1||i<lines.length-1||mw(ln)>=W*.55)?stretch(ln):ln).join(' ');
+      });
+    });
+  }catch(e){}
+}
 function bulHeader(ci,examTitle,ttl){
   return `<div class="bul-top">
       <div class="bul-side"><div class="bul-blk">
@@ -2680,9 +2728,9 @@ function bulHeader(ci,examTitle,ttl){
       ${LOGO_B64?`<img class="bul-logo" src="${LOGO_B64}">`:'<span></span>'}
       <div class="bul-side l"><div class="bul-blk">
         ${H.motto?`<div>${esc(H.motto)}</div>`:''}
-        <div>العام الدراسي: ${esc(S.year||'———')}</div>
+        <div>العام الدراسي: ${esc(yearRtl(S.year)||'———')}</div>
         <div>المدرسة: ${esc(S.school||'———')}</div>
-        ${(ci===null||ci===undefined)?'':`<div>القسم: ${esc(S.classes[ci])}</div>`}
+        ${(ci===null||ci===undefined)?'':`<div>القسم: ${esc(clsShow(S.classes[ci]))}</div>`}
       </div></div>
     </div>
     <div class="bul-exam">${examTitle}</div>
@@ -2778,6 +2826,7 @@ function openKashf(){
   setPageStyle();
   document.getElementById('kashf-content').innerHTML=buildPrint();
   document.getElementById('print-overlay').style.display='block';
+  kashFit(document.getElementById('kashf-content'));
   window.scrollTo(0,0);
 }
 function closeKashf(){
@@ -2798,7 +2847,7 @@ body{font-family:Arial,Tahoma,sans-serif;margin:0;padding:10px;background:#f3f4f
 ${BUL_CSS}
 @media print{body{background:#fff;padding:0}.tb{display:none}}
 ${pageStyleCss()}
-</style></head><body><div class="tb"><button onclick="window.print()">🖨️ طباعة</button></div>${body}</body></html>`;
+</style></head><body><div class="tb"><button onclick="window.print()">🖨️ طباعة</button></div>${body}<script>window.addEventListener('load',function(){(${kashFit.toString()})(document);});<\/script></body></html>`;
   const blob=new Blob([doc],{type:'text/html;charset=utf-8'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
@@ -2884,6 +2933,7 @@ function pdfHost(html,isCls,land){
   host.querySelectorAll('.bul').forEach(b=>{b.style.maxWidth='none';b.style.margin='0';b.style.width='100%';b.style.outline='none';});
   host.querySelectorAll('.bul-wrap').forEach(w=>w.style.overflow='visible');
   host.querySelectorAll('table.bul-cls').forEach(t=>t.style.minWidth='0');
+  kashFit(host);
   if(isCls)pdfRotHeads(host);
   pdfFixBorders(host);
   pdfIsoDigits(host);
@@ -4207,6 +4257,7 @@ function openDoc(title,html,land){
   const t=document.querySelector('#print-overlay .po-title');if(t)t.textContent='📄 '+title;
   document.getElementById('kashf-content').innerHTML=html;
   const po=document.getElementById('print-overlay');po.style.zIndex='2500';po.style.display='block';
+  kashFit(document.getElementById('kashf-content'));
   window.scrollTo(0,0);
 }
 function dcHead(ci,title,sub){return bulHeader(ci,sub||'',title);}
