@@ -843,6 +843,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <div style="display:flex;gap:6px;margin-top:5px"><input id="plat-wa" dir="ltr" inputmode="tel" autocomplete="off" placeholder="مثال: 22233445566 أو 33445566" style="flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid #d1d5db;font-family:inherit"><button class="btn btn-green btn-sm" onclick="platWaSave()">💾 حفظ</button></div>
       <div id="plat-wa-st" style="font-size:11px;color:var(--gray);margin-top:4px">اكتب الرقم بصيغة دولية، وإن كتبت 8 أرقام فقط أُضيف رمز موريتانيا 222 تلقائياً.</div>
     </div>
+    <div id="plat-off" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:8px;margin-bottom:8px;text-align:right;font-size:12px"></div>
     <button class="btn btn-green btn-full" id="plat-newbtn" style="margin-bottom:6px" onclick="clientForm(true)">➕ عميل جديد (معلم تسجّل بياناته نيابةً عنه)</button>
     <div id="plat-new" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:8px;margin-bottom:8px;text-align:right">
       <div style="font-weight:700;font-size:13px;margin-bottom:6px">📂 عميل جديد</div>
@@ -935,6 +936,7 @@ function newDirty(){return {year:false,admin:false,g:{},att:{},login:{},loginSet
 let dirty=newDirty(),saving=false,againSave=false,inflight=null;
 // نمط المكتب: مدير المنصة يفتح «عملاء» داخل حسابه (مدارس فردية أنشأها هو، حقل o في وثيقة المدرسة). OFFICE = رمز العميل المفتوح
 let OFFICE='',OFFICE_INFO=null;
+let clDbP=null,clSnapT=0,clBusy=false,clMap={},CL_OFFCOPY=false,CL_RECON=false;   // النسخة المحلية للعملاء (انظر «نسخة محلية لكل عميل»)
 try{const oc=JSON.parse(localStorage.getItem('mr_client')||'null');if(oc&&oc.id){OFFICE=String(oc.id);OFFICE_INFO=oc;}}catch(e){}
 let syncing=false;   // أثناء التحديث الأول من الخادم تُعرض النسخة المخزَّنة للقراءة فقط
 function pendingDirty(){const m=newDirty();mergeDirty(m,dirty);if(inflight)mergeDirty(m,inflight);return m;}
@@ -1268,6 +1270,7 @@ async function saveToCloud(){
     }
     await withTO(pushDirty(FB,d),25000,'timeout');
     inflight=null;persistDirty();
+    clSnapSoon();
     setSyncStatus('ok');showToast('✅ تم الحفظ والمزامنة');
     saving=false;
     flushLog(FB);
@@ -1296,6 +1299,7 @@ async function afterLockReject(n){
 
 async function pullLatest(manual){
   if(role==='none'||viewingYear||syncing)return;
+  if(CL_RECON&&OFFICE&&navigator.onLine&&!clBusy){clReconcile();return;}   // نعمل على نسخة محلية: نوفّقها مع الخادم أولاً
   if(!manual&&Date.now()-lastPull<60000)return;
   if(saving||hasDirty(dirty)){if(manual)showToast('⏳ توجد تغييرات قيد الحفظ');return;}
   const ok=await loadFromCloud();
@@ -3232,6 +3236,7 @@ async function enterApp(user,fast,client){
   PROF=prof;
   const ok=await loadFromCloud(asClient&&!fast);
   normalizeState();
+  if(asClient){CL_OFFCOPY=!ok;CL_RECON=!ok;}   // فشل التحميل: نعمل على النسخة المحلية ونعيد التوفيق مع الخادم عند عودة الاتصال
   if(!ok&&!localStorage.getItem('mr_school_v4')){
     if(asClient){officeSet(null);await toPlat('تعذّر تحميل بيانات العميل. تحقق من الإنترنت واختره من جديد.');return;}
     bail('retry');return;
@@ -3256,7 +3261,7 @@ async function enterApp(user,fast,client){
     endSync();checkSession();updateHdr();refreshAll();
     if(hasDirty(dirty))setTimeout(()=>sv(true),800);
   }else{endSync();setRole(nr,nid);}
-  if(asClient){closePlat();officeBar();try{$('plat-err').textContent='';}catch(e){}}
+  if(asClient){closePlat();officeBar();try{$('plat-err').textContent='';}catch(e){}if(ok)clSnapSoon();}
 }
 // نمط المعلم الفردي: عند أول دخول يُنشأ سجل المعلم تلقائياً (اسمه وأقسامه) فيعمل دفتر التحضير وبقية صفحات المعلم
 function soloFirst(){
@@ -3443,11 +3448,12 @@ function officeBar(){
   const el=$('client-bar');if(!el)return;
   if(!OFFICE||role==='none'){el.style.display='none';return;}
   const o=OFFICE_INFO||{};
-  $('client-bar-t').textContent='📂 '+(o.c||'عميل')+(o.n?(' — '+o.n):'')+(o.w?(' — '+o.w):'');
+  $('client-bar-t').textContent='📂 '+(o.c||'عميل')+(o.n?(' — '+o.n):'')+(o.w?(' — '+o.w):'')+(CL_OFFCOPY?' — 📴 نسخة محلية':'');
   el.style.display='flex';
 }
 // ترك العميل الحالي نهائياً (حُذف مثلاً): نمسح نسخته المحلية ونقفل التطبيق حتى يُفتح عميل آخر
 function officeLeave(){
+  if(OFFICE)clDel(OFFICE);
   officeSet(null);
   try{[PROF_KEY,'mr_dirty_v1','mr_school_v4',LOG_KEY,'mr_sch'].forEach(k=>localStorage.removeItem(k));}catch(e){}
   window.SCH='';clearTimeout(saveTimer);dirty=newDirty();inflight=null;PROF=null;logQ=[];logRows=null;
@@ -3463,6 +3469,222 @@ async function officeFlush(){
     if(!(await saveToCloud()))break;   // فشل الإرسال (لا إنترنت): لا نكرر المحاولة
   }
   return !(hasDirty(dirty)||inflight||saving);
+}
+// ===== نسخة محلية لكل عميل (IndexedDB): تبديل العميل والعمل بلا إنترنت =====
+// كل عميل يُحفظ على هذا الجهاز (بياناته وملفه وتعديلاته التي لم تُرسَل). تتجدّد النسخة كلما فُتح العميل أو حُفظت تعديلاته بنجاح، ومن اللوحة تُحفظ كل النسخ دفعة واحدة.
+const CL_DB='kashoufi_clients_v1',CL_ST='c';
+function clDb(){
+  if(clDbP)return clDbP;
+  clDbP=new Promise((res,rej)=>{
+    try{
+      const q=indexedDB.open(CL_DB,1);
+      q.onupgradeneeded=()=>{try{q.result.createObjectStore(CL_ST,{keyPath:'id'});}catch(e){}};
+      q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);q.onblocked=()=>rej(new Error('blocked'));
+    }catch(e){rej(e);}
+  }).catch(e=>{clDbP=null;throw e;});
+  return clDbP;
+}
+function clReq(mode,fn){
+  return clDb().then(db=>new Promise((res,rej)=>{
+    let tx,out;
+    try{tx=db.transaction(CL_ST,mode);out=fn(tx.objectStore(CL_ST));}catch(e){rej(e);return;}
+    tx.oncomplete=()=>res(out&&('result' in out)?out.result:true);
+    tx.onerror=tx.onabort=()=>rej(tx.error||new Error('idb'));
+  }));
+}
+const clPut=rec=>clReq('readwrite',st=>st.put(rec)).then(()=>true).catch(()=>false);
+const clDel=id=>clReq('readwrite',st=>st.delete(String(id))).then(()=>true).catch(()=>false);
+const clGet=id=>clReq('readonly',st=>st.get(String(id))).then(r=>(r&&r!==true)?r:null).catch(()=>null);
+const clAll=()=>clReq('readonly',st=>st.getAll()).then(a=>Array.isArray(a)?a:[]).catch(()=>[]);
+const clClearAll=()=>clReq('readwrite',st=>st.clear()).catch(()=>false);
+function srvReset(){srv.cls={};srv.att={};srv.satt={};srv.arch={};srv.users={};srv.cfg='';srv.staff='';srv.stuCi={};srv.adminLoaded=false;}
+function clRow(id){
+  const r=(platRows||[]).find(x=>x.id===id);
+  if(r)return r;
+  const o=OFFICE_INFO||{};
+  return {id:id,o:1,st:'active',until:0,m:'solo',t:Date.now(),c:o.c||'',n:o.n||'',w:o.w||'',d:o.d||''};
+}
+// لقطة العميل المفتوح الآن (من الذاكرة) مع تعديلاته المعلّقة
+async function clSnapCurrent(){
+  try{
+    if(!OFFICE||role==='none'||viewingYear||window.SCH!==OFFICE||!S||!S.students)return false;
+    const pd=pendingDirty(),pend=hasDirty(pd),g=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
+    return await clPut({id:OFFICE,row:clRow(OFFICE),info:Object.assign({},OFFICE_INFO||{},{id:OFFICE}),s:JSON.stringify(S),prof:g(PROF_KEY),dirty:pend?JSON.stringify(pd):null,log:logQ.length?JSON.stringify(logQ.slice(-3000)):null,pend:pend,pc:pend?pendingCount():0,ts:Date.now()});
+  }catch(e){return false;}
+}
+function clSnapSoon(){clearTimeout(clSnapT);clSnapT=setTimeout(()=>{clSnapCurrent();},2500);}
+// جلب عميل آخر دون لمس حالة العميل المفتوح (مسارات صريحة، فلا يتغيّر رمز المدرسة الحالي)
+async function clPull(row){
+  const FB=await window.fbReady,u=FB&&FB.auth.currentUser;
+  if(!u)throw new Error('no-auth');
+  const {db,Fs}=FB,id=row.id,D=(c,...r)=>Fs.doc(db,'schools',id,c,...r),C=c=>Fs.collection(db,'schools',id,c);
+  const r=await withTO(Promise.all([Fs.getDoc(D('cfg','main')),Fs.getDoc(D('cfg','staff')),Fs.getDocs(C('cls')),Fs.getDocs(C('att')),Fs.getDocs(C('satt')),Fs.getDocs(C('arch')),Fs.getDoc(D('users',u.uid))]),25000,'timeout');
+  const n=Object.assign({},r[0].exists()?r[0].data():{});
+  if(!n.classes)n.classes=['السنة الأولى','السنة الثانية','السنة الثالثة','السنة الرابعة','السنة الخامسة','السنة السادسة'];
+  n.staff=(r[1].exists()?r[1].data():{list:[]}).list||[];
+  n.students=[];n.grades={};n.att={};n.satt={};n.archive={};
+  r[2].forEach(d=>{const x=d.data();Object.values(x.students||{}).forEach(st=>n.students.push(st));Object.assign(n.grades,x.grades||{});});
+  n.students.sort((a,b)=>a.id-b.id);
+  r[3].forEach(d=>{const ci=d.id.split('_')[0],x=d.data(),t=n.att[ci]||(n.att[ci]={});Object.keys(x).forEach(dt=>{t[dt]=x[dt];});});
+  r[4].forEach(d=>{Object.assign(n.satt,d.data());});
+  r[5].forEach(d=>{const x=d.data(),p=d.id.split('__'),lb=decodeURIComponent(p[0]),a=n.archive[lb]||(n.archive[lb]={});if(p[1]==='meta')Object.assign(a,x);else a[p[1]]=x.v;});
+  const pu=r[6].exists()?r[6].data():{role:'admin',name:'المكتب'};
+  return {id:id,row:row,info:{id:id,c:row.c||'',w:row.w||'',d:row.d||'',n:row.n||''},s:JSON.stringify(n),prof:JSON.stringify(Object.assign({uid:u.uid},pu)),dirty:null,log:null,pend:false,pc:0,ts:Date.now()};
+}
+// يكتب لقطة العميل في مفاتيح التخزين المحلي ليستعملها مسار الفتح المعتاد (يعود إلى النسخة عند فشل الاتصال، ويطبّق التعديلات المعلّقة)
+async function clRestore(id,rec){
+  rec=rec||await clGet(id);
+  if(!rec||!rec.s)return null;
+  try{
+    localStorage.setItem('mr_school_v4',rec.s);
+    if(rec.prof)localStorage.setItem(PROF_KEY,rec.prof);
+    if(rec.dirty)localStorage.setItem('mr_dirty_v1',rec.dirty);
+    if(rec.log){localStorage.setItem(LOG_KEY,rec.log);try{const q=JSON.parse(rec.log);if(Array.isArray(q))logQ=q;}catch(e){}}
+  }catch(e){}
+  return rec;
+}
+// فتح عميل بلا إنترنت من نسخته المحلية
+async function openClientOffline(id){
+  const err=$('plat-err');err.textContent='';
+  const rec=await clGet(id);
+  if(!rec||!rec.s){err.textContent='لا توجد نسخة محلية لهذا العميل على هذا الجهاز. افتحه مرة واحدة وأنت متصل، أو اضغط «حفظ نسخ كل العملاء» وأنت متصل.';return;}
+  let st=null;try{st=JSON.parse(rec.s);}catch(e){}
+  if(!st||typeof st!=='object'||Array.isArray(st)){err.textContent='النسخة المحلية لهذا العميل تالفة. افتحه وأنت متصل.';return;}
+  clearTimeout(saveTimer);
+  for(let k=0;k<12&&saving;k++)await new Promise(r=>setTimeout(r,500));
+  if(saving){err.textContent='جارٍ حفظ تعديلات العميل الحالي، أعد المحاولة بعد لحظات.';return;}
+  err.textContent='⏳ جارٍ فتح النسخة المحلية...';
+  if(role!=='none'&&OFFICE)await clSnapCurrent();   // تعديلاته المعلّقة تبقى في لقطته وتُرسَل لاحقاً
+  setSch(id);
+  dirty=newDirty();inflight=null;PROF=null;logQ=[];logRows=null;
+  try{sessionStorage.removeItem(NAV_KEY);}catch(e){}
+  curSC=curGC=curRkC=curPrC=curAC=0;viewingYear=null;liveSnap=null;
+  await clRestore(id,rec);
+  officeSet(Object.assign({},rec.info||{},{id:id}));
+  let prof=null;try{prof=JSON.parse(rec.prof||'null');}catch(e){}
+  PROF=prof||{role:'admin',name:'المكتب'};
+  S=st;srvReset();
+  normalizeState();restoreDirty();normalizeState();
+  hideAuth();window.IS_PLAT=true;
+  SOLO=true;try{localStorage.setItem('mr_solo','1');}catch(e){}
+  document.body.classList.toggle('solo',true);
+  CL_OFFCOPY=true;CL_RECON=true;
+  endSync();setRole('admin',null);
+  closePlat();officeBar();err.textContent='';
+  setSyncStatus('err');
+  setTimeout(soloFirst,900);setTimeout(soloInit,1200);
+  showToast('📴 فُتح من النسخة المحلية'+(rec.ts?(' (محفوظة '+new Date(rec.ts).toLocaleDateString('ar')+')'):'')+' — تُرسَل تعديلاتك عند عودة الإنترنت',6000);
+}
+// عاد الاتصال بعد العمل على نسخة محلية: نعيد تحميل العميل من الخادم ونطبّق تعديلاتنا فوقه (فتُحسب الحذوف والنقل بين الأقسام بشكل صحيح)
+async function clReconcile(){
+  if(clBusy||!CL_RECON||!OFFICE||role==='none'||!navigator.onLine)return;
+  clBusy=true;
+  const plat=$('plat-overlay').style.display==='flex';
+  try{
+    const FB=await window.fbReady,u=FB&&FB.auth.currentUser;
+    if(!u)return;
+    clearTimeout(saveTimer);
+    for(let k=0;k<12&&saving;k++)await new Promise(r=>setTimeout(r,500));
+    beginSync();
+    await enterApp(u,true,OFFICE);
+  }catch(e){}
+  finally{clBusy=false;try{endSync();}catch(e){}if(plat&&role!=='none')$('plat-overlay').style.display='flex';}
+}
+// الحالة المعروضة في اللوحة
+async function clRefreshMap(){
+  const m={};(await clAll()).forEach(x=>{m[x.id]={pend:!!x.pend,ts:x.ts||0,pc:x.pc||0};});
+  clMap=m;
+}
+function clBadge(id,bdg){
+  const m=clMap[id];
+  if(!m)return navigator.onLine?bdg('غير محفوظ','#6b7280','#f3f4f6'):'';
+  if(m.pend&&OFFICE!==id)return bdg('⏳ معلّق','#92400e','#fef3c7');
+  return bdg('📥 محفوظ','#1e40af','#dbeafe');
+}
+function clOffUi(msg){
+  const el=$('plat-off');if(!el)return;
+  const rows=(platRows||[]).filter(r=>r.o&&r.st!=='deleted'),ids=Object.keys(clMap);
+  if(!rows.length&&!ids.length){el.style.display='none';return;}
+  const on=navigator.onLine,have=rows.filter(r=>clMap[r.id]).length,pend=ids.filter(i=>clMap[i].pend&&i!==OFFICE).length;
+  let h='';
+  if(msg)h+='<div>'+esc(msg)+'</div>';
+  else if(!on)h+='<div>📴 <b>لا اتصال</b> — القائمة من النسخ المحفوظة على هذا الجهاز ('+ids.length+' عميل). افتح أي عميل واعمل عليه، وتُرسَل تعديلاتك عند عودة الإنترنت.</div>';
+  else h+='<div>💾 نسخة العمل بلا إنترنت: <b>'+have+'</b> من '+rows.length+' عميل</div>';
+  if(on&&!clBusy)h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn btn-sm btn-green" onclick="clPrefetch(true)">📥 حفظ نسخ كل العملاء</button>'+(pend?'<button class="btn btn-sm" style="background:#fef3c7" onclick="clSyncPending()">⬆️ إرسال تعديلات '+pend+' عميل</button>':'')+'</div>';
+  else if(!on&&pend)h+='<div style="margin-top:4px;color:#92400e">⏳ '+pend+' عميل لديهم تعديلات ستُرسَل عند عودة الإنترنت.</div>';
+  el.innerHTML=h;el.style.display='block';
+}
+async function clPaint(msg){await clRefreshMap();try{platRender();}catch(e){}clOffUi(msg);}
+// حفظ نسخ العملاء (all=true: كلهم، وإلا من لا نسخة لهم فقط). لا نمسّ عميلاً له تعديلات معلّقة
+async function clPrefetch(all){
+  if(clBusy||!navigator.onLine)return;
+  const rows=(platRows||[]).filter(r=>r.o&&r.st!=='deleted');
+  if(!rows.length)return;
+  clBusy=true;let ok=0,fail=0,skip=0,todo=[];
+  try{
+    const have={};(await clAll()).forEach(x=>{have[x.id]=x;});
+    todo=rows.filter(r=>all||!have[r.id]);
+    for(let i=0;i<todo.length;i++){
+      const r=todo[i];
+      clOffUi('⏳ حفظ النسخ المحلية '+(i+1)+' من '+todo.length+' — '+(r.c||r.n||r.id));
+      if(r.id===OFFICE&&role!=='none'){if(await clSnapCurrent())ok++;else fail++;continue;}
+      const old=have[r.id];if(old&&old.pend){skip++;continue;}
+      try{
+        const rec=await clPull(r),cur=await clGet(r.id);
+        if(cur&&cur.pend){skip++;continue;}
+        if(await clPut(rec))ok++;else fail++;
+      }catch(e){fail++;}
+      if(!navigator.onLine)break;
+    }
+  }finally{clBusy=false;}
+  await clPaint();
+  if(all)showToast(fail?('⚠️ حُفظ '+ok+' وتعذّر '+fail):('✅ حُفظت نسخ '+(ok+skip)+' عميل على هذا الجهاز'),5000);
+}
+// إرسال التعديلات المعلّقة لعملاء آخرين: نفتح كل عميل بإنترنت (فتُطبَّق تعديلاته المحفوظة فوق نسخة الخادم ثم تُرسَل)
+async function clSyncPending(){
+  if(clBusy||!navigator.onLine)return;
+  const recs=(await clAll()).filter(x=>x.pend&&x.id!==OFFICE);
+  if(!recs.length)return;
+  const back=(role!=='none'&&OFFICE)?OFFICE:'';
+  let ok=0,bad=0;
+  clBusy=true;
+  try{
+    for(const x of recs){
+      clOffUi('⬆️ إرسال تعديلات «'+((x.info&&x.info.c)||x.id)+'»...');
+      try{
+        await openClient(x.id);
+        if(OFFICE===x.id&&role!=='none'){
+          const sent=await officeFlush();
+          await clSnapCurrent();
+          if(sent)ok++;else bad++;
+        }else bad++;
+      }catch(e){bad++;}
+      if(!navigator.onLine)break;
+    }
+    if(back&&OFFICE!==back&&navigator.onLine){try{await openClient(back);}catch(e){}}
+  }finally{clBusy=false;}
+  if(role==='none'||$('plat-overlay').style.display!=='flex')await openPlat(role==='none');
+  else await clPaint();
+  showToast(bad?('⚠️ أُرسلت تعديلات '+ok+' وتعذّر '+bad+' (أعد المحاولة)'):('✅ أُرسلت تعديلات '+ok+' عميل'),5000);
+}
+async function clNotifyPending(){
+  const a=(await clAll()).filter(x=>x.pend&&x.id!==OFFICE);
+  if(a.length)showToast('⏳ '+a.length+' عميل لديهم تعديلات لم تُرسَل — افتح «تبديل العميل» ثم «إرسال»',7000);
+}
+async function clAfterPlatLoad(){
+  await clPaint();
+  if(navigator.onLine&&!clBusy&&(platRows||[]).some(r=>r.o&&r.st!=='deleted'&&!clMap[r.id]))clPrefetch(false);
+  if(CL_RECON&&navigator.onLine&&!clBusy)clReconcile();
+}
+// لا اتصال: قائمة العملاء من النسخ المحفوظة
+async function platLoadLocal(){
+  const recs=await clAll();
+  if(!recs.length)return false;
+  platRows=recs.map(x=>Object.assign({},x.row||{},{id:x.id,o:1})).sort((a,b)=>(b.t||0)-(a.t||0));
+  platStaff=null;platOrph=[];platF='client';platInit=true;
+  $('plat-err').textContent='';
+  await clPaint();
+  return true;
 }
 function clientForm(show){
   $('plat-new').style.display=show?'block':'none';$('plat-newbtn').style.display=show?'none':'';
@@ -3503,19 +3725,22 @@ async function clientCreate(){
 async function openClient(id){
   const err=$('plat-err');err.textContent='';
   if(role!=='none'&&OFFICE===id){closePlat();return;}
-  if(!navigator.onLine){err.textContent='فتح عميل يحتاج إنترنت';return;}
+  if(!navigator.onLine){await openClientOffline(id);return;}
   const FB=await window.fbReady,u=FB&&FB.auth.currentUser;
   if(!u){err.textContent='انتهت الجلسة، سجّل الدخول من جديد';return;}
   err.textContent='⏳ جارٍ فتح العميل...';
   if(role!=='none'&&OFFICE){
     const ok=await officeFlush();
-    if(!ok&&!confirm('توجد تعديلات للعميل الحالي لم تُرسَل بعد (الاتصال ضعيف؟) وستضيع إن بدّلت الآن. هل تريد المتابعة؟')){err.textContent='';return;}
+    if(!ok&&!confirm('تعديلات العميل الحالي لم تُرسَل بعد (الاتصال ضعيف؟). ستبقى محفوظة على هذا الجهاز وتُرسَل عند فتح هذا العميل وأنت متصل. هل تتابع التبديل؟')){err.textContent='';return;}
   }
   clearTimeout(saveTimer);
+  if(role!=='none'&&OFFICE)await clSnapCurrent();   // لقطة العميل الحالي (بتعديلاته المعلّقة) قبل أن يمسح setSch نسخته
   setSch(id);
   dirty=newDirty();inflight=null;PROF=null;logQ=[];logRows=null;
   try{sessionStorage.removeItem(NAV_KEY);}catch(e){}
   curSC=curGC=curRkC=curPrC=curAC=0;viewingYear=null;liveSnap=null;
+  const crec=await clRestore(id);   // لقطة هذا العميل (إن وُجدت): تعديلاته المعلّقة تُطبَّق، وتُستعمل نسخته عند ضعف الاتصال
+  if(crec&&crec.info)officeSet(Object.assign({},crec.info,{id:id}));
   await enterApp(u,false,id);
 }
 const PLAT_MSG='تذكير: رسوم اشتراك المنصة مستحقة. يرجى التسديد في أقرب وقت لتفادي إيقاف الحساب.';
@@ -3555,7 +3780,7 @@ function platCard(r,i,dt){
   let h='<div class="card" style="margin-bottom:8px;padding:10px'+(platKind(r)==='pending'?';border-right:4px solid #3b82f6':'')+'">'
     +'<div onclick="platTog('+i+')" style="cursor:pointer">'
     +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+(cl?'📂 ':solo?'👤 ':'🏫 ')+esc(cl?(r.c||r.n||r.id):(r.n||r.id))+'</b>'
-    +'<span style="display:flex;gap:4px;align-items:center">'+(isNew?bdg('جديد','#065f46','#d1fae5'):'')+(cl?(OFFICE===r.id?bdg('مفتوح الآن','#065f46','#d1fae5'):''):bdg(st.t,st.c,st.bg))+'<span style="color:var(--gray);font-size:12px">'+(open?'▲':'▼')+'</span></span></div>'
+    +'<span style="display:flex;gap:4px;align-items:center">'+(isNew?bdg('جديد','#065f46','#d1fae5'):'')+(cl?(OFFICE===r.id?bdg('مفتوح الآن','#065f46','#d1fae5'):''):bdg(st.t,st.c,st.bg))+(cl?clBadge(r.id,bdg):'')+'<span style="color:var(--gray);font-size:12px">'+(open?'▲':'▼')+'</span></span></div>'
     +(r.e?'<div style="font-size:12px;margin-top:3px" dir="ltr">'+(r.e.indexOf('@')<0?'🔑 ':'✉️ ')+esc(r.e)+'</div>':'')
     +(cl?'<div style="font-size:12px;margin-top:3px">🏫 '+esc(r.n||'')+(r.w?(' — 📍 '+esc(r.w)+(r.d?(' / '+esc(r.d)):'')):'')+'</div>'
         +'<div style="font-size:11px;color:var(--gray)">أُضيف: '+dt(r.t)+'</div>'
@@ -3652,14 +3877,18 @@ async function platLoadStaff(){
 }
 async function platLoad(){
   const box=$('plat-list'),err=$('plat-err');err.textContent='';box.innerHTML='<div style="text-align:center;padding:12px">⏳ جارٍ التحميل...</div>';
+  if(!navigator.onLine&&await platLoadLocal())return;   // بلا إنترنت: قائمة العملاء المحفوظين على الجهاز
   try{
     const FB=await window.fbReady,{db,Fs}=FB;
     const sn=await withTO(Fs.getDocs(Fs.collection(db,'schools')),15000,'timeout');
     platRows=[];sn.forEach(d=>platRows.push(Object.assign({id:d.id},d.data())));
     platRows.sort((a,b)=>((platKind(a)==='pending'?0:1)-(platKind(b)==='pending'?0:1))||((b.t||0)-(a.t||0)));
     if(!platInit){platInit=true;if(CFG.office||platRows.some(r=>r.o))platF='client';}
-    platRender();platLoadStaff();platLoadOrph();
-  }catch(e){box.innerHTML='';err.textContent='تعذّر تحميل الحسابات: '+authErrMsg(e);}
+    platRender();platLoadStaff();platLoadOrph();clAfterPlatLoad();
+  }catch(e){
+    if(await platLoadLocal()){showToast('⚠️ الاتصال ضعيف: عُرضت العملاء المحفوظون على الجهاز',5000);return;}
+    box.innerHTML='';err.textContent='تعذّر تحميل الحسابات: '+authErrMsg(e);
+  }
 }
 async function openPlat(standalone){
   $('plat-enter').style.display=standalone?'none':'';
@@ -3715,6 +3944,7 @@ async function platDel(i){
     }
     if(!r.o){for(const u of uids){try{await T(Fs.deleteDoc(Fs.doc(db,'uidmap',u)),12000);}catch(e){}}}
     await T(Fs.deleteDoc(Fs.doc(db,'schools',r.id)),15000);
+    if(r.o)clDel(r.id);
     const wasOpen=!!r.o&&OFFICE===r.id;
     platRows.splice(i,1);platRender();err.textContent='';showToast(r.o?'🗑 حُذف العميل':'🗑 حُذفت المدرسة');
     if(wasOpen){officeLeave();$('plat-enter').style.display='none';}
@@ -3832,12 +4062,14 @@ function openMe(){
 }
 async function logout(msg){
   if(hasDirty(dirty)||inflight){if(!confirm('توجد تعديلات لم تُرسَل بعد وستضيع إن خرجت. هل تريد الخروج؟'))return;}
+  try{const pc=(await clAll()).filter(x=>x.pend&&x.id!==OFFICE).length;if(pc&&!confirm('توجد تعديلات لـ '+pc+' عميل لم تُرسَل بعد وستضيع إن خرجت. هل تريد الخروج؟'))return;}catch(e){}
   closeModal('modal-me');
   if(OFFICE){try{localStorage.removeItem('mr_sch');}catch(e){}window.SCH='';}   // لا يبقى رمز العميل في خانة رمز المدرسة
   officeSet(null);
   try{const FB=await window.fbReady;if(FB)await FB.Au.signOut(FB.auth);}catch(e){}
   try{localStorage.removeItem(PROF_KEY);localStorage.removeItem('mr_dirty_v1');localStorage.removeItem('mr_school_v4');localStorage.removeItem(LOG_KEY);}catch(e){}
   logQ=[];logRows=null;
+  clClearAll();   // لا تبقى نسخ العملاء على جهاز خرج منه المدير
   try{sessionStorage.removeItem(NAV_KEY);}catch(e){}
   ghSet(GH_TOK,'');   // مفتاح GitHub لا يبقى بعد الخروج
   dirty=newDirty();inflight=null;PROF=null;
@@ -4801,7 +5033,9 @@ window.addEventListener('online',()=>{
   waSync();
   if(role==='none')return;
   showToast('🌐 عاد الاتصال');
+  if(CL_RECON&&OFFICE){clReconcile().then(()=>setTimeout(clNotifyPending,2500));return;}
   if(hasDirty(dirty)||inflight)saveToCloud();else pullLatest();
+  if(OFFICE)setTimeout(clNotifyPending,2500);
   
 });
 window.addEventListener('offline',()=>{if(role!=='none'){setSyncStatus('err');showToast('📴 لا يوجد اتصال، ستُحفظ التعديلات على هاتفك');}});
