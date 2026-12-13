@@ -177,7 +177,16 @@ export default {
       if (gr.status === 429 || gr.status === 503) { await new Promise(r => setTimeout(r, 2500)); gr = await callGemini(env, model, parts); }
     } catch (e) { return fail(502, 'تعذّر الاتصال بخدمة الذكاء الاصطناعي', cors); }
     if (gr.status === 429) return fail(429, 'الخدمة مشغولة أو بلغت حدّها المجاني، أعد المحاولة بعد دقيقة', cors);
-    if (!gr.ok) return fail(502, 'خطأ من خدمة الذكاء الاصطناعي (' + gr.status + ')', cors);
+    if (!gr.ok) {
+      // نُظهر رسالة جوجل نفسها (لا تحتوي أسرارًا) لتسهيل التشخيص، مع تلميح بالعربية لأشهر الأسباب
+      let gm = '';
+      try { const ej = await gr.json(); gm = String((ej && ej.error && ej.error.message) || ''); } catch (e) {}
+      let hint = '';
+      if (/API key|API_KEY|credentials|permission/i.test(gm)) hint = 'تحقق من مفتاح GEMINI_API_KEY في إعدادات الـWorker. ';
+      else if (/location/i.test(gm)) hint = 'خدمة Gemini المجانية غير متاحة من موقع الخادم الحالي. ';
+      else if (/model/i.test(gm)) hint = 'تحقق من اسم النموذج GEMINI_MODEL. ';
+      return fail(502, 'خطأ من Gemini (' + gr.status + '): ' + hint + gm.slice(0, 220), cors);
+    }
     let data;
     try {
       const g = await gr.json(), cand = g.candidates && g.candidates[0];
