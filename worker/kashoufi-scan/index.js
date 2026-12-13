@@ -173,13 +173,19 @@ export default {
     // 3) Gemini
     const parts = [{ text: buildPrompt(link) }];
     imgs.forEach(i => parts.push({ inline_data: { mime_type: i.mime, data: i.data } }));
-    let model = env.GEMINI_MODEL || DEFAULT_MODEL, gr;
+    // عند الازدحام (503/429) أو غياب النموذج (404) نبدّل بين النموذجين بدل الإصرار على واحد
+    const primary = env.GEMINI_MODEL || DEFAULT_MODEL;
+    const models = [primary, primary === FALLBACK_MODEL ? DEFAULT_MODEL : FALLBACK_MODEL];
+    let gr;
     try {
-      gr = await callGemini(env, model, parts);
-      if (gr.status === 404 && model !== FALLBACK_MODEL) { model = FALLBACK_MODEL; gr = await callGemini(env, model, parts); }
-      if (gr.status === 429 || gr.status === 503) { await new Promise(r => setTimeout(r, 2500)); gr = await callGemini(env, model, parts); }
+      for (let k = 0; k < 4; k++) {
+        gr = await callGemini(env, models[k % 2], parts);
+        if (![404, 429, 500, 503].includes(gr.status) || k === 3) break;
+        await new Promise(r => setTimeout(r, k === 0 ? 700 : 2000));
+      }
     } catch (e) { return fail(502, 'تعذّر الاتصال بخدمة الذكاء الاصطناعي', cors); }
     if (gr.status === 429) return fail(429, 'الخدمة مشغولة أو بلغت حدّها المجاني، أعد المحاولة بعد دقيقة', cors);
+    if (gr.status === 503 || gr.status === 500) return fail(503, 'خدمة Gemini مزدحمة الآن (ليس عندك خطأ). انتظر دقيقة ثم اضغط «استخراج الدرجات من جديد»، أو أدخل الدرجات يدويًا', cors);
     if (!gr.ok) {
       // نُظهر رسالة جوجل نفسها (لا تحتوي أسرارًا) لتسهيل التشخيص، مع تلميح بالعربية لأشهر الأسباب
       let gm = '';
@@ -187,7 +193,7 @@ export default {
       let hint = '';
       if (/API key|API_KEY|credentials|permission/i.test(gm)) hint = 'تحقق من مفتاح GEMINI_API_KEY في إعدادات الـWorker. ';
       else if (/location/i.test(gm)) hint = 'خدمة Gemini المجانية غير متاحة من موقع الخادم الحالي. ';
-      else if (/model/i.test(gm)) hint = 'تحقق من اسم النموذج GEMINI_MODEL. ';
+      else if (/not found|not supported|unsupported/i.test(gm)) hint = 'تحقق من اسم النموذج GEMINI_MODEL. ';
       return fail(502, 'خطأ من Gemini (' + gr.status + '): ' + hint + gm.slice(0, 220), cors);
     }
     let data;
