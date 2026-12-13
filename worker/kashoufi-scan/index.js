@@ -61,7 +61,10 @@ Rules:
 6. Set the row's unsure to true when you are not confident that the row belongs to the student you chose.
 7. If the sheet has a printed or written total per student, use it only as a sanity check: when the sum of your readings disagrees with it, set unsure true on the cells you are least sure about.
 8. Return JSON only, following the schema. Include a score entry for EVERY approved subject in every row.
-9. NEVER invent rows or names. Return a row only for a line that is physically visible in the image. A registered student who does not appear on the sheet gets NO row, and never match a row to a registered student by elimination or because the name "looks like it should be there". If a name on the sheet is unreadable, put your best partial reading in readName and set unsure true. Do not repeat the same line twice.`;
+9. NEVER invent rows or names. Return a row only for a line that is physically visible in the image. A registered student who does not appear on the sheet gets NO row, and never match a row to a registered student by elimination or because the name "looks like it should be there". If a name on the sheet is unreadable, put your best partial reading in readName and set unsure true. Do not repeat the same line twice.
+10. The photo may be rotated (sideways or upside down). Mentally rotate it so the Arabic text reads horizontally from right to left BEFORE reading anything.
+11. Words that are column headings or labels are NEVER student names or rows: for example الاسم, الاسم واللقب, الجنس, ذكر, أنثى, رقم, المجموع, المعدل, الترتيب, النتيجة, and the subject names. Ignore a gender column. Ignore scribbles and crossed-out lines.
+12. If the sheet is not a neat table (free-form handwriting), return only what is clearly written: one row per student name that is visibly written together with its own scores.`;
 }
 
 const SCHEMA = {
