@@ -163,8 +163,8 @@ tr td.dom-c,tr:nth-child(even) td.dom-c{background:#f6fff9}.dom-e{color:#9ca3af}
 .sc-tip{font-size:12px;color:#4b5563;line-height:1.9;margin-bottom:10px}
 .sc-btns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.sc-btns .btn{cursor:pointer}
 .sc-thumbs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
-.sc-th{position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;border:2px solid #d1d5db}.sc-th img{width:100%;height:100%;object-fit:cover}
-.sc-th button{position:absolute;top:2px;left:2px;border:none;background:rgba(220,38,38,.9);color:#fff;border-radius:50%;width:22px;height:22px;font-size:12px;cursor:pointer}
+.sc-th{position:relative;width:104px;height:104px;border-radius:10px;overflow:hidden;border:2px solid #d1d5db;background:#f3f4f6}.sc-th img{width:100%;height:100%;object-fit:contain}
+.sc-th button{position:absolute;top:2px;left:2px;border:none;background:rgba(220,38,38,.9);color:#fff;border-radius:50%;width:22px;height:22px;font-size:12px;cursor:pointer}.sc-th button.sc-rot{top:auto;bottom:3px;left:3px;width:30px;height:30px;font-size:18px;line-height:1;background:rgba(15,81,50,.92)}
 .sc-msg{font-size:12px;font-weight:700;margin-top:8px;line-height:1.8;min-height:4px}
 .sc-err{font-size:14px;font-weight:700;color:#991b1b;line-height:2;text-align:center;padding:18px 6px}
 .sc-tw{overflow-x:auto;border:1.5px solid #d1d5db;border-radius:10px;max-height:62vh}
@@ -4410,7 +4410,7 @@ function scanMain(){
   $('scan-root').innerHTML=scanHdr()+
   `<div class="sc-card" id="sc-c1">
     <div class="sc-step">① صوّر الكشف الورقي</div>
-    <div class="sc-tip">ضع الورقة على سطح مستوٍ وتأكد من وضوح الأسماء والدرجات وظهور كل الصفحة. إن كان الكشف على أكثر من صفحة أضف صورة لكل صفحة (حتى 4 صور).</div>
+    <div class="sc-tip">ضع الورقة على سطح مستوٍ وتأكد من وضوح الأسماء والدرجات وظهور كل الصفحة. إن كان الكشف على أكثر من صفحة أضف صورة لكل صفحة (حتى 4 صور). إن ظهرت الورقة مقلوبة أو جانبية في المعاينة فاضغط ↻ لتدويرها حتى تصير الكتابة أفقية.</div>
     <div class="sc-btns"><label class="btn btn-green">📷 تصوير<input type="file" accept="image/*" capture="environment" hidden onchange="scanAdd(this)"></label><label class="btn" style="background:#e5e7eb">🖼️ من المعرض<input type="file" accept="image/*" multiple hidden onchange="scanAdd(this)"></label></div>
     <div id="sc-thumbs" class="sc-thumbs"></div>
     <button class="btn btn-green btn-full" id="sc-go" onclick="scanRun()" disabled>🔍 استخراج الدرجات</button>
@@ -4421,10 +4421,22 @@ function scanMain(){
 function scanMsg(t,bad){const e=$('sc-msg');if(e){e.textContent=t||'';e.style.color=bad?'#b91c1c':'#166534';}}
 function scanThumbs(){
   const e=$('sc-thumbs');if(!e)return;
-  e.innerHTML=SC.imgs.map((m,i)=>`<div class="sc-th"><img src="${m.url}" alt=""><button onclick="scanDel(${i})">✕</button></div>`).join('');
+  e.innerHTML=SC.imgs.map((m,i)=>`<div class="sc-th"><img src="${m.url}" alt=""><button onclick="scanDel(${i})">✕</button><button class="sc-rot" onclick="scanRot(${i})" title="تدوير">↻</button></div>`).join('');
   const g=$('sc-go');if(g)g.disabled=!SC.imgs.length||SC.busy;
 }
 function scanDel(i){SC.imgs.splice(i,1);scanThumbs();}
+// تدوير الصورة 90° (إن صُوِّرت الورقة جانبيًا فالقراءة تضعف)
+function scanRot(i){
+  const m=SC.imgs[i];if(!m)return;
+  const im=new Image();
+  im.onload=()=>{
+    const c=document.createElement('canvas');c.width=im.height;c.height=im.width;
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+    x.translate(c.width/2,c.height/2);x.rotate(Math.PI/2);x.drawImage(im,-im.width/2,-im.height/2);
+    const url=c.toDataURL('image/jpeg',0.82);SC.imgs[i]={url,b64:url.split(',')[1]};scanThumbs();
+  };
+  im.src=m.url;
+}
 async function scanCompress(f){
   let bmp;
   try{bmp=await createImageBitmap(f);}catch(e){bmp=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(f);});}
