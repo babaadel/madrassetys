@@ -31,6 +31,42 @@ service cloud.firestore {
              && get(profPath(sid)).data.classes.get(ci, false) == true;
     }
 
+    // ===== روابط تصوير كشوف النتائج (يفتحها العميل دون حساب) =====
+    // وثيقة الرابط grade_links/{رمز}: الرمز عشوائي طويل لا يُخمَّن ولا يملكه إلا العميل. تحمل لقطة من أسماء التلاميذ (stu)
+    // ومواد القسم ونهاياتها الكبرى (subs)، فلا يحتاج العميل إلى قراءة أي وثيقة أخرى.
+    // مدير المدرسة وحده ينشئ الرابط ويلغيه ويعيد تفعيله ويحدّث لقطته ويقرأ قائمته. والعميل لا يستطيع إلا قراءة رابطه الفعّال وختمه «submitted».
+    function glToken(t) { return t is string && t.size() >= 24 && t.size() <= 64 && t.matches('^[A-Za-z0-9_-]+$'); }
+    function glLive(l) { return l.status == 'active' && (l.exp == 0 || l.exp > request.time.toMillis()); }
+    function glDoc(t) { return get(/databases/$(database)/documents/grade_links/$(t)).data; }
+    // يُجيز كتابة الدرجات في وثيقة القسم: يرسل العميل رمزه في الحقل _scan مع الدرجات، ويجب أن يكون رابطًا فعّالًا لهذه المدرسة وهذا القسم
+    function scanOk(sid, ci, t) {
+      return glToken(t) && glLive(glDoc(t)) && glDoc(t).sid == sid && string(glDoc(t).ci) == ci;
+    }
+
+    match /grade_links/{token} {
+      allow get: if glToken(token) && (glLive(resource.data) || isAdmin(resource.data.sid));
+      allow list: if isAdmin(resource.data.sid);
+      allow create: if glToken(token) && isAdmin(request.resource.data.sid)
+        && request.resource.data.keys().hasOnly(['sid', 'ci', 'ex', 'status', 'exp', 'at', 'cn', 'cl', 'sc', 'yr', 'subs', 'stu'])
+        && request.resource.data.status == 'active'
+        && request.resource.data.ci is number
+        && request.resource.data.ex in [1, 2, 3]
+        && request.resource.data.exp is number && request.resource.data.at is number
+        && request.resource.data.subs is list && request.resource.data.subs.size() <= 20
+        && request.resource.data.stu is list && request.resource.data.stu.size() <= 250;
+      // المدير: إلغاء/إعادة تفعيل/تمديد/تحديث اللقطة (لا يغيّر المدرسة ولا القسم ولا الامتحان)
+      allow update: if (isAdmin(resource.data.sid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'exp', 'cn', 'cl', 'sc', 'yr', 'subs', 'stu', 'subAt', 'subN'])
+          && request.resource.data.status in ['active', 'revoked', 'submitted'])
+        // العميل: يختم رابطه الفعّال «تم الإرسال» فقط
+        || (glLive(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'subAt', 'subN'])
+          && request.resource.data.status == 'submitted'
+          && request.resource.data.subAt is number
+          && request.resource.data.subN is number && request.resource.data.subN >= 0 && request.resource.data.subN <= 5000);
+      allow delete: if isAdmin(resource.data.sid);
+    }
+
     // رمز دعوة اختياري للمنصة: أنشئ يدوياً وثيقة platform/invite فيها الحقل code.
     // إن وُجدت لا تُنشأ مدرسة جديدة إلا برمز التفعيل المطابق (يمنع إنشاء مدارس عشوائية). وإن لم توجد فالإنشاء مفتوح،
     // لكن كل مدرسة جديدة تبدأ «بانتظار التفعيل» ولا يدخلها أحد حتى تفعّلها أنت.
@@ -134,6 +170,10 @@ service cloud.firestore {
       match /cls/{ci} {
         allow read: if mem(sid);
         allow write: if isAdmin(sid) || teaches(sid, ci);
+        // عميل برابط تصوير فعّال: يُحدّث حقل grades فقط (والحقل _scan الذي يحمل رمزه)، ولا يلمس التلاميذ ولا يضيف درجات لتلميذ غير مسجَّل
+        allow update: if scanOk(sid, ci, request.resource.data.get('_scan', null))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['grades', '_scan'])
+          && request.resource.data.grades.keys().hasOnly(request.resource.data.students.keys());
       }
 
       // الغياب (وثيقة لكل قسم وشهر، المعرّف: رقم_القسم_السنة-الشهر)

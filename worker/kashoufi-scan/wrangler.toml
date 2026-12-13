@@ -1,0 +1,16 @@
+# إعداد Worker «kashoufi-scan». للنشر من سطر الأوامر: npx wrangler deploy ثم npx wrangler secret put GEMINI_API_KEY
+# (أو انسخ index.js إلى محرر Worker في لوحة Cloudflare واضبط المتغيرات من الإعدادات؛ انظر docs/scan-worker-ar.md)
+name = "kashoufi-scan"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "madressetys"
+ALLOWED_ORIGIN = "https://madrassetys.pages.dev"
+GEMINI_MODEL = "gemini-3.6-flash"
+MAX_SCANS = "20"
+
+# حدّ عدد القراءات لكل رابط (اختياري): أنشئ KV Namespace ثم أزل التعليق وضع معرّفه
+# [[kv_namespaces]]
+# binding = "SCAN_KV"
+# id = "ضع-معرّف-الـKV-هنا"
