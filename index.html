@@ -4281,12 +4281,13 @@ async function glWatchStart(){
       GL.rows=snap.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(b.at||0)-(a.at||0));
       if(!GL.first){
         let got=0,nwn=0;
-        snap.docChanges().forEach(c=>{if(c.type!=='added'&&c.type!=='modified')return;const d=c.doc.data();if(d.status==='submitted'&&d.subAt&&d.subAt>(GL.seen[c.doc.id]||0)){got+=d.subN||0;nwn+=(d.nw||[]).length;}});
+        snap.docChanges().forEach(c=>{if(c.type!=='added'&&c.type!=='modified')return;const d=c.doc.data();if(d.status==='submitted'&&d.subAt&&d.subAt>(GL.seen[c.doc.id]||0)){got+=d.subN||0;if(!glCanAuto(d.ci))nwn+=(d.nw||[]).length;}});
         if(got||nwn){showToast('📥 '+(got?'وصلت '+got+' درجة':'')+(got&&nwn?' و':'')+(nwn?nwn+' تلميذ جديد بانتظار موافقتك':'')+' — من العميل',6000);}
         if(got){setTimeout(()=>{try{pullLatest(true);}catch(e){}},700);setTimeout(()=>{try{if(!saving&&!hasDirty(dirty))pullLatest(true);}catch(e){}},7000);}
       }
       GL.first=false;GL.rows.forEach(r=>{if(r.subAt)GL.seen[r.id]=Math.max(GL.seen[r.id]||0,r.subAt);});
       glRender();
+      GL.rows.forEach(r=>{if(r.status==='submitted'&&(r.nw||[]).length)glAutoAdd(r.id);});
     },err=>{GL.unsub=null;});
   }catch(e){}
 }
@@ -4315,6 +4316,48 @@ function glNewRender(){
       ${r.dup?'<div style="font-size:11px;color:#92400e;margin-top:4px">⚠️ يوجد تلميذ بهذا الاسم في القسم، فلم يُحدَّد تلقائيًا</div>':''}
       <div style="font-size:12px;color:#444;margin-top:5px;line-height:1.8">${sc||'بلا درجات'}</div></div>`;}).join('');
 }
+// يضيف التلاميذ إلى القسم ويحفظ درجاتهم. mergeDup=true: الاسم الموجود في القسم أصلًا تُكتب فوق درجاته بدل إضافة نسخة ثانية
+function glNewCommit(L,rows,mergeDup){
+  const ci=L.ci,ex=L.ex;
+  if(!S.students)S.students=[];
+  const have=new Map();
+  if(mergeDup)S.students.filter(x=>x.classIdx===ci).forEach(x=>{const k=glNorm(x.name);if(k&&!have.has(k))have.set(k,x);});
+  const used=new Set(S.students.filter(x=>x.classIdx===ci).map(x=>parseInt(x.callNum)||0));
+  let nxt=Math.max(0,...used)+1,added=0,gn=0;const base=Date.now(),ids=[];
+  rows.forEach((r,i)=>{
+    const old=mergeDup?have.get(glNorm(r.n)):null;
+    if(old){ids.push([old.id,r]);return;}
+    let cn=parseInt(r.c)||0;if(!cn||used.has(cn))cn=nxt;
+    used.add(cn);if(cn>=nxt)nxt=cn+1;
+    const rec={id:base+i,callNum:String(cn),name:String(r.n).trim(),schoolNum:'',nni:'',nameFr:'',gender:'',classIdx:ci};
+    S.students.push(rec);dirty.stu[rec.id]=JSON.parse(JSON.stringify(rec));ids.push([rec.id,r]);added++;
+    logEvent({k:'__add',s:rec.id,n:rec.name,c:ci});
+  });
+  const oc=curGC;curGC=ci;
+  if(!examIsClosed(ex))ids.forEach(([id,r])=>(L.subs||[]).forEach(sb=>{const v=Number(r.g[sb.n]);if(r.g[sb.n]!==undefined&&r.g[sb.n]!==null&&isFinite(v)&&v>=0){setG(id,ex,sb.n,String(v));gn++;}}));
+  curGC=oc;
+  sv(true);mkAllCtabs();setTimeout(()=>{try{renderStuTable();renderGrades();}catch(e){}},50);
+  return {added,merged:ids.length-added,gn};
+}
+// إضافة تلقائية: ما يصل من العميل من تلاميذ جدد يُضاف إلى القسم دون انتظار موافقة المدير (يعمل والعميل مفتوح في المنصة)
+function glCanAuto(ci){return !viewingYear&&role==='admin'&&typeof canEdit==='function'&&canEdit(ci);}
+async function glAutoAdd(id){
+  const L=glRow(id);if(!L||L.status!=='submitted'||!(L.nw||[]).length)return;
+  const key=id+':'+(L.subAt||0);GL.auto=GL.auto||{};
+  if(GL.auto[key]||!glCanAuto(L.ci))return;
+  GL.auto[key]=1;
+  try{
+    if((L.subN||0)>0)await new Promise(r=>setTimeout(r,1500));   // نترك سحب درجات المسجَّلين يسبق الإضافة
+    if(!glCanAuto(L.ci)){delete GL.auto[key];return;}
+    const rows=L.nw.map(r=>({n:String((r&&r.n)||'').trim().slice(0,80),c:String((r&&r.c)||'').slice(0,10),g:(r&&r.g)||{}})).filter(r=>r.n);
+    if(rows.length){
+      const res=glNewCommit(L,rows,true);
+      const closed=examIsClosed(L.ex);
+      showToast('✅ أُضيف '+res.added+' تلميذ جديد'+(res.merged?' وحُدِّثت درجات '+res.merged+' موجود':'')+(res.gn?' وحُفظت '+res.gn+' درجة':'')+(closed?' (الامتحان مغلق: الأسماء فقط)':'')+' — من العميل',6000);
+    }
+    await glUpd(id,{nw:[]});
+  }catch(e){delete GL.auto[key];}
+}
 async function glNewApply(){
   const L=glRow(GN.id);if(!L)return;
   const ci=L.ci,ex=L.ex;
@@ -4326,23 +4369,10 @@ async function glNewApply(){
   if(dropped)msg+='\nالصفوف غير المحدَّدة ('+dropped+') ستُتجاهل.';
   if(examIsClosed(ex))msg+='\n⚠️ الامتحان مغلق: ستُضاف الأسماء فقط دون الدرجات.';
   if(!confirm(msg))return;
-  if(!S.students)S.students=[];
-  const used=new Set(S.students.filter(x=>x.classIdx===ci).map(x=>parseInt(x.callNum)||0));
-  let nxt=Math.max(0,...used)+1;const base=Date.now(),ids=[];
-  rows.forEach((r,i)=>{
-    let cn=parseInt(r.c)||0;if(!cn||used.has(cn))cn=nxt;
-    used.add(cn);if(cn>=nxt)nxt=cn+1;
-    const rec={id:base+i,callNum:String(cn),name:String(r.n).trim(),schoolNum:'',nni:'',nameFr:'',gender:'',classIdx:ci};
-    S.students.push(rec);dirty.stu[rec.id]=JSON.parse(JSON.stringify(rec));ids.push([rec.id,r]);
-    logEvent({k:'__add',s:rec.id,n:rec.name,c:ci});
-  });
-  let gn=0;const oc=curGC;curGC=ci;
-  if(!examIsClosed(ex))ids.forEach(([id,r])=>(L.subs||[]).forEach(sb=>{const v=Number(r.g[sb.n]);if(r.g[sb.n]!==undefined&&r.g[sb.n]!==null&&isFinite(v)&&v>=0){setG(id,ex,sb.n,String(v));gn++;}}));
-  curGC=oc;
-  sv(true);mkAllCtabs();setTimeout(()=>{try{renderStuTable();renderGrades();}catch(e){}},50);
+  const res=glNewCommit(L,rows,false),gn=res.gn;
   closeModal('modal-glnew');
   glUpd(GN.id,{nw:[]});
-  showToast('✅ أُضيف '+rows.length+' تلميذ'+(gn?' وحُفظت '+gn+' درجة':''),5000);
+  showToast('✅ أُضيف '+res.added+' تلميذ'+(gn?' وحُفظت '+gn+' درجة':''),5000);
 }
 function glNewReject(){
   if(!confirm('رفض كل الأسماء الجديدة من هذا الرابط؟ لن تُضاف ولن تُحفظ درجاتها.'))return;
@@ -4454,7 +4484,7 @@ function scanNwHtml(){
   const L=SC.link;
   let h='<div class="sc-sep"></div><div class="sc-step" style="font-size:14px">👥 تلاميذ غير مسجَّلين بعد</div><div class="sc-tip">'+
     (L.stu.length?'هؤلاء قرأهم الذكاء الاصطناعي ولم يجد لهم تلميذًا مسجَّلًا بنفس الاسم (الاسم الأصفر لم تراجعه بعد، فتأكد أنه مكتوب فعلًا في الورقة، وإلا احذفه بـ ✕). ':'لا يوجد تلاميذ مسجَّلون في هذا القسم بعد. ')+
-    'ما تتركه هنا يصل إلى المسؤول ليوافق على إضافته ثم تُحفظ درجاته. صحّح الاسم أو احذف (✕) أي صف خاطئ.</div>';
+    'ما تتركه هنا يُضاف تلقائيًا إلى القسم مع درجاته بعد الإرسال. صحّح الاسم أو احذف (✕) أي صف خاطئ قبل الإرسال.</div>';
   if(SC.nw.length){
     h+='<div class="sc-tw"><table class="sc-tb"><thead><tr><th></th><th class="sc-nm">الاسم</th><th>الرقم</th>'+L.subs.map(s=>`<th>${esc(s.n)}<br><small>من ${s.m}</small></th>`).join('')+'</tr></thead><tbody>';
     SC.nw.forEach((r,i)=>{
@@ -4509,7 +4539,7 @@ function scanCheck(){
   });
   const nwRows=SC.nw.filter(r=>String(r.n||'').trim()).length;
   const e=$('sc-sum');
-  if(e)e.innerHTML='<b>'+ok+'</b> درجة لـ <b>'+Object.keys(stu).length+'</b> تلميذ مسجَّل'+(nwRows?' · <b>'+nwRows+'</b> تلميذ جديد بانتظار موافقة المسؤول':'')+(un?' · <span style="color:#a16207">'+un+' خانة غير مؤكدة</span>':'')+(bad?' · <span style="color:#b91c1c">'+bad+' قيمة غير صالحة</span>':'');
+  if(e)e.innerHTML='<b>'+ok+'</b> درجة لـ <b>'+Object.keys(stu).length+'</b> تلميذ مسجَّل'+(nwRows?' · <b>'+nwRows+'</b> تلميذ جديد سيُضاف إلى القسم':'')+(un?' · <span style="color:#a16207">'+un+' خانة غير مؤكدة</span>':'')+(bad?' · <span style="color:#b91c1c">'+bad+' قيمة غير صالحة</span>':'');
   return {ok,bad,un,stu:Object.keys(stu).length,nwRows,nwOk};
 }
 async function scanSend(){
@@ -4531,7 +4561,7 @@ async function scanSend(){
     wb.update(Fs.doc(db,'grade_links',SCAN_TOKEN),Object.assign({status:'submitted',subAt:Date.now(),subN:n},NW.length?{nw:NW}:{}));
     await Promise.race([wb.commit(),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),30000))]);
     SC.done=true;window.onbeforeunload=null;
-    $('scan-root').innerHTML=scanHdr()+'<div class="sc-card" style="text-align:center"><div style="font-size:54px">✅</div><div class="sc-step" style="justify-content:center">تم الإرسال</div><div class="sc-tip">'+(n?'أُرسلت <b>'+n+'</b> درجة لـ <b>'+c.stu+'</b> تلميذ مسجَّل، وهي تظهر الآن عند المسؤول. ':'')+(NW.length?'وأُرسل <b>'+NW.length+'</b> تلميذ جديد إلى المسؤول ليوافق على إضافتهم وتُحفظ درجاتهم بعد موافقته. ':'')+'شكرًا لك، يمكنك إغلاق الصفحة.</div></div>';
+    $('scan-root').innerHTML=scanHdr()+'<div class="sc-card" style="text-align:center"><div style="font-size:54px">✅</div><div class="sc-step" style="justify-content:center">تم الإرسال</div><div class="sc-tip">'+(n?'أُرسلت <b>'+n+'</b> درجة لـ <b>'+c.stu+'</b> تلميذ مسجَّل، وهي تظهر الآن عند المسؤول. ':'')+(NW.length?'وسيُضاف <b>'+NW.length+'</b> تلميذ جديد إلى القسم مع درجاتهم تلقائيًا عند فتح المسؤول للمنصة. ':'')+'شكرًا لك، يمكنك إغلاق الصفحة.</div></div>';
   }catch(e){
     b.disabled=false;b.textContent='📨 إرسال النتائج';
     m((e&&e.code==='permission-denied')?'⛔ لم يُقبل الإرسال: ربما أُلغي الرابط أو انتهت مدته، أو تغيّرت قائمة التلاميذ بعد إنشائه. اطلب من المسؤول رابطًا جديدًا أو تحديث قائمة الرابط.':'⚠️ تعذّر الإرسال، تحقق من الإنترنت وأعد المحاولة.');
