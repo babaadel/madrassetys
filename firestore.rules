@@ -56,14 +56,15 @@ service cloud.firestore {
         && request.resource.data.stu is list && request.resource.data.stu.size() <= 250;
       // المدير: إلغاء/إعادة تفعيل/تمديد/تحديث اللقطة (لا يغيّر المدرسة ولا القسم ولا الامتحان)
       allow update: if (isAdmin(resource.data.sid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'exp', 'cn', 'cl', 'sc', 'yr', 'subs', 'stu', 'subAt', 'subN'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'exp', 'cn', 'cl', 'sc', 'yr', 'subs', 'stu', 'subAt', 'subN', 'nw'])
           && request.resource.data.status in ['active', 'revoked', 'submitted'])
         // العميل: يختم رابطه الفعّال «تم الإرسال» فقط
         || (glLive(resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'subAt', 'subN'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'subAt', 'subN', 'nw'])
           && request.resource.data.status == 'submitted'
           && request.resource.data.subAt is number
-          && request.resource.data.subN is number && request.resource.data.subN >= 0 && request.resource.data.subN <= 5000);
+          && request.resource.data.subN is number && request.resource.data.subN >= 0 && request.resource.data.subN <= 5000
+          && (!('nw' in request.resource.data) || (request.resource.data.nw is list && request.resource.data.nw.size() <= 60)));
       allow delete: if isAdmin(resource.data.sid);
     }
 

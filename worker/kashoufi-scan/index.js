@@ -41,7 +41,8 @@ const json = (obj, status, cors) => new Response(JSON.stringify(obj), { status: 
 const fail = (status, error, cors) => json({ ok: false, error }, status, cors);
 
 function buildPrompt(link) {
-  const stu = link.stu.map(s => `${s.id} | ${s.c || '-'} | ${s.n}`).join('\n');
+  const stu = link.stu.length ? link.stu.map(s => `${s.id} | ${s.c || '-'} | ${s.n}`).join('\n')
+    : '(none: this class has no registered students yet. Return EVERY row with studentId null, readName = the name exactly as written, and callNo = the row number if printed.)';
   const subs = link.subs.map(s => `${s.n} | ${s.m}`).join('\n');
   return `You are reading photographed pages of ONE school results sheet (handwritten and/or printed, Arabic, Mauritania) for one class and one exam.
 
@@ -120,8 +121,8 @@ function normalize(link, data) {
     let st = r.studentId != null ? byId.get(String(r.studentId)) : null, how = 'id';
     if (!st && r.callNo) { const c = link.stu.filter(x => String(x.c) === String(r.callNo)); if (c.length === 1) { st = c[0]; how = 'call'; } }
     if (!st && r.readName) { const c = link.stu.filter(x => norm(x.n) === norm(r.readName)); if (c.length === 1) { st = c[0]; how = 'name'; } }
-    if (!st) { unmatched.push({ name: String(r.readName || ''), scores }); return; }
-    if (used.has(st.id)) { unmatched.push({ name: String(r.readName || st.n) + ' (مكرَّر)', scores }); return; }
+    if (!st) { unmatched.push({ name: String(r.readName || ''), c: String(r.callNo || ''), scores }); return; }
+    if (used.has(st.id)) { unmatched.push({ name: String(r.readName || st.n) + ' (مكرَّر)', c: '', scores }); return; }
     used.add(st.id);
     rows.push({ id: st.id, u: !!r.unsure || how !== 'id', scores });
   });
@@ -158,7 +159,7 @@ export default {
       const d = await fr.json();
       link = fv({ mapValue: { fields: d.fields || {} } });
     } catch (e) { return fail(502, 'تعذّر التحقق من الرابط، أعد المحاولة', cors); }
-    if (!link || !Array.isArray(link.stu) || !Array.isArray(link.subs) || !link.stu.length || !link.subs.length) return fail(400, 'بيانات الرابط ناقصة، اطلب من المسؤول تحديث قائمة الرابط', cors);
+    if (!link || !Array.isArray(link.stu) || !Array.isArray(link.subs) || !link.subs.length) return fail(400, 'بيانات الرابط ناقصة، اطلب من المسؤول تحديث قائمة الرابط', cors);
 
     // 2) حدّ عدد القراءات لكل رابط (اختياري، يحتاج ربط KV باسم SCAN_KV) حمايةً لمفتاح Gemini
     if (env.SCAN_KV) {
