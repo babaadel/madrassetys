@@ -40,7 +40,26 @@ function corsHeaders(req, env) {
 const json = (obj, status, cors) => new Response(JSON.stringify(obj), { status: status || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, cors) });
 const fail = (status, error, cors) => json({ ok: false, error }, status, cors);
 
+function buildRosterPrompt(link) {
+  const stu = link.stu.length ? link.stu.map(s => `${s.id} | ${s.c || '-'} | ${s.n}`).join('\n') : '(none: no registered students yet)';
+  return `You are reading photographed pages of ONE school class LIST (students' names, usually with a call number next to each name; handwritten and/or printed, Arabic, Mauritania). Scores are NOT needed.
+
+REGISTERED STUDENTS (id | call number | full name):
+${stu}
+
+Rules:
+1. Return one row per student name that is physically written in the image, in the order they appear.
+2. readName = the full name exactly as written (do not shorten or "correct" it). callNo = the number printed/written next to that row if any, otherwise null.
+3. studentId = the id of the registered student ONLY if you are confident it is the same person (tolerate spelling variants, hamza / ta marbuta / ya differences, word order). Otherwise null. Never match by elimination.
+4. Set unsure true when the name is hard to read (smudged, crossed out, cut off, two plausible readings).
+5. NEVER invent rows or names. Do not repeat the same line twice.
+6. The photo may be rotated (sideways or upside down). Mentally rotate it so the Arabic text reads horizontally from right to left BEFORE reading anything.
+7. Column headings and labels are NEVER names: for example الاسم, الاسم واللقب, الجنس, ذكر, أنثى, رقم, المجموع. Ignore scribbles and crossed-out lines.
+8. Return JSON only, following the schema. "scores" must be an empty array in every row.`;
+}
+
 function buildPrompt(link) {
+  if (!link.subs.length) return buildRosterPrompt(link);
   const stu = link.stu.length ? link.stu.map(s => `${s.id} | ${s.c || '-'} | ${s.n}`).join('\n')
     : '(none: this class has no registered students yet. Return EVERY row with studentId null, readName = the name exactly as written, and callNo = the row number if printed.)';
   const subs = link.subs.map(s => `${s.n} | ${s.m}`).join('\n');
@@ -164,7 +183,7 @@ export default {
       const d = await fr.json();
       link = fv({ mapValue: { fields: d.fields || {} } });
     } catch (e) { return fail(502, 'تعذّر التحقق من الرابط، أعد المحاولة', cors); }
-    if (!link || !Array.isArray(link.stu) || !Array.isArray(link.subs) || !link.subs.length) return fail(400, 'بيانات الرابط ناقصة، اطلب من المسؤول تحديث قائمة الرابط', cors);
+    if (!link || !Array.isArray(link.stu) || !Array.isArray(link.subs)) return fail(400, 'بيانات الرابط ناقصة، اطلب من المسؤول تحديث قائمة الرابط', cors);
 
     // 2) حدّ عدد القراءات لكل رابط (اختياري، يحتاج ربط KV باسم SCAN_KV) حمايةً لمفتاح Gemini
     if (env.SCAN_KV) {
