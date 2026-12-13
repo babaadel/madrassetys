@@ -60,7 +60,8 @@ Rules:
 5. An empty cell, a dash, or a cell that is clearly not filled: value null, unsure false. A cell that is hard to read (smudged, crossed out, two plausible readings, cut off): give your best reading in value and set unsure true; if nothing is readable: value null, unsure true.
 6. Set the row's unsure to true when you are not confident that the row belongs to the student you chose.
 7. If the sheet has a printed or written total per student, use it only as a sanity check: when the sum of your readings disagrees with it, set unsure true on the cells you are least sure about.
-8. Return JSON only, following the schema. Include a score entry for EVERY approved subject in every row.`;
+8. Return JSON only, following the schema. Include a score entry for EVERY approved subject in every row.
+9. NEVER invent rows or names. Return a row only for a line that is physically visible in the image. A registered student who does not appear on the sheet gets NO row, and never match a row to a registered student by elimination or because the name "looks like it should be there". If a name on the sheet is unreadable, put your best partial reading in readName and set unsure true. Do not repeat the same line twice.`;
 }
 
 const SCHEMA = {
@@ -98,7 +99,7 @@ async function callGemini(env, model, parts) {
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
     body: JSON.stringify({
       contents: [{ role: 'user', parts }],
-      generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: SCHEMA, maxOutputTokens: 16384 }
+      generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, maxOutputTokens: 16384 }
     })
   });
   return r;
@@ -121,6 +122,7 @@ function normalize(link, data) {
     let st = r.studentId != null ? byId.get(String(r.studentId)) : null, how = 'id';
     if (!st && r.callNo) { const c = link.stu.filter(x => String(x.c) === String(r.callNo)); if (c.length === 1) { st = c[0]; how = 'call'; } }
     if (!st && r.readName) { const c = link.stu.filter(x => norm(x.n) === norm(r.readName)); if (c.length === 1) { st = c[0]; how = 'name'; } }
+    if (!st && !String(r.readName || '').trim()) return;   // صف بلا اسم مقروء: يُهمل
     if (!st) { unmatched.push({ name: String(r.readName || ''), c: String(r.callNo || ''), scores }); return; }
     if (used.has(st.id)) { unmatched.push({ name: String(r.readName || st.n) + ' (مكرَّر)', c: '', scores }); return; }
     used.add(st.id);

@@ -4446,19 +4446,19 @@ function scanApply(j){
   (j.unmatched||[]).forEach(u=>{
     if(SC.nw.length>=60)return;
     const v={},un={};Object.keys(u.scores||{}).forEach(k=>{const c=u.scores[k];if(c&&c.v!==null&&c.v!==undefined)v[k]=c.v;if(c&&c.u)un[k]=1;});
-    SC.nw.push({n:String(u.name||'').slice(0,80),c:String(u.c||'').slice(0,10),v,u:un});
+    SC.nw.push({n:String(u.name||'').slice(0,80),c:String(u.c||'').slice(0,10),v,u:un,ai:1});
   });
   SC.link.stuShown=true;scanReview();
 }
 function scanNwHtml(){
   const L=SC.link;
   let h='<div class="sc-sep"></div><div class="sc-step" style="font-size:14px">👥 تلاميذ غير مسجَّلين بعد</div><div class="sc-tip">'+
-    (L.stu.length?'هؤلاء قرأهم الذكاء الاصطناعي ولم يجد لهم تلميذًا مسجَّلًا بنفس الاسم. ':'لا يوجد تلاميذ مسجَّلون في هذا القسم بعد. ')+
+    (L.stu.length?'هؤلاء قرأهم الذكاء الاصطناعي ولم يجد لهم تلميذًا مسجَّلًا بنفس الاسم (الاسم الأصفر لم تراجعه بعد، فتأكد أنه مكتوب فعلًا في الورقة، وإلا احذفه بـ ✕). ':'لا يوجد تلاميذ مسجَّلون في هذا القسم بعد. ')+
     'ما تتركه هنا يصل إلى المسؤول ليوافق على إضافته ثم تُحفظ درجاته. صحّح الاسم أو احذف (✕) أي صف خاطئ.</div>';
   if(SC.nw.length){
     h+='<div class="sc-tw"><table class="sc-tb"><thead><tr><th></th><th class="sc-nm">الاسم</th><th>الرقم</th>'+L.subs.map(s=>`<th>${esc(s.n)}<br><small>من ${s.m}</small></th>`).join('')+'</tr></thead><tbody>';
     SC.nw.forEach((r,i)=>{
-      h+=`<tr><td><button class="sc-x" onclick="scanNwDel(${i})">✕</button></td><td class="sc-nm"><input class="sc-nin" value="${esc(r.n)}" placeholder="الاسم" oninput="SC.nw[${i}].n=this.value;scanCheck()"></td><td><input class="sc-in" style="width:44px" inputmode="numeric" value="${esc(r.c)}" oninput="SC.nw[${i}].c=this.value"></td>`+
+      h+=`<tr><td><button class="sc-x" onclick="scanNwDel(${i})">✕</button></td><td class="sc-nm"><input class="sc-nin${r.ai?' sc-un':''}" value="${esc(r.n)}" placeholder="الاسم" onfocus="this.classList.remove('sc-un');SC.nw[${i}].ai=0" oninput="SC.nw[${i}].n=this.value;scanCheck()"></td><td><input class="sc-in" style="width:44px" inputmode="numeric" value="${esc(r.c)}" oninput="SC.nw[${i}].c=this.value"></td>`+
         L.subs.map((s,j)=>{const v=r.v[s.n],u=r.u[s.n];return `<td><input class="sc-in${u?' sc-un':''}" type="text" inputmode="decimal" autocomplete="off" data-nw="${i}" data-j="${j}" value="${v===undefined||v===null?'':v}" onfocus="scanFocus(this)" oninput="scanIn(this)"></td>`;}).join('')+'</tr>';
     });
     h+='</tbody></table></div>';
