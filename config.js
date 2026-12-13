@@ -48,7 +48,7 @@ self.APP_CONFIG = {
     'الرياضيات':        ['الحساب','الهندسة','القياس']
   },
   // رابط الـWorker الوسيط لقراءة صور الكشوف بالذكاء الاصطناعي (روابط التصوير). مثال: 'https://kashoufi-scan.اسم-حسابك.workers.dev'. اتركه '' حتى تنشر الـWorker (انظر docs/scan-worker-ar.md)
-  scanWorker: '',
+  scanWorker: 'https://kashoufi-scan.madrassetys.workers.dev',
 
   passMark: 10,                                            // معدل النجاح
   scale: 20,                                               // سلّم المعدل (من 20)
