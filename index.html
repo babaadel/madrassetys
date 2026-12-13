@@ -583,6 +583,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <div class="sh-t">📝 إدخال الدرجات</div>
       <div style="display:flex;gap:6px"><button class="btn btn-sm" id="btn-close-exam" style="display:none;background:#fee2e2;color:#991b1b" onclick="toggleExamClosed()">🔒 إغلاق الامتحان</button>
       <button class="btn btn-sm" id="btn-glink" style="display:none;background:#fef3c7;color:#92400e" onclick="glOpen()">📷 رابط تصوير</button>
+      <button class="btn btn-sm" id="btn-smax" style="display:none;background:#ede9fe;color:#5b21b6" onclick="smOpen()">⚙️ علامات المواد</button>
       <button class="btn btn-sm" id="btn-gimp" style="display:none;background:#e0f2fe;color:#075985" onclick="openGimp()">📥 استيراد</button>
       <button class="btn btn-green btn-sm" id="btn-save-grades" onclick="saveGrades()">💾 حفظ</button></div>
     </div>
@@ -806,6 +807,21 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="modal-footer"><button class="btn" style="flex:1;background:#f3f4f6" onclick="closeModal('modal-glinks')">إغلاق</button></div>
   </div>
 </div>
+<div class="modal-bg" id="modal-submax">
+  <div class="modal" style="max-width:460px">
+    <h3>⚙️ علامات المواد</h3>
+    <div style="font-size:12px;color:#555;line-height:1.8;margin-bottom:8px">عدّل العلامة العظمى لكل مادة في السنة المختارة. اكتب 0 لإخفاء المادة في هذه السنة. يُحسب المعدل تلقائيًا من 20 بحسب مجموع العلامات. الروابط التي ولّدتها من قبل تحتاج «🔄 تحديث القائمة» لتأخذ العلامات الجديدة.</div>
+    <div class="fg"><label>السنة الدراسية</label><select id="sm-lev" onchange="smLevChange()" style="width:100%;padding:8px;border:2px solid #e5e7eb;border-radius:9px;font-family:inherit"></select></div>
+    <div id="sm-list"></div>
+    <div id="sm-sum" style="font-weight:800;margin:8px 0;font-size:14px"></div>
+    <div id="sm-warn" style="font-size:12px;color:#92400e;line-height:1.8"></div>
+    <div class="modal-footer" style="flex-wrap:wrap">
+      <button class="btn btn-green" style="flex:1" onclick="smSave()">💾 حفظ</button>
+      <button class="btn" style="flex:1;background:#fef3c7;color:#92400e" onclick="smReset()">↩️ الافتراضي</button>
+      <button class="btn" style="flex:1;background:#f3f4f6" onclick="closeModal('modal-submax')">إغلاق</button>
+    </div>
+  </div>
+</div>
 <div class="modal-bg" id="modal-glnew">
   <div class="modal" style="max-width:520px">
     <h3>👥 تلاميذ جدد من العميل</h3>
@@ -970,6 +986,16 @@ const SUBS = (CFG.subjects||[]).map(s=>({name:s.name,coeff:s.coeff}));
 const SUB_DOMS=CFG.subjectDomains||{};
 const DOMSEP='›';
 function domKey(sub,dom){return sub+DOMSEP+dom;}
+// علامات المواد الأصلية من config.js، ويمكن للمدير تعديلها لكل سنة (S.subMax[اسم المادة] = مصفوفة العلامات حسب السنة)
+const SUBS_BASE=SUBS.map(s=>s.coeff.slice());
+function applySubMax(){
+  SUBS.forEach((s,i)=>{
+    const b=SUBS_BASE[i].slice(),o=(typeof S!=='undefined'&&S&&S.subMax)?S.subMax[s.name]:null;
+    if(Array.isArray(o))o.forEach((v,l)=>{if(typeof v==='number'&&isFinite(v)&&v>=0&&v<=1000&&l<b.length)b[l]=v;});
+    s.coeff=b;
+  });
+}
+function customMarks(ci){const l=levOf(ci);return SUBS.some((s,i)=>s.coeff[l]!==SUBS_BASE[i][l]);}
 function getSubs(ci){return SUBS.filter(s=>s.coeff[levOf(ci)]>0);}
 function getCoeff(name,ci){const s=SUBS.find(x=>x.name===name);return s?s.coeff[levOf(ci)]:0;}
 function maxTotal(ci){return getSubs(ci).reduce((a,s)=>a+s.coeff[levOf(ci)],0);}
@@ -985,7 +1011,7 @@ let curSC=0,curGC=0,curEx=1,curRkC=0,curRkEx=1,curPrC=0,curPrEx=1;
 let saveTimer=null;
 
 // ============ JSONBIN SYNC (دمج آمن لعدة مستخدمين) ============
-const ADMIN_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','staff','students','schedule','satt','archive','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules'];
+const ADMIN_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','staff','students','schedule','satt','archive','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax'];
 function newDirty(){return {year:false,admin:false,g:{},att:{},login:{},loginSet:{},stu:{}};}
 let dirty=newDirty(),saving=false,againSave=false,inflight=null;
 // نمط المكتب: مدير المنصة يفتح «عملاء» داخل حسابه (مدارس فردية أنشأها هو، حقل o في وثيقة المدرسة). OFFICE = رمز العميل المفتوح
@@ -1144,7 +1170,7 @@ function stable(x){
   if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}';
   return JSON.stringify(x===undefined?null:x);
 }
-const CFG_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','lev','schedule','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules'];
+const CFG_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','lev','schedule','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax'];
 function cfgOf(st){const o={};CFG_KEYS.forEach(k=>{if(st[k]!==undefined)o[k]=st[k];});return clean(o);}
 function staffOf(st){return clean({list:(st.staff||[])});}
 function userDocOf(st){const cl={};(st.classIdxs||[]).forEach(i=>{cl[String(i)]=true;});return {role:isDirRec(st)?'admin':'teacher',staffId:st.id,name:st.name||'',classes:cl};}
@@ -1388,6 +1414,8 @@ function sv(noAdmin){
 function normalizeState(){
   if(!S.staff)S.staff=[];
   if(!Array.isArray(S.resRules))S.resRules=[];
+  if(!S.subMax||typeof S.subMax!=='object'||Array.isArray(S.subMax))S.subMax={};
+  applySubMax();
   if(!S.students)S.students=[];
   if(!S.grades)S.grades={};
   if(!S.att)S.att={};
@@ -2174,7 +2202,7 @@ function calcTotal(id,ex,ci){
   const subs=getSubs(ci);const g=((S.grades||{})[id]||{})[ex]||{};
   return subs.reduce((a,s)=>a+(parseFloat(g[s.name])||0),0);
 }
-function calcAvg(id,ex,ci){const d=(AVGDIV==='auto')?((maxTotal(ci)||SCALE*10)/SCALE):Number(AVGDIV);return(calcTotal(id,ex,ci)/d).toFixed(2);}
+function calcAvg(id,ex,ci){return(calcTotal(id,ex,ci)/avgDiv(ci)).toFixed(2);}
 function calcYearAvg(id,ci){
   const a=[1,2,3].map(e=>parseFloat(calcAvg(id,e,ci)));
   return((a[0]+a[1]+a[2])/3).toFixed(2);
@@ -2209,6 +2237,7 @@ function renderGrades(){
   const sbtn=document.getElementById('btn-save-grades');if(sbtn)sbtn.style.display=(canGrade(curGC)&&!examIsClosed(curEx))?'':'none';
   const gb=document.getElementById('btn-gimp');if(gb)gb.style.display=(canGrade(curGC)&&!examIsClosed(curEx))?'':'none';
   const gl=document.getElementById('btn-glink');if(gl)gl.style.display=(role==='admin'&&!viewingYear&&!examIsClosed(curEx))?'':'none';
+  const sm=document.getElementById('btn-smax');if(sm)sm.style.display=(role==='admin'&&!viewingYear)?'':'none';
   const stus=getStuByClass(curGC);
   const subs=getSubs(curGC);
   if(!stus.length){wrap.innerHTML='<div class="empty">لا يوجد طلاب</div>';return;}
@@ -4294,6 +4323,59 @@ async function glWatchStart(){
 function glWatchStop(){try{if(GL.unsub)GL.unsub();}catch(e){}GL.unsub=null;GL.sch='';GL.rows=[];GL.seen={};}
 
 
+// ---------- تعديل علامات المواد (العلامة العظمى لكل مادة حسب السنة) ----------
+const SM={lev:0,v:{}};
+function smOpen(){
+  if(role!=='admin'||viewingYear)return;
+  const sel=$('sm-lev');
+  sel.innerHTML=(S.classes||[]).slice(0,NLEV).map((c,i)=>`<option value="${i}">${esc(c)}</option>`).join('');
+  SM.lev=levOf(curGC);sel.value=String(SM.lev);SM.v={};
+  openModal('modal-submax');smRender();
+}
+function smLevChange(){SM.lev=Number($('sm-lev').value)||0;SM.v={};smRender();}
+function smCur(i){return SM.v[i]!==undefined?SM.v[i]:SUBS[i].coeff[SM.lev];}
+function smRender(){
+  $('sm-list').innerHTML=SUBS.map((s,i)=>{
+    const b=SUBS_BASE[i][SM.lev];
+    return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><div style="flex:1;font-weight:700;font-size:13px">${esc(s.name)}${smCur(i)!==b?' <span style="color:#7c3aed;font-size:11px">(الأصلي '+b+')</span>':''}</div><input type="number" inputmode="decimal" min="0" max="1000" step="0.5" value="${smCur(i)}" oninput="smIn(${i},this.value)" style="width:84px;padding:8px;border:2px solid #e5e7eb;border-radius:9px;font-family:inherit;text-align:center;font-weight:800"></div>`;
+  }).join('');
+  smInfo();
+}
+function smIn(i,v){const n=v===''?NaN:Number(v);SM.v[i]=n;smInfo();}
+function smValid(){return SUBS.every((s,i)=>{const n=smCur(i);return typeof n==='number'&&isFinite(n)&&n>=0&&n<=1000;});}
+function smInfo(){
+  const ok=smValid();
+  const tot=SUBS.reduce((a,s,i)=>a+(ok||isFinite(smCur(i))?Math.max(0,Number(smCur(i))||0):0),0);
+  $('sm-sum').innerHTML='مجموع العلامات: <b>'+(Math.round(tot*100)/100)+'</b>'+(tot===200?'':' <span style="color:#6b7280;font-weight:400;font-size:12px">(المعدل = المجموع ÷ '+(Math.round(tot/SCALE*100)/100)+')</span>');
+  let w='';
+  if(!ok)w='⚠️ اكتب في كل خانة رقمًا بين 0 و1000.';
+  else if(!tot)w='⚠️ يجب أن تبقى مادة واحدة على الأقل.';
+  else{
+    let n=0;
+    (S.students||[]).forEach(st=>{if(levOf(st.classIdx)!==SM.lev)return;const g=S.grades&&S.grades[st.id];if(!g)return;
+      let over=false;[1,2,3].forEach(ex=>SUBS.forEach((sb,i)=>{const v=g[ex]&&g[ex][sb.name];if(v!==undefined&&v!==''&&Number(v)>smCur(i))over=true;}));if(over)n++;});
+    if(n)w='⚠️ '+n+' تلميذ لديه درجة أكبر من العلامة الجديدة (لا تُحذف، لكن راجعها).';
+  }
+  $('sm-warn').innerHTML=w;
+}
+function smSave(){
+  if(!smValid()){showToast('⚠️ راجع الأرقام');return;}
+  if(!SUBS.some((s,i)=>smCur(i)>0)){showToast('⚠️ يجب أن تبقى مادة واحدة على الأقل');return;}
+  if(!S.subMax)S.subMax={};
+  SUBS.forEach((s,i)=>{
+    const arr=s.coeff.slice();arr[SM.lev]=Math.round(smCur(i)*100)/100;
+    if(arr.every((v,l)=>v===SUBS_BASE[i][l]))delete S.subMax[s.name];else S.subMax[s.name]=arr;
+  });
+  applySubMax();dirty.admin=true;sv(true);
+  closeModal('modal-submax');
+  try{refreshAll();}catch(e){try{renderGrades();}catch(e2){}}
+  showToast('✅ حُفظت علامات المواد');
+}
+function smReset(){
+  if(!confirm('استرجاع علامات هذه السنة الأصلية؟'))return;
+  SM.v={};SUBS.forEach((s,i)=>{SM.v[i]=SUBS_BASE[i][SM.lev];});smRender();
+}
+
 // ---------- موافقة المدير على التلاميذ الجدد الواردين من العميل ----------
 const GN={id:'',rows:[]};
 function glNorm(t){return String(t||'').replace(/[ً-ٰٟـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();}
@@ -5167,7 +5249,7 @@ let exq=null;
 
 // ============ الدفعة الثالثة: Excel، المعرّضون للخطر، ملف التلميذ، رسوم بيانية، إعلانات، نسخ تلقائي ============
 const PASS_MARK=PASS,MAXV=SCALE;
-function avgDiv(ci){return (AVGDIV==='auto')?((maxTotal(ci)||SCALE*10)/SCALE):Number(AVGDIV);}   // المقسوم عليه لتحويل مجموع الامتحان إلى معدل
+function avgDiv(ci){return (AVGDIV==='auto'||customMarks(ci))?((maxTotal(ci)||SCALE*10)/SCALE):Number(AVGDIV);}   // المقسوم عليه لتحويل مجموع الامتحان إلى معدل
 const EXN=['','الأول','الثاني','الثالث'];
 function exName(e){return 'الامتحان '+EXN[e];}
 
