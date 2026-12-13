@@ -237,8 +237,14 @@ tr td.dom-c,tr:nth-child(even) td.dom-c{background:#f6fff9}.dom-e{color:#9ca3af}
 .men-in{padding:5px 9px;font-size:12px}
 
 /* LOADING OVERLAY */
-.loading-overlay{position:fixed;inset:0;background:rgba(26,58,42,.9);z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;color:white;transition:opacity .3s}
-.loading-overlay.hidden{display:none!important;opacity:0;pointer-events:none}
+.loading-overlay{position:fixed;inset:0;background:radial-gradient(circle at 50% 38%,#24523b 0%,#1a3a2a 58%,#10261b 100%);z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;color:white;transition:opacity .35s ease}
+.loading-overlay.hidden{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s ease,visibility 0s linear .35s}
+.ld-logo{width:96px;height:96px;object-fit:contain;border-radius:22px;background:rgba(255,255,255,.08);padding:10px;margin-bottom:14px;animation:ldpulse 1.8s ease-in-out infinite}
+.ld-title{font-size:28px;font-weight:800;letter-spacing:.5px}
+.ld-sub{font-size:12px;opacity:.75;margin:4px 0 24px}
+.ld-bar{position:absolute;bottom:0;left:0;right:0;height:5px;background:var(--gold)}
+@keyframes ldpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){.ld-logo{animation:none}}
 .spinner{width:48px;height:48px;border:4px solid rgba(255,255,255,.3);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;margin-bottom:16px}
 @keyframes spin{to{transform:rotate(360deg)}}
 
@@ -473,9 +479,13 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
 <body>
 
 <div class="loading-overlay" id="loading-overlay">
+  <img class="ld-logo" src="logo.png" alt="" onerror="this.style.display='none'">
+  <div class="ld-title" id="ld-title">كشوفي</div>
+  <div class="ld-sub" id="ld-sub">الامتحانات الثلاثة وطباعة الكشوف</div>
   <div class="spinner"></div>
-  <div style="font-size:16px;font-weight:700">جاري تحميل البيانات...</div>
+  <div style="font-size:15px;font-weight:700">جاري تحميل البيانات...</div>
   <div style="font-size:12px;opacity:.7;margin-top:6px">المزامنة مع السحابة</div>
+  <div class="ld-bar"></div>
 </div>
 
 <div class="gov-flag"></div>
@@ -800,6 +810,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div style="font-size:12px;color:#555;line-height:1.8;margin-bottom:8px">ولّد رابطًا خاصًا لقسم وامتحان وأرسله للعميل: يصوّر كشفه الورقي فتُقرأ الدرجات بالذكاء الاصطناعي ويراجعها ثم يرسلها، فتظهر هنا مباشرة. الرابط صالح 14 يومًا ويمكنك إلغاؤه أو إعادة تفعيله.</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
       <select id="gl-ci" style="flex:1;min-width:130px;padding:8px;border:2px solid #e5e7eb;border-radius:9px;font-family:inherit;font-size:13px"></select>
+      <select id="gl-kind" style="flex:1 1 100%;padding:8px;border:2px solid #e5e7eb;border-radius:9px;font-family:inherit;font-size:13px"><option value="g">📷 درجات الكشف</option><option value="r">📋 قائمة التلاميذ فقط (أسماء وأرقام نداء، بلا درجات)</option></select>
       <select id="gl-ex" style="flex:1;min-width:130px;padding:8px;border:2px solid #e5e7eb;border-radius:9px;font-family:inherit;font-size:13px"><option value="1">الامتحان الأول</option><option value="2">الامتحان الثاني</option><option value="3">الامتحان الثالث</option></select>
       <button class="btn btn-green" onclick="glCreate()">➕ توليد رابط</button>
     </div>
@@ -968,6 +979,7 @@ function applyBranding(){
   const set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t||'';};
   set('b-country',H.country);set('b-motto',H.motto);set('b-ministry',H.ministry);
   set('hdr-region',H.regionDefault);set('hdr-dist',H.districtDefault);
+  if(CFG.appName)set('ld-title',CFG.appName);if(CFG.subtitle)set('ld-sub',CFG.subtitle);
   set('hdr-school',CFG.defaultTitle||CFG.appName);set('b-sub',CFG.subtitle);
   set('f-1',[H.country,H.ministry].filter(Boolean).join(' — '));
   set('f-2',(CFG.subtitle||'')+' — خاصة بالطاقم المسجَّل');
@@ -4238,9 +4250,10 @@ const GL_DAYS=14;
 function glNewToken(){const b=new Uint8Array(24);crypto.getRandomValues(b);let s='';b.forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function glUrl(t){return location.origin+location.pathname.replace(/index\.html$/,'')+'?scanToken='+t;}
 // لقطة من بيانات القسم تُحفظ في وثيقة الرابط: يقرؤها العميل والـWorker دون أي صلاحية على بقية قاعدة البيانات
-function glSnap(ci,ex){
-  const subs=getSubs(ci).map(s=>({n:s.name,m:getCoeff(s.name,ci)}));
-  const stu=getStuByClass(ci).filter(s=>!isExAbs(s.id,ex)).map(s=>({id:String(s.id),n:String(s.name||''),c:String(s.callNum||'')}));
+function glSnap(ci,ex,roster){
+  // roster=true: رابط «قائمة التلاميذ» (بلا مواد: subs فارغة) وقائمة المسجَّلين كاملة حتى لا يتكرر أحد
+  const subs=roster?[]:getSubs(ci).map(s=>({n:s.name,m:getCoeff(s.name,ci)}));
+  const stu=getStuByClass(ci).filter(s=>roster||!isExAbs(s.id,ex)).map(s=>({id:String(s.id),n:String(s.name||''),c:String(s.callNum||'')}));
   return {subs,stu,cl:clsShow(S.classes[ci]||''),sc:String(S.school||''),yr:String(S.year||''),cn:String((OFFICE_INFO&&OFFICE_INFO.c)||'')};
 }
 function glOpen(){
@@ -4251,11 +4264,11 @@ function glOpen(){
   openModal('modal-glinks');glWatchStart();glRender();
 }
 async function glCreate(){
-  const ci=Number($('gl-ci').value),ex=Number($('gl-ex').value);
+  const ci=Number($('gl-ci').value),ex=Number($('gl-ex').value),ro=$('gl-kind').value==='r';
   if(S.classes[ci]===undefined)return;
-  if(examIsClosed(ex)){showToast('🔒 هذا الامتحان مغلق، افتحه أولًا');return;}
+  if(!ro&&examIsClosed(ex)){showToast('🔒 هذا الامتحان مغلق، افتحه أولًا');return;}
   if(!navigator.onLine){showToast('⚠️ يحتاج إنترنت');return;}
-  const sn=glSnap(ci,ex);
+  const sn=glSnap(ci,ex,ro);
   const t=glNewToken(),now=Date.now(),doc=Object.assign({sid:window.SCH,ci,ex,status:'active',exp:now+GL_DAYS*864e5,at:now},sn);
   try{const FB=await window.fbReady,{db,Fs}=FB;await Fs.setDoc(Fs.doc(db,'grade_links',t),doc);showToast(sn.stu.length?'✅ أُنشئ الرابط، انسخه وأرسله للعميل':'✅ أُنشئ الرابط (القسم بلا تلاميذ بعد: ستصلك الأسماء من العميل لتوافق عليها)',5000);}
   catch(e){showToast('⚠️ تعذّر إنشاء الرابط'+((e&&e.code==='permission-denied')?' (انشر قواعد Firestore المحدّثة أولًا)':''),5000);}
@@ -4268,10 +4281,10 @@ function glRender(){
   const chip={active:['#dcfce7','#166534','✅ فعّال'],submitted:['#dbeafe','#1e40af','📨 تم الإرسال'],revoked:['#fee2e2','#991b1b','⛔ ملغى'],expired:['#fef3c7','#92400e','⌛ منتهٍ']};
   el.innerHTML=GL.rows.map(r=>{
     const st=glState(r),c=chip[st]||chip.revoked;
-    const nwN=(r.nw||[]).length,note=st==='active'?(r.exp?'ينتهي '+dt(r.exp):'بلا انتهاء'):st==='submitted'?(r.subN||0)+' درجة — '+(r.subAt?dt(r.subAt):''):'';
+    const nwN=(r.nw||[]).length,note=st==='active'?(r.exp?'ينتهي '+dt(r.exp):'بلا انتهاء'):st==='submitted'?((r.subs||[]).length?(r.subN||0)+' درجة — ':'قائمة تلاميذ — ')+(r.subAt?dt(r.subAt):''):'';
     const b=(label,fn,bg)=>`<button class="btn btn-sm" style="background:${bg||'#f3f4f6'}" onclick="${fn}('${r.id}')">${label}</button>`;
     return `<div style="border:1.5px solid #e5e7eb;border-radius:10px;padding:8px 10px;margin-bottom:8px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:13px">${esc(r.cl||'')} — ${esc(exName(r.ex))}</b><span class="badge" style="background:${c[0]};color:${c[1]}">${c[2]}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:13px">${esc(r.cl||'')} — ${(r.subs||[]).length?esc(exName(r.ex)):'📋 قائمة التلاميذ'}</b><span class="badge" style="background:${c[0]};color:${c[1]}">${c[2]}</span></div>
       <div style="font-size:11px;color:#666;margin:3px 0 6px">${esc(note)}${r.stu?' · '+r.stu.length+' تلميذ':''}</div>
       ${nwN?`<div style="margin-bottom:6px"><button class="btn btn-sm" style="background:#fde68a;color:#78350f;font-weight:800" onclick="glNewOpen('${r.id}')">👥 ${nwN} تلميذ جديد بانتظار موافقتك — مراجعة</button></div>`:''}<div style="display:flex;gap:5px;flex-wrap:wrap">${st==='active'?b('📋 نسخ','glCopy','#e0f2fe')+b('💬 واتساب','glWa','#dcfce7')+b('⛔ إلغاء','glRevoke','#fee2e2'):b('♻️ إعادة تفعيل','glReact','#dcfce7')}${b('🔄 تحديث القائمة','glRefresh')}${b('🗑️ حذف','glDel')}</div></div>`;
   }).join('');
@@ -4280,7 +4293,8 @@ function glRow(id){return GL.rows.find(r=>r.id===id);}
 async function glCopy(id){const u=glUrl(id);try{await navigator.clipboard.writeText(u);showToast('✅ نُسخ الرابط');}catch(e){window.prompt('انسخ الرابط:',u);}}
 function glWa(id){
   const r=glRow(id);if(!r)return;
-  const m='السلام عليكم، هذا رابط تصوير كشف نتائج '+(r.cl||'')+' — '+exName(r.ex)+'.\nافتح الرابط، صوّر الكشف الورقي، راجع الدرجات ثم اضغط «إرسال النتائج»:\n'+glUrl(id);
+  const m=(r.subs||[]).length?'السلام عليكم، هذا رابط تصوير كشف نتائج '+(r.cl||'')+' — '+exName(r.ex)+'.\nافتح الرابط، صوّر الكشف الورقي، راجع الدرجات ثم اضغط «إرسال النتائج»:\n'+glUrl(id)
+    :'السلام عليكم، هذا رابط تسجيل قائمة تلاميذ '+(r.cl||'')+'.\nافتح الرابط، صوّر قائمة الأسماء، راجعها ثم اضغط «إرسال القائمة»:\n'+glUrl(id);
   window.open('https://wa.me/?text='+encodeURIComponent(m),'_blank');
 }
 async function glUpd(id,patch,okMsg){
@@ -4291,7 +4305,7 @@ function glRevoke(id){if(confirm('إلغاء هذا الرابط؟ لن يعمل
 function glReact(id){glUpd(id,{status:'active',exp:Date.now()+GL_DAYS*864e5},'✅ أُعيد تفعيل الرابط ('+GL_DAYS+' يومًا)');}
 function glRefresh(id){
   const r=glRow(id);if(!r)return;
-  const sn=glSnap(r.ci,r.ex);
+  const sn=glSnap(r.ci,r.ex,!(r.subs||[]).length);
   glUpd(id,sn,'🔄 حُدّثت قائمة التلاميذ والمواد');
 }
 async function glDel(id){
@@ -4485,17 +4499,17 @@ async function scanLoad(){
 }
 function scanHdr(){
   const L=SC.link;
-  return '<div class="sc-hd"><img src="'+LOGO_B64+'" alt=""><div><div class="sc-h1">رفع درجات الكشف</div><div class="sc-h2">'+(L?esc([L.cn,L.cl,exName(L.ex)].filter(Boolean).join(' — ')):'')+'</div></div></div>';
+  return '<div class="sc-hd"><img src="'+LOGO_B64+'" alt=""><div><div class="sc-h1">'+((L&&!(L.subs||[]).length)?'تسجيل قائمة التلاميذ':'رفع درجات الكشف')+'</div><div class="sc-h2">'+(L?esc([L.cn,L.cl].concat((L.subs||[]).length?[exName(L.ex)]:[]).filter(Boolean).join(' — ')):'')+'</div></div></div>';
 }
 function scanMain(){
-  const L=SC.link;
+  const L=SC.link,R=!(L.subs||[]).length;
   $('scan-root').innerHTML=scanHdr()+
   `<div class="sc-card" id="sc-c1">
-    <div class="sc-step">① صوّر الكشف الورقي</div>
-    <div class="sc-tip">ضع الورقة على سطح مستوٍ وتأكد من وضوح الأسماء والدرجات وظهور كل الصفحة. إن كان الكشف على أكثر من صفحة أضف صورة لكل صفحة (حتى 4 صور). إن ظهرت الورقة مقلوبة أو جانبية في المعاينة فاضغط ↻ لتدويرها حتى تصير الكتابة أفقية.</div>
+    <div class="sc-step">${R?'① صوّر قائمة التلاميذ':'① صوّر الكشف الورقي'}</div>
+    <div class="sc-tip">${R?'صوّر قائمة أسماء التلاميذ (يفضّل أن يظهر رقم النداء بجانب كل اسم). يُسجَّل في القسم الاسم الجديد فقط، ولا يتكرر التلميذ المسجَّل مسبقًا. أقصى عدد 60 تلميذًا في الإرسال الواحد. ':''}ضع الورقة على سطح مستوٍ وتأكد من وضوح الأسماء${R?'':' والدرجات'} وظهور كل الصفحة. إن كان الكشف على أكثر من صفحة أضف صورة لكل صفحة (حتى 4 صور). إن ظهرت الورقة مقلوبة أو جانبية في المعاينة فاضغط ↻ لتدويرها حتى تصير الكتابة أفقية.</div>
     <div class="sc-btns"><label class="btn btn-green">📷 تصوير<input type="file" accept="image/*" capture="environment" hidden onchange="scanAdd(this)"></label><label class="btn" style="background:#e5e7eb">🖼️ من المعرض<input type="file" accept="image/*" multiple hidden onchange="scanAdd(this)"></label></div>
     <div id="sc-thumbs" class="sc-thumbs"></div>
-    <button class="btn btn-green btn-full" id="sc-go" onclick="scanRun()" disabled>🔍 استخراج الدرجات</button>
+    <button class="btn btn-green btn-full" id="sc-go" onclick="scanRun()" disabled>${R?'🔍 استخراج الأسماء':'🔍 استخراج الدرجات'}</button>
     <div id="sc-msg" class="sc-msg"></div>
   </div><div id="sc-rev"></div>`;
   scanThumbs();
@@ -4553,7 +4567,7 @@ async function scanRun(){
   }catch(e){
     scanMsg('⚠️ '+(e&&e.name==='AbortError'?'انتهت المهلة، أعد المحاولة':(e&&e.message)||'تعذّرت القراءة')+' — يمكنك إدخال الدرجات يدويًا في الجدول أدناه.',true);
     if(!SC.link.stuShown)scanApply({rows:[],unmatched:[]});
-  }finally{clearTimeout(to);SC.busy=false;g.textContent='🔍 استخراج الدرجات من جديد';scanThumbs();}
+  }finally{clearTimeout(to);SC.busy=false;g.textContent=(SC.link.subs||[]).length?'🔍 استخراج الدرجات من جديد':'🔍 استخراج الأسماء من جديد';scanThumbs();}
 }
 function scanNum(v){
   v=String(v==null?'':v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,،]/g,'.').replace(/\s+/g,'').trim();
@@ -4561,7 +4575,7 @@ function scanNum(v){
   const n=Number(v);return isNaN(n)?NaN:n;
 }
 function scanApply(j){
-  SC.vals={};SC.uns={};SC.rowU={};SC.nw=[];
+  SC.vals={};SC.uns={};SC.rowU={};SC.nw=[];SC.known=(j.rows||[]).length;SC.trunc=Math.max(0,(j.unmatched||[]).length-60);
   (j.rows||[]).forEach(r=>{
     SC.vals[r.id]=SC.vals[r.id]||{};
     if(r.u)SC.rowU[r.id]=1;
@@ -4576,8 +4590,9 @@ function scanApply(j){
 }
 function scanNwHtml(){
   const L=SC.link;
-  let h='<div class="sc-sep"></div><div class="sc-step" style="font-size:14px">👥 تلاميذ غير مسجَّلين بعد</div><div class="sc-tip">'+
-    (L.stu.length?'هؤلاء قرأهم الذكاء الاصطناعي ولم يجد لهم تلميذًا مسجَّلًا بنفس الاسم (الاسم الأصفر لم تراجعه بعد، فتأكد أنه مكتوب فعلًا في الورقة، وإلا احذفه بـ ✕). ':'لا يوجد تلاميذ مسجَّلون في هذا القسم بعد. ')+
+  const R=!(L.subs||[]).length;
+  let h='<div class="sc-sep"></div><div class="sc-step" style="font-size:14px">'+(R?'👥 التلاميذ الذين سيُضافون إلى القسم':'👥 تلاميذ غير مسجَّلين بعد')+'</div><div class="sc-tip">'+
+    (R?'هذه الأسماء قرأها الذكاء الاصطناعي من الورقة (الاسم الأصفر لم تراجعه بعد: تأكد أنه مكتوب فعلًا وإلا احذفه بـ ✕). صحّح الاسم ورقم النداء أو أضف اسمًا ناقصًا. ':L.stu.length?'هؤلاء قرأهم الذكاء الاصطناعي ولم يجد لهم تلميذًا مسجَّلًا بنفس الاسم (الاسم الأصفر لم تراجعه بعد، فتأكد أنه مكتوب فعلًا في الورقة، وإلا احذفه بـ ✕). ':'لا يوجد تلاميذ مسجَّلون في هذا القسم بعد. ')+
     'ما تتركه هنا يُضاف تلقائيًا إلى القسم مع درجاته بعد الإرسال. صحّح الاسم أو احذف (✕) أي صف خاطئ قبل الإرسال.</div>';
   if(SC.nw.length){
     h+='<div class="sc-tw"><table class="sc-tb"><thead><tr><th></th><th class="sc-nm">الاسم</th><th>الرقم</th>'+L.subs.map(s=>`<th>${esc(s.n)}<br><small>من ${s.m}</small></th>`).join('')+'</tr></thead><tbody>';
@@ -4592,8 +4607,21 @@ function scanNwHtml(){
 function scanNwRender(){const e=$('sc-nwbox');if(e)e.innerHTML=scanNwHtml();scanCheck();}
 function scanNwAdd(){if(SC.nw.length>=60)return;SC.nw.push({n:'',c:'',v:{},u:{}});scanNwRender();const e=document.querySelectorAll('#sc-nwbox .sc-nin');if(e.length)e[e.length-1].focus();}
 function scanNwDel(i){SC.nw.splice(i,1);scanNwRender();}
+function scanReviewRoster(){
+  const nk=SC.known||0;
+  let h='<div class="sc-card"><div class="sc-step">② راجع الأسماء وصحّحها</div>'+
+    (nk?'<div class="sc-tip">✅ '+nk+' من الأسماء مسجَّل مسبقًا في القسم، ولن يتكرر.</div>':'')+
+    (SC.trunc>0?'<div class="sc-tip" style="color:#b91c1c">⚠️ قُرئ '+(SC.trunc+60)+' اسمًا وأُخذ أول 60 فقط. اطلب من المسؤول رابطًا ثانيًا للبقية.</div>':'')+
+    '<div id="sc-nwbox">'+scanNwHtml()+'</div>'+
+    '<div id="sc-sum" class="sc-sum"></div><button class="btn btn-green btn-full" id="sc-send" onclick="scanSend()">📨 إرسال القائمة</button><div id="sc-msg2" class="sc-msg"></div></div>';
+  $('sc-rev').innerHTML=h;
+  window.onbeforeunload=e=>{if(SC.done)return;e.preventDefault();e.returnValue='';};
+  scanCheck();
+  setTimeout(()=>{const e=$('sc-rev');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:'start'});},50);
+}
 function scanReview(){
   const L=SC.link;
+  if(!(L.subs||[]).length){scanReviewRoster();return;}
   let h=`<div class="sc-card"><div class="sc-step">② راجع الدرجات وصحّحها</div>
   <div class="sc-tip">🟨 خانة غير واضحة في الصورة: راجعها مع الورقة (تلوّن حتى تلمسها) &nbsp; 🟥 قيمة غير صالحة (أكبر من الدرجة القصوى أو ليست رقمًا)</div>
   ${L.stu.length?'':'<div class="sc-tip">لا يوجد تلاميذ مسجَّلون في هذا القسم بعد.</div>'}<div class="sc-tw" ${L.stu.length?'':'style="display:none"'}><table class="sc-tb"><thead><tr><th>#</th><th class="sc-nm">التلميذ</th>${L.subs.map(s=>`<th>${esc(s.n)}<br><small>من ${s.m}</small></th>`).join('')}</tr></thead><tbody>`;
@@ -4633,7 +4661,7 @@ function scanCheck(){
   });
   const nwRows=SC.nw.filter(r=>String(r.n||'').trim()).length;
   const e=$('sc-sum');
-  if(e)e.innerHTML='<b>'+ok+'</b> درجة لـ <b>'+Object.keys(stu).length+'</b> تلميذ مسجَّل'+(nwRows?' · <b>'+nwRows+'</b> تلميذ جديد سيُضاف إلى القسم':'')+(un?' · <span style="color:#a16207">'+un+' خانة غير مؤكدة</span>':'')+(bad?' · <span style="color:#b91c1c">'+bad+' قيمة غير صالحة</span>':'');
+  if(e)e.innerHTML=((L.subs||[]).length?'<b>'+ok+'</b> درجة لـ <b>'+Object.keys(stu).length+'</b> تلميذ مسجَّل':'')+(nwRows?((L.subs||[]).length?' · ':'')+'<b>'+nwRows+'</b> تلميذ '+((L.subs||[]).length?'جديد ':'')+'سيُضاف إلى القسم':'')+(un?' · <span style="color:#a16207">'+un+' خانة غير مؤكدة</span>':'')+(bad?' · <span style="color:#b91c1c">'+bad+' قيمة غير صالحة</span>':'');
   return {ok,bad,un,stu:Object.keys(stu).length,nwRows,nwOk};
 }
 async function scanSend(){
@@ -4644,7 +4672,7 @@ async function scanSend(){
   if(!c.ok&&!c.nwRows){m('⚠️ لا توجد بيانات للإرسال.');return;}
   if(!navigator.onLine){m('⚠️ لا يوجد اتصال بالإنترنت.');return;}
   if(c.un&&!confirm('لا تزال '+c.un+' خانة غير مؤكدة (باللون الأصفر). هل راجعتها مع الورقة؟'))return;
-  if(!confirm('إرسال '+(c.ok?c.ok+' درجة لـ '+c.stu+' تلميذ مسجَّل':'')+(c.ok&&c.nwRows?' و':'')+(c.nwRows?c.nwRows+' تلميذ جديد (يوافق المسؤول على إضافتهم أولًا)':'')+'؟\nستُكتب فوق أي درجات سابقة لنفس الخانات، ولا يمكن التراجع من هنا.'))return;
+  if(!confirm('إرسال '+(c.ok?c.ok+' درجة لـ '+c.stu+' تلميذ مسجَّل':'')+(c.ok&&c.nwRows?' و':'')+(c.nwRows?c.nwRows+' تلميذ جديد (يُضافون إلى القسم)':'')+'؟'+(c.ok?'\nستُكتب فوق أي درجات سابقة لنفس الخانات،':'\n')+' ولا يمكن التراجع من هنا.'))return;
   const G={};let n=0;
   L.stu.forEach(st=>L.subs.forEach(s=>{const v=(SC.vals[st.id]||{})[s.n];if(v===undefined||v===null||isNaN(v))return;(G[st.id]=G[st.id]||{});(G[st.id][L.ex]=G[st.id][L.ex]||{})[s.n]=Math.round(v*100)/100;n++;}));
   const NW=SC.nw.filter(r=>String(r.n||'').trim()).slice(0,60).map(r=>{const g={};L.subs.forEach(s=>{const v=r.v[s.n];if(v!==undefined&&v!==null&&!isNaN(v))g[s.n]=Math.round(v*100)/100;});return {n:String(r.n).trim().slice(0,80),c:String(r.c||'').trim().slice(0,10),g};});
