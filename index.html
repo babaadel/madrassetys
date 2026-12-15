@@ -2722,10 +2722,10 @@ function buildBulletin(stu,ci,exam,rank,pgend){
     else if(r<=n){
       const sb=subs[r-1];const v=abx?undefined:g[sb.name];
       c1=`<td class="sub">${esc(sb.name)}</td>`;
-      c2=`<td><span class="v">${v!==undefined&&v!==''?esc(v)+'\\'+sb.coeff[levOf(ci)]:'—'}</span></td>`;
+      c2=`<td><span class="v">${v!==undefined&&v!==''?esc(fmtMark(v))+'\\'+sb.coeff[levOf(ci)]:'—'}</span></td>`;
     }else if(r===n+1){
       c1='<td class="sub">المجموع</td>';
-      c2=`<td><span class="v">${has?calcTotal(stu.id,exam,ci)+'\\'+mt:'—'}</span></td>`;
+      c2=`<td><span class="v">${has?fmtMark(calcTotal(stu.id,exam,ci))+'\\'+mt:'—'}</span></td>`;
     }else{
       c1='<td class="sub">المعدل</td>';
       c2=`<td><span class="v ${has?cls(avg):''}">${has?f2(avg)+'\\'+SCALE:'—'}</span></td>`;
