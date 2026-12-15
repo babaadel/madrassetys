@@ -655,11 +655,11 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="ctabs" id="pr-ctabs"></div>
     <details class="res-box" id="sg-box">
       <summary>✍️ اسما المعلم والمدير في خانة التوقيع</summary>
-      <div style="font-size:12px;color:#666;margin:6px 0">اختياري: يظهر الاسم أسفل «المعلم / المعلمة» و«المدير» في الكشف الفردي وكشف القسم. إن تركتَ الخانة فارغة أُخذ الاسم من الطاقم تلقائيًا.</div>
+      <div style="font-size:12px;color:#666;margin:6px 0">اختياري: يظهر الاسم أسفل «المعلم» (أو «المعلمة») و«المدير» (أو «المديرة») بحسب ما تختاره بجانب الاسم في الكشف الفردي وكشف القسم. إن تركتَ الخانة فارغة أُخذ الاسم من الطاقم تلقائيًا.</div>
       <label class="chk" style="margin-bottom:4px"><input type="checkbox" id="sg-t" onchange="signSave()"> طباعة اسم المعلم</label>
-      <input id="sg-tn" placeholder="اسم المعلم (اختياري)" oninput="signSave()" style="width:100%;box-sizing:border-box;padding:8px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit;margin-bottom:8px">
+      <div style="display:flex;gap:6px;margin-bottom:8px"><input id="sg-tn" placeholder="اسم المعلم (اختياري)" oninput="signSave()" style="flex:1;min-width:0;box-sizing:border-box;padding:8px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit"><select id="sg-tg" onchange="signSave()" style="border:2px solid #e5e7eb;border-radius:10px;padding:8px;font-family:inherit;background:#fff"><option value="m">معلم</option><option value="f">معلمة</option></select></div>
       <label class="chk" style="margin-bottom:4px"><input type="checkbox" id="sg-d" onchange="signSave()"> طباعة اسم المدير</label>
-      <input id="sg-dn" placeholder="اسم المدير (اختياري)" oninput="signSave()" style="width:100%;box-sizing:border-box;padding:8px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit">
+      <div style="display:flex;gap:6px"><input id="sg-dn" placeholder="اسم المدير (اختياري)" oninput="signSave()" style="flex:1;min-width:0;box-sizing:border-box;padding:8px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit"><select id="sg-dg" onchange="signSave()" style="border:2px solid #e5e7eb;border-radius:10px;padding:8px;font-family:inherit;background:#fff"><option value="m">مدير</option><option value="f">مديرة</option></select></div>
     </details>
     <div class="fg" id="pr-stu-wrap" style="margin-top:8px"><label>الطالب</label><select id="pr-stu"></select></div>
     <details class="res-box" id="res-box">
@@ -2807,19 +2807,19 @@ function selPrExam(n,el){curPrEx=n;document.querySelectorAll('#pr-exams .etab').
 function signKey(){return 'mr_sign_v1'+(OFFICE?'_'+OFFICE:'');}   // في نمط المكتب لكل عميل توقيعاته
 function signPrefs(){try{return JSON.parse(localStorage.getItem(signKey())||'{}')||{};}catch(e){return {};}}
 function signNames(ci){
-  const p=signPrefs(),o={t:'',d:'',tl:'المعلم / المعلمة',dl:'المدير'};
+  const p=signPrefs(),o={t:'',d:'',tl:p.tg==='f'?'المعلمة':'المعلم',dl:p.dg==='f'?'المديرة':'المدير'};
   if(p.t)o.t=String(p.tn||'').trim();
   if(p.d)o.d=String(p.dn||'').trim();
   return o;
 }
 function signHtml(ci){const n=signNames(ci);return '<div class="bul-sign"><div>'+n.tl+':'+(n.t?'<br><span style="font-weight:700">'+esc(n.t)+'</span>':'')+'</div><div>'+n.dl+':'+(n.d?'<br><span style="font-weight:700">'+esc(n.d)+'</span>':'')+'</div></div>';}
 function signSave(){
-  const o={t:$('sg-t').checked,d:$('sg-d').checked,tn:$('sg-tn').value,dn:$('sg-dn').value};
+  const o={t:$('sg-t').checked,d:$('sg-d').checked,tn:$('sg-tn').value,dn:$('sg-dn').value,tg:$('sg-tg').value,dg:$('sg-dg').value};
   try{localStorage.setItem(signKey(),JSON.stringify(o));}catch(e){}
 }
 function signInit(){
   const p=signPrefs();
-  if($('sg-t')){$('sg-t').checked=!!p.t;$('sg-d').checked=!!p.d;$('sg-tn').value=p.tn||'';$('sg-dn').value=p.dn||'';}
+  if($('sg-t')){$('sg-t').checked=!!p.t;$('sg-d').checked=!!p.d;$('sg-tn').value=p.tn||'';$('sg-dn').value=p.dn||'';$('sg-tg').value=p.tg==='f'?'f':'m';$('sg-dg').value=p.dg==='f'?'f':'m';}
 }
 // العام الدراسي بترتيب عربي: تُقرأ السنة الأولى من اليمين (2026 ثم 2027). علامة الاتجاه (RLM) حول الشرطة تمنع المتصفح من دمج الرقمين في كتلة واحدة تُعرض من اليسار
 function yearRtl(y){const m=/^\s*([0-9٠-٩]{4})\s*([\/\-–])\s*([0-9٠-٩]{4})\s*$/.exec(String(y||''));return m?m[1]+'‏'+m[2]+'‏'+m[3]:String(y||'');}
