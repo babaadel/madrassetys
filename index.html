@@ -3372,7 +3372,7 @@ function endSync(){syncing=false;document.body.classList.remove('syncing');$('sy
 async function startAuth(){
   let c=null;try{c=JSON.parse(localStorage.getItem(PROF_KEY)||'null');}catch(e){}
   let fast=false;
-  if(c&&c.uid&&window.SCH&&localStorage.getItem('mr_school_v4')){
+  if(c&&c.uid&&window.SCH&&localStorage.getItem('mr_school_v4')&&(!OFFICE||officeStartResume())){
     try{
       const cached=JSON.parse(localStorage.getItem('mr_school_v4'));
       if(cached&&typeof cached==='object'&&!Array.isArray(cached)){
@@ -3404,6 +3404,8 @@ async function enterApp(user,fast,client){
   const bail=(mode,msg)=>{if(fast){endSync();setRole('none');}showAuth(mode,msg);};
   const toPlat=async msg=>{if(fast||client){endSync();setRole('none');}hideAuth();await openPlat(true);if(msg){try{$('plat-err').textContent=msg;}catch(e){}}};   // لوحة المنصة (وعند فشل فتح عميل نعرض سبب الفشل فيها)
   let prof=null,sub=null,asClient=false;
+  // دون إنترنت: جهاز مدير المنصة يبدأ أيضًا بقائمة العملاء (النسخ المحلية) إلا إذا وجب الرجوع إلى العميل المفتوح
+  if(!client&&OFFICE&&!navigator.onLine&&!officeStartResume()&&(()=>{try{return localStorage.getItem('mr_plat_dev')==='1';}catch(e){return false;}})()){await toPlat();return;}
   try{
     if(!navigator.onLine)throw new Error('offline');
     let isPlat=false,platErr=false;
@@ -3411,7 +3413,7 @@ async function enterApp(user,fast,client){
     if(platErr&&OFFICE)isPlat=true;   // بطء أو انقطاع: من فتح عميلاً من قبل هو مدير المنصة (والقواعد تحمي البيانات)
     window.IS_PLAT=isPlat;
     if(isPlat){try{localStorage.setItem('mr_plat_dev','1');}catch(e){}}
-    if(isPlat&&!client&&OFFICE)client=OFFICE;   // إعادة فتح الصفحة: نعود إلى آخر عميل
+    if(isPlat&&!client&&OFFICE&&officeStartResume())client=OFFICE;   // إعادة تحميل داخل الجلسة (أو تعديلات معلّقة): نعود إلى العميل المفتوح؛ وفي التشغيل الجديد تُعرض قائمة العملاء
     if(isPlat&&!client){toPlat();return;}   // مدير المنصة بلا عميل مفتوح: يفتح اللوحة
     asClient=isPlat&&!!client;
     if(asClient){setSch(client);}
@@ -3656,8 +3658,14 @@ const WILAYAS=['الحوض الشرقي','الحوض الغربي','لعصابة
 function officeSet(info){
   OFFICE=info?String(info.id):'';OFFICE_INFO=info||null;
   try{if(info)localStorage.setItem('mr_client',JSON.stringify(info));else localStorage.removeItem('mr_client');}catch(e){}
+  try{if(info)sessionStorage.setItem('mr_office_open','1');else sessionStorage.removeItem('mr_office_open');}catch(e){}
   officeBar();
 }
+// شاشة البدء لمدير المنصة: عند تشغيل التطبيق من جديد تظهر قائمة العملاء ليختار منها.
+// نعود مباشرة إلى العميل المفتوح فقط في حالتين: إعادة تحميل الصفحة داخل الجلسة نفسها، أو وجود تعديلات لم تُرسَل بعد لذلك العميل.
+function officeResume(){try{return sessionStorage.getItem('mr_office_open')==='1';}catch(e){return true;}}
+function officePending(){try{const d=JSON.parse(localStorage.getItem('mr_dirty_v1')||'null');return !!(d&&hasDirty(d));}catch(e){return true;}}
+function officeStartResume(){return officeResume()||officePending();}
 function officeBar(){
   const el=$('client-bar');if(!el)return;
   if(!OFFICE||role==='none'){el.style.display='none';return;}
@@ -4110,6 +4118,9 @@ async function openPlat(standalone){
     try{$('plat-wa-box').style.display='none';$('plat-sub').textContent='أضف عميلاً (معلماً) وافتح مساحته لتدخل تلاميذه ودرجاته وتطبع كشوفه. «كل الحسابات (قديمة)» تعرض ما أُنشئ قبل نمط المكتب لتحذفه إن شئت.';}catch(e){}
   }
   $('plat-enter').textContent=OFFICE?'⬅️ العودة إلى العميل الحالي':'⬅️ العودة إلى التطبيق';
+  {const pe=$('plat-enter');
+   if(standalone&&OFFICE){pe.style.display='';pe.textContent='⬅️ متابعة آخر عميل: '+((OFFICE_INFO&&OFFICE_INFO.c)||'');pe.onclick=()=>openClient(OFFICE);}
+   else pe.onclick=()=>closePlat();}
   $('plat-overlay').style.display='flex';
   $('plat-wa').value=platWa();
   waSync().then(()=>{const f=$('plat-wa');if(f&&document.activeElement!==f)f.value=platWa();});
