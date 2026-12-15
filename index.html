@@ -2510,6 +2510,55 @@ textarea{border:1.5px solid #d1fae5;border-radius:9px;padding:8px 11px;font-fami
 .bul.dc table.swp{table-layout:fixed;width:100%}.bul.dc table.swp th{background:#e5e7eb;font-size:15px}.bul.dc table.swp td{font-size:14px;height:32px;padding:3px 6px}.bul.dc table.swp td.r{text-align:right}
 .bul.dc .bul-banner{width:60%}
 .dc-p{font-size:18px;line-height:2.3;font-weight:700}
+/* ===== الكشف الفردي: تصميم عصري بالأبيض والأسود (كشفان في ورقة A4 عند الطباعة) ===== */
+.bul.bz{border:2.5px solid #000;outline:0;border-radius:14px;padding:12px 14px}
+.bul.bz .bul-top{align-items:center}
+.bul.bz .bul-side{font-size:12px;font-weight:800;line-height:1.5}
+.bul.bz .bul-logo{width:72px;height:72px;position:relative;top:-6px}
+.bz-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#e5e5e5;border:2px solid #000;border-radius:10px;padding:3px 16px;margin:6px 0 5px}
+.bz-bar b{font-size:21px;font-weight:900;line-height:1.35}
+.bz-bar span{background:#fff;border:1.5px solid #000;font-size:14px;font-weight:900;padding:1px 14px;border-radius:999px;white-space:nowrap}
+.bz-who{display:flex;gap:6px;margin-bottom:6px}
+.bz-who>div{border:1.5px solid #000;border-radius:9px;padding:2px 10px;line-height:1.25;white-space:nowrap}
+.bz-who>div:nth-child(1){flex:1;min-width:0}
+.bz-who small{display:block;font-size:11px;font-weight:700}
+.bz-who b{display:block;font-size:16px;font-weight:900;overflow:hidden;text-overflow:ellipsis}
+.bul.bz table.bz-t{border-collapse:collapse;table-layout:fixed;width:100%;border:2.5px solid #000}
+.bul.bz table.bz-t th,.bul.bz table.bz-t td{border:2.5px solid #000;padding:0 6px;height:var(--rh,26px);font-size:14px;font-weight:800;text-align:center;vertical-align:middle;line-height:1.2}
+.bul.bz table.bz-t thead th{background:#e5e5e5;height:22px;font-size:13.5px}
+.bul.bz table.bz-t td.sub{text-align:right;padding-right:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bz-side{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.bz-top{display:flex;gap:5px}
+.bz-sum{flex:1;display:flex;flex-direction:column;gap:5px}
+.bz-c{border:2px solid #000;border-radius:10px;text-align:center;padding:3px 6px;background:#fff;color:#000}
+.bz-c.wide{grid-column:1/-1}
+.bz-c span{display:block;font-size:12px;font-weight:800;line-height:1.3}
+.bz-c b{display:block;font-size:24px;font-weight:900;line-height:1.2;direction:ltr;unicode-bidi:isolate}
+.bz-c b i{font-style:normal;font-size:12.5px;font-weight:700;margin-inline-start:1px}
+.bz-c em{display:block;font-style:normal;font-size:12px;font-weight:800;line-height:1.25}
+.bz-c.avg,.bz-c.gen{background:#e5e5e5}
+.bz-top>.bz-c.rk{flex:1;display:flex;flex-direction:column;justify-content:center}
+.bz-top>.bz-c.rk b{font-size:34px}
+.bz-c.gen{display:flex;align-items:center;justify-content:space-between;padding:2px 12px}
+.bz-c.gen span{font-size:13px}.bz-c.gen b{font-size:20px}
+.bz-c.rsl{border-width:3px;flex:1;display:flex;flex-direction:column;justify-content:center;min-height:50px}
+.bz-c.rsl b{font-size:20px;direction:rtl}
+.bz-c.rsl.p b,.bz-c.rsl.p em{color:#15803d}.bz-c.rsl.f b,.bz-c.rsl.f em{color:#b91c1c}.bz-c.rsl.w b,.bz-c.rsl.w em{color:#c2410c}
+.bz-ex{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.bz-ex>div{border:1.5px solid #000;border-radius:8px;text-align:center;padding:1px 2px}
+.bz-ex em{display:block;font-style:normal;font-size:11px;font-weight:800;line-height:1.3}
+.bz-ex .v{display:block;font-size:13.5px;color:#000!important}
+@media print{
+.bul.bz:not(.bulc){padding:2.5mm 4mm;border-radius:12px}
+.bul.bz .bul-side,.bul.bz:not(.bulc) .bul-side{font-size:13px;line-height:1.35}
+.bul.bz:not(.bulc) .bul-logo{width:68px;height:68px}
+.bz-main{display:grid;grid-template-columns:1fr 250px;gap:10px;align-items:stretch}
+.bz-side{margin-top:0}
+.bz-tw{height:100%}.bul.bz table.bz-t{height:100%}
+.bul.bz:not(.bulc) table.bz-t th,.bul.bz:not(.bulc) table.bz-t td{padding:0 4px;line-height:1.2}
+.bul.bz:not(.bulc) .bul-sign{min-height:0;margin-top:auto;padding-top:3px;font-size:12px}
+}
+.bul .v .gn{display:inline-block;min-width:5ch;text-align:right;font-weight:800}.bul .v .gd{display:inline-block;min-width:3ch;text-align:left;font-style:normal;font-weight:800}
 `;
 (function(){try{if(document.head&&document.createElement){const st=document.createElement('style');st.textContent=BUL_CSS;document.head.appendChild(st);}}catch(e){}})();
 
@@ -2709,59 +2758,44 @@ function buildBulletin(stu,ci,exam,rank,pgend){
     const a=parseFloat(calcAvg(stu.id,e,ci));
     return `<span class="v ${cls(a)}">${f2(a)}\\${SCALE}</span>`;
   };
-  // توزيع كتل معدلات الامتحانات بحسب عدد المواد
-  const base=Math.floor(n/3),rem=n%3;
-  const sz=[base+(rem>0?1:0),base+(rem>1?1:0),base];
-  const r2=sz[0]+1,r3=sz[0]+sz[1]+2;
-  const bodyRows=n+2;
-  const motto=esc(S.motto||'بالعلم ترتقي الأمم');
+  const lv=levOf(ci);
+  // صفوف المواد: اسم المادة + الدرجة (بحدود جدول واضحة)
   let rows='';
-  for(let r=0;r<=bodyRows;r++){
-    let c1='',c2='';
-    if(r===0){c1='<th>المواد</th>';c2='<th>الدرجات</th>';}
-    else if(r<=n){
-      const sb=subs[r-1];const v=abx?undefined:g[sb.name];
-      c1=`<td class="sub">${esc(sb.name)}</td>`;
-      c2=`<td><span class="v">${v!==undefined&&v!==''?esc(fmtMark(v))+'\\'+sb.coeff[levOf(ci)]:'—'}</span></td>`;
-    }else if(r===n+1){
-      c1='<td class="sub">المجموع</td>';
-      c2=`<td><span class="v">${has?fmtMark(calcTotal(stu.id,exam,ci))+'\\'+mt:'—'}</span></td>`;
-    }else{
-      c1='<td class="sub">المعدل</td>';
-      c2=`<td><span class="v ${has?cls(avg):''}">${has?f2(avg)+'\\'+SCALE:'—'}</span></td>`;
-    }
-    let c3='',c4='';
-    const remark=`${resV?`<div class="res ${RESC[resV]}">${resL(resV,stu)}</div>${resV==='p'&&getMen(stu.id,exam)?`<div class="res" style="font-size:12px;margin-top:2px">بتقدير: ${esc(getMen(stu.id,exam))}</div>`:''}`:''}`;
-    if(isE3){
-      if(r===0)c3='<th>معدل الامتحان الأول</th>';
-      else if(r===1)c3=`<td rowspan="${sz[0]}">${exAvg(1)}</td>`;
-      else if(r===r2)c3='<th>معدل الامتحان الثاني</th>';
-      else if(r===r2+1)c3=`<td rowspan="${sz[1]}">${exAvg(2)}</td>`;
-      else if(r===r3)c3='<th>معدل الامتحان الثالث</th>';
-      else if(r===r3+1)c3=`<td rowspan="${sz[2]}">${exAvg(3)}</td>`;
-      if(r===0)c4=`<td rowspan="${sz[0]+1}" class="mot">${motto}</td>`;
-      else if(r===r2)c4='<th>الملاحظات</th>';
-      else if(r===r2+1)c4=`<td rowspan="${bodyRows-r2}">${remark}</td>`;
-    }else{
-      if(r===0)c4=`<td rowspan="4" class="mot">${motto}</td>`;
-      else if(r===4)c4='<th>الملاحظات</th>';
-      else if(r===5)c4=`<td rowspan="${bodyRows-4}">${remark}</td>`;
-    }
-    rows+=`<tr>${c1}${c2}${c3}${c4}</tr>`;
-  }
-  return `<div class="bul${pgend?' pgend':''}">
-    ${bulHeader(ci,examTitle)}
-    <div class="bul-info">
-      <div>الاسم الكامل: <b>${esc(stu.name)}</b></div>
-      <div>الرقم المدرسي: <b>${esc(stu.schoolNum||'—')}</b></div>
-      <div>رقم النداء: <b>${esc(stu.callNum||'—')}</b></div>
+  subs.forEach(sb=>{
+    const v=abx?undefined:g[sb.name],cf=sb.coeff[lv];
+    const cell=(v!==undefined&&v!==''&&v!==null)?`<span class="v"><b class="gn">${esc(fmtMark(v))}</b>\\<i class="gd">${cf}</i></span>`:'<span class="v">—</span>';
+    rows+=`<tr><td class="sub">${esc(sb.name)}</td><td>${cell}</td></tr>`;
+  });
+  // بطاقات الملخص: المجموع، المعدل، الرتبة، الملاحظة (والكشف الأخير يضيف معدلات الامتحانات والمعدل العام)
+  const card=(k,label,val,sub)=>`<div class="bz-c ${k}"><span>${label}</span><b>${val}${sub?'<i>\\'+sub+'</i>':''}</b></div>`;
+  const cTot=card('tot','المجموع',has?fmtMark(calcTotal(stu.id,exam,ci)):'—',has?mt:'');
+  const cAvg=card('avg','المعدل',has?f2(avg):'—',has?SCALE:'');
+  const cRk=card('rk','الرتبة',hasF?rank:'—','');
+  const men=resV==='p'?getMen(stu.id,exam):'';
+  const cRes=`<div class="bz-c rsl ${resV||'n'}"><span>الملاحظة</span><b>${resV?resL(resV,stu):'—'}</b>${men?'<em>بتقدير: '+esc(men)+'</em>':''}</div>`;
+  const mt3=e=>`<div><em>الامتحان ${['','الأول','الثاني','الثالث'][e]}</em>${exAvg(e)}</div>`;
+  const sum=`<div class="bz-top"><div class="bz-sum">${cTot}${cAvg}</div>${cRk}</div>`;
+  const side=isE3
+    ?sum+`<div class="bz-ex">${mt3(1)}${mt3(2)}${mt3(3)}</div>`+card('gen','المعدل العام',hasF?f2(final):'—',hasF?SCALE:'')+cRes
+    :sum+cRes;
+  const rh=Math.max(20,Math.min(27,Math.floor(226/Math.max(n,1))));
+  const nl=String(stu.name||'').length;
+  return `<div class="bul bz${pgend?' pgend':''}">
+    ${bulHeader(ci,examTitle,undefined,true)}
+    <div class="bz-bar"><b>كشف الدرجات</b><span>${examTitle}</span></div>
+    <div class="bz-who">
+      <div><small>الاسم الكامل</small><b${nl>30?' style="font-size:13px"':nl>24?' style="font-size:14.5px"':''}>${esc(stu.name)}</b></div>
+      <div><small>الرقم المدرسي</small><b>${esc(stu.schoolNum||'—')}</b></div>
+      <div><small>رقم النداء</small><b>${esc(stu.callNum||'—')}</b></div>
     </div>
-    <div class="bul-rank">${isE3?`<span>المعدل العام: <span class="v">${hasF?f2(final):'—'}</span></span>`:''}<span>الرتبة: <span class="v">${hasF?rank:'—'}</span></span></div>
-    <table>
-      <colgroup>${isE3?'<col style="width:27%"><col style="width:18%"><col style="width:24%"><col style="width:31%">':'<col style="width:34%"><col style="width:24%"><col style="width:42%">'}</colgroup>
-      ${rows}
-
-    </table>
+    <div class="bz-main" style="--rh:${rh}px">
+      <div class="bz-tw"><table class="bz-t">
+        <colgroup><col style="width:58%"><col></colgroup>
+        <thead><tr><th>المادة</th><th>الدرجة</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      <div class="bz-side">${side}</div>
+    </div>
     ${signHtml(ci)}
   </div>`;
 }
@@ -2835,7 +2869,7 @@ function kashFit(root){
     });
   }catch(e){}
 }
-function bulHeader(ci,examTitle,ttl){
+function bulHeader(ci,examTitle,ttl,topOnly){
   return `<div class="bul-top">
       <div class="bul-side"><div class="bul-blk">
         ${H.country?`<div>${esc(H.country)}</div>`:''}
@@ -2851,8 +2885,9 @@ function bulHeader(ci,examTitle,ttl){
         ${(ci===null||ci===undefined)?'':`<div>القسم: ${esc(clsShow(S.classes[ci]))}</div>`}
       </div></div>
     </div>
+${topOnly?'':`
     <div class="bul-exam">${examTitle}</div>
-    <div class="bul-banner">${ttl===undefined?'كشف الدرجات':esc(ttl)}</div>`;
+    <div class="bul-banner">${ttl===undefined?'كشف الدرجات':esc(ttl)}</div>`}`;
 }
 
 const KP_R1=21,KP_R2=35,KPL_R1=10,KPL_R2=23;   // سعة الصفحة الأولى (مع الرأسية) وبقية الصفحات، بوحدة صف واحد
