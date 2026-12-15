@@ -828,6 +828,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <button class="btn btn-green" onclick="glCreate()">➕ توليد رابط</button>
     </div>
     <div id="gl-list"></div>
+    <div id="gl-undo"></div>
     <div class="modal-footer"><button class="btn" style="flex:1;background:#f3f4f6" onclick="closeModal('modal-glinks')">إغلاق</button></div>
   </div>
 </div>
@@ -4326,7 +4327,7 @@ function glOpen(){
   if(!window.SCH){showToast('⚠️ افتح عميلًا أولًا');return;}
   $('gl-ci').innerHTML=S.classes.map((c,i)=>`<option value="${i}">${esc(clsShow(c))}</option>`).join('');
   $('gl-ci').value=String(curGC);$('gl-ex').value=String(curEx);
-  openModal('modal-glinks');glWatchStart();glRender();
+  openModal('modal-glinks');glWatchStart();glRender();undoScanRender();
 }
 async function glCreate(){
   const ci=Number($('gl-ci').value),ex=Number($('gl-ex').value),ro=$('gl-kind').value==='r';
@@ -4342,6 +4343,7 @@ function glState(r){return r.status==='active'?((r.exp&&r.exp<Date.now())?'expir
 function glRender(){
   const el=$('gl-list');if(!el||!$('modal-glinks').classList.contains('open'))return;
   const dt=ms=>{const d=new Date(ms);return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear();};
+  undoScanRender();
   if(!GL.rows.length){el.innerHTML='<div class="empty" style="padding:14px">لا توجد روابط بعد لهذا العميل</div>';return;}
   const chip={active:['#dcfce7','#166534','✅ فعّال'],submitted:['#dbeafe','#1e40af','📨 تم الإرسال'],revoked:['#fee2e2','#991b1b','⛔ ملغى'],expired:['#fef3c7','#92400e','⌛ منتهٍ']};
   el.innerHTML=GL.rows.map(r=>{
@@ -4478,25 +4480,78 @@ function glNewRender(){
       <div style="font-size:12px;color:#444;margin-top:5px;line-height:1.8">${sc||'بلا درجات'}</div></div>`;}).join('');
 }
 // يضيف التلاميذ إلى القسم ويحفظ درجاتهم. mergeDup=true: الاسم الموجود في القسم أصلًا تُكتب فوق درجاته بدل إضافة نسخة ثانية
+// ---------- التراجع عن إضافة وصلت من رابط (تلاميذ جدد + درجات تلاميذ موجودين) ----------
+// تُحفظ على هذا الجهاز لكل عميل (آخر 8 عمليات). لا تشمل الدرجات التي يكتبها العميل مباشرةً لتلاميذ مسجَّلين.
+const UNDO_KEY='mr_undo_scan_v1';
+function undoScanAll(){try{return JSON.parse(localStorage.getItem(UNDO_KEY)||'{}')||{};}catch(e){return {};}}
+function undoScanList(){return (undoScanAll()[window.SCH]||[]);}
+function undoScanSave(a){try{const o=undoScanAll();o[window.SCH]=a.slice(0,8);localStorage.setItem(UNDO_KEY,JSON.stringify(o));}catch(e){}}
+function undoScanPut(rec){undoScanSave([rec].concat(undoScanList()));}
+function undoScanRender(){
+  const el=$('gl-undo');if(!el)return;
+  const a=undoScanList();
+  if(!a.length){el.innerHTML='';return;}
+  const f=ms=>{const d=new Date(ms),z=n=>String(n).padStart(2,'0');return d.getDate()+'/'+(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes());};
+  el.innerHTML='<div style="font-weight:800;font-size:13px;margin:10px 0 6px">↩️ التراجع عن إضافة سابقة</div>'+a.map(r=>{
+    const parts=[];if(r.add&&r.add.length)parts.push('أُضيف '+r.add.length+' تلميذ');if(r.prev&&r.prev.length)parts.push('حُدِّثت '+r.prev.length+' درجة لتلاميذ موجودين');
+    return `<div style="border:1.5px solid #e5e7eb;border-radius:10px;padding:8px 10px;margin-bottom:6px;display:flex;align-items:center;gap:8px"><div style="flex:1;font-size:12.5px"><b>${esc(r.l||'')}</b> — ${r.kind==='r'?'📋 قائمة':esc(exName(r.ex))}<br><span style="color:#555">${parts.join(' و')} · ${f(r.t)}</span></div><button class="btn btn-sm" style="background:#fee2e2;color:#991b1b" onclick="undoScanRun(${r.t})">↩️ تراجع</button></div>`;
+  }).join('');
+}
+function undoScanRun(t){
+  const rec=undoScanList().find(x=>x.t===t);if(!rec)return;
+  if(role!=='admin'||viewingYear||!canEdit(rec.ci)){showToast('⚠️ لا يمكن التراجع الآن');return;}
+  const gone=(rec.add||[]).filter(id=>(S.students||[]).some(x=>x.id===id));
+  const prev=(rec.prev||[]).filter(p=>(S.students||[]).some(x=>x.id===p.id));
+  if(!gone.length&&!prev.length){undoScanSave(undoScanList().filter(x=>x.t!==t));undoScanRender();showToast('لا يوجد ما يُتراجع عنه (حُذف التلاميذ مسبقًا)');return;}
+  let msg='التراجع عن هذه الإضافة؟';
+  if(gone.length)msg+='\nسيُحذف '+gone.length+' تلميذ أُضيفوا بها، مع كل درجاتهم (حتى ما دوّنته لهم بعد ذلك).';
+  if(prev.length)msg+='\nوستُرجَع '+prev.length+' درجة لتلاميذ موجودين إلى قيمتها قبل الإضافة.';
+  if(!confirm(msg))return;
+  prev.forEach(p=>{
+    const st=S.students.find(x=>x.id===p.id);
+    if(!S.grades)S.grades={};if(!S.grades[p.id])S.grades[p.id]={};if(!S.grades[p.id][p.ex])S.grades[p.id][p.ex]={};
+    const cur=S.grades[p.id][p.ex][p.sub];
+    if(p.old===null||p.old===undefined){delete S.grades[p.id][p.ex][p.sub];markG(p.id,p.ex,p.sub,null);}
+    else{S.grades[p.id][p.ex][p.sub]=p.old;markG(p.id,p.ex,p.sub,p.old);}
+    try{logGrade(st,p.ex,p.sub,cur,p.old===null?'':p.old);}catch(e){}
+  });
+  gone.forEach(id=>{
+    const g=S.students.find(x=>x.id===id);if(!g)return;
+    logEvent({k:'__del',s:id,n:g.name,c:g.classIdx});
+    if(S.grades)delete S.grades[id];
+    dirty.stu[id]=null;
+  });
+  const set=new Set(gone);S.students=S.students.filter(x=>!set.has(x.id));
+  undoScanSave(undoScanList().filter(x=>x.t!==t));
+  sv(true);mkAllCtabs();
+  setTimeout(()=>{try{renderStuTable();renderGrades();}catch(e){}},50);
+  undoScanRender();
+  showToast('↩️ تم التراجع'+(gone.length?': حُذف '+gone.length+' تلميذ':'')+(prev.length?' واسْتُرجعت '+prev.length+' درجة':''),5000);
+}
 function glNewCommit(L,rows,mergeDup){
   const ci=L.ci,ex=L.ex;
   if(!S.students)S.students=[];
   const have=new Map();
   if(mergeDup)S.students.filter(x=>x.classIdx===ci).forEach(x=>{const k=glNorm(x.name);if(k&&!have.has(k))have.set(k,x);});
   const used=new Set(S.students.filter(x=>x.classIdx===ci).map(x=>parseInt(x.callNum)||0));
-  let nxt=Math.max(0,...used)+1,added=0,gn=0;const base=Date.now(),ids=[];
+  let nxt=Math.max(0,...used)+1,added=0,gn=0;const base=Date.now(),ids=[],addIds=[],prev=[];
   rows.forEach((r,i)=>{
     const old=mergeDup?have.get(glNorm(r.n)):null;
     if(old){ids.push([old.id,r]);return;}
     let cn=parseInt(r.c)||0;if(!cn||used.has(cn))cn=nxt;
     used.add(cn);if(cn>=nxt)nxt=cn+1;
     const rec={id:base+i,callNum:String(cn),name:String(r.n).trim(),schoolNum:'',nni:'',nameFr:'',gender:'',classIdx:ci};
-    S.students.push(rec);dirty.stu[rec.id]=JSON.parse(JSON.stringify(rec));ids.push([rec.id,r]);added++;
+    S.students.push(rec);dirty.stu[rec.id]=JSON.parse(JSON.stringify(rec));ids.push([rec.id,r]);added++;addIds.push(rec.id);
     logEvent({k:'__add',s:rec.id,n:rec.name,c:ci});
   });
   const oc=curGC;curGC=ci;
-  if(!examIsClosed(ex))ids.forEach(([id,r])=>(L.subs||[]).forEach(sb=>{const v=Number(r.g[sb.n]);if(r.g[sb.n]!==undefined&&r.g[sb.n]!==null&&isFinite(v)&&v>=0){setG(id,ex,sb.n,String(v));gn++;}}));
+  if(!examIsClosed(ex))ids.forEach(([id,r])=>(L.subs||[]).forEach(sb=>{const v=Number(r.g[sb.n]);if(r.g[sb.n]!==undefined&&r.g[sb.n]!==null&&isFinite(v)&&v>=0){
+    const before=(((S.grades||{})[id]||{})[ex]||{})[sb.n];
+    setG(id,ex,sb.n,String(v));gn++;
+    if(addIds.indexOf(id)<0)prev.push({id,ex,sub:sb.n,old:before===undefined?null:before});   // درجات تلميذ موجود تغيّرت: نحفظ القيمة السابقة للتراجع
+  }}));
   curGC=oc;
+  if(added||prev.length)undoScanPut({t:Date.now(),l:L.cl||S.classes[ci]||'',ci,ex,kind:(L.subs||[]).length?'g':'r',add:addIds,prev,gn});
   sv(true);mkAllCtabs();setTimeout(()=>{try{renderStuTable();renderGrades();}catch(e){}},50);
   return {added,merged:ids.length-added,gn};
 }
@@ -4514,7 +4569,7 @@ async function glAutoAdd(id){
     if(rows.length){
       const res=glNewCommit(L,rows,true);
       const closed=examIsClosed(L.ex);
-      showToast('✅ أُضيف '+res.added+' تلميذ جديد'+(res.merged?' وحُدِّثت درجات '+res.merged+' موجود':'')+(res.gn?' وحُفظت '+res.gn+' درجة':'')+(closed?' (الامتحان مغلق: الأسماء فقط)':'')+' — من العميل',6000);
+      showToast('✅ أُضيف '+res.added+' تلميذ جديد'+(res.merged?' وحُدِّثت درجات '+res.merged+' موجود':'')+(res.gn?' وحُفظت '+res.gn+' درجة':'')+(closed?' (الامتحان مغلق: الأسماء فقط)':'')+' — من العميل (للتراجع: روابط الدرجات)',7000);
     }
     await glUpd(id,{nw:[]});
   }catch(e){delete GL.auto[key];}
