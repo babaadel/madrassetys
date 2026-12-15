@@ -735,6 +735,11 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     </div>
     <a id="me-wa" class="wa-btn" href="#" target="_blank" rel="noopener" style="display:none;margin-bottom:6px">💬 تواصل مع إدارة المنصة (واتساب)<span id="me-wa-n" dir="ltr"></span></a>
     <button class="btn btn-full" id="me-install" style="display:none;background:#eef2ff;color:#3730a3;margin-bottom:6px" onclick="installApp()">📲 ثبّت التطبيق على هاتفك</button>
+    <div id="me-bk" style="display:none">
+      <button class="btn btn-full" style="background:#ecfdf5;color:#065f46;margin-bottom:6px" onclick="bkExport()">💾 نسخة احتياطية (تنزيل ملف)</button>
+      <button class="btn btn-full" style="background:#fff7ed;color:#9a3412;margin-bottom:6px" onclick="document.getElementById('bk-file').click()">♻️ استعادة من ملف احتياطي</button>
+      <input type="file" id="bk-file" accept=".json,application/json" style="display:none" onchange="bkPick(this)">
+    </div>
     <button class="btn btn-full" id="me-plat" style="display:none;background:#fef3c7;margin-bottom:6px" onclick="closeModal('modal-me');openPlat()">🛠 العملاء وإدارة المنصة</button>
     <button class="btn btn-full" style="background:#f3f4f6" onclick="closeModal('modal-me')">إغلاق</button>
   </div>
@@ -3834,6 +3839,7 @@ function clOffUi(msg){
   else h+='<div>💾 نسخة العمل بلا إنترنت: <b>'+have+'</b> من '+rows.length+' عميل</div>';
   if(on&&!clBusy)h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn btn-sm btn-green" onclick="clPrefetch(true)">📥 حفظ نسخ كل العملاء</button>'+(pend?'<button class="btn btn-sm" style="background:#fef3c7" onclick="clSyncPending()">⬆️ إرسال تعديلات '+pend+' عميل</button>':'')+'</div>';
   else if(!on&&pend)h+='<div style="margin-top:4px;color:#92400e">⏳ '+pend+' عميل لديهم تعديلات ستُرسَل عند عودة الإنترنت.</div>';
+  if(!clBusy)h+='<div style="margin-top:6px"><button class="btn btn-sm" style="background:#ecfdf5;color:#065f46" onclick="bkExportAll()">💾 ملف احتياطي لكل العملاء</button></div>';
   el.innerHTML=h;el.style.display='block';
 }
 async function clPaint(msg){await clRefreshMap();try{platRender();}catch(e){}clOffUi(msg);}
@@ -4276,12 +4282,71 @@ function setRole(r,id){
   refreshAll();
   
 }
+// ---------- نسخة احتياطية واستعادة ----------
+// الملف: {app,v,at,clients:[{id,c,n,w,school,year,ns,s}]} — نسخة عميل واحد أو كل العملاء. الاستعادة تضع نسخة العميل المفتوح مكان بياناته كلها.
+const BK_KEYS=Array.from(new Set(ADMIN_KEYS.concat(CFG_KEYS,['grades','att'])));
+function bkSnap(st){const o={};BK_KEYS.forEach(k=>{if(st[k]!==undefined)o[k]=st[k];});return JSON.parse(JSON.stringify(o));}
+function bkEntry(id,info,st){info=info||{};return {id:String(id||''),c:info.c||'',n:info.n||'',w:info.w||'',school:st.school||'',year:st.year||'',ns:(st.students||[]).length,s:bkSnap(st)};}
+function bkDownload(entries,label){
+  const d=new Date(),z=n=>String(n).padStart(2,'0');
+  const nm=String(label||'نسخة').replace(/[\\\/:*?"<>|]+/g,'').trim().slice(0,40)||'نسخة';
+  const doc={app:'kashoufi-backup',v:1,at:d.toISOString(),clients:entries};
+  dlBlob(new Blob([JSON.stringify(doc)],{type:'application/json'}),nm+'-'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'.json');
+}
+function bkExport(){
+  if(role!=='admin'||viewingYear||!window.SCH){showToast('⚠️ افتح العميل بحساب المشرف أولًا');return;}
+  const e=bkEntry(window.SCH,OFFICE_INFO,S);
+  bkDownload([e],'نسخة-'+(e.c||e.school||'مدرسة'));
+  closeModal('modal-me');
+  showToast('💾 نُزّلت النسخة الاحتياطية ('+e.ns+' تلميذ). احفظ الملف في مكان آمن',6000);
+}
+// نسخة لكل العملاء (من النسخ المحلية على هذا الجهاز بعد تحديثها من الخادم)
+async function bkExportAll(){
+  if(clBusy)return;
+  if(navigator.onLine)await clPrefetch(true);
+  const recs=(await clAll()).filter(x=>x&&x.s);
+  const es=[];
+  recs.forEach(r=>{let st=null;try{st=JSON.parse(r.s);}catch(e){}if(st&&typeof st==='object'&&!Array.isArray(st))es.push(bkEntry(r.id,r.info,st));});
+  if(!es.length){showToast('⚠️ لا توجد نسخ محلية. اضغط «حفظ نسخ كل العملاء» وأنت متصل أولًا',5000);return;}
+  bkDownload(es,'نسخة-كل-العملاء');
+  showToast('💾 نُزّل ملف يضم '+es.length+' عميل',6000);
+}
+async function bkPick(inp){
+  const f=inp.files&&inp.files[0];inp.value='';
+  if(!f)return;
+  if(role!=='admin'||viewingYear||!window.SCH){showToast('⚠️ افتح العميل بحساب المشرف أولًا');return;}
+  let doc=null;try{doc=JSON.parse(await f.text());}catch(e){}
+  if(!doc||doc.app!=='kashoufi-backup'||!Array.isArray(doc.clients)){showToast('⚠️ هذا ليس ملف نسخة احتياطية من المنصة',5000);return;}
+  const okc=doc.clients.filter(c=>c&&c.s&&typeof c.s==='object'&&!Array.isArray(c.s)&&Array.isArray(c.s.students)&&Array.isArray(c.s.classes));
+  if(!okc.length){showToast('⚠️ الملف لا يحوي بيانات صالحة',5000);return;}
+  let ent=okc.find(c=>String(c.id)===String(window.SCH)),warn='';
+  if(!ent){
+    if(okc.length>1){showToast('⚠️ الملف لعدة عملاء وليس فيه العميل المفتوح. افتح العميل المقصود ثم أعد المحاولة',6000);return;}
+    ent=okc[0];warn='\n\n⚠️ تنبيه: هذه النسخة تخصّ عميلًا آخر («'+(ent.c||ent.school||'؟')+'»)، وليس العميل المفتوح الآن!';
+  }
+  let when='';try{const d=new Date(doc.at);if(!isNaN(d))when=d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear();}catch(e){}
+  const msg='استعادة نسخة «'+(ent.c||ent.school||'')+'»'+(when?' المؤرَّخة '+when:'')+'؟\n• التلاميذ في النسخة: '+ent.s.students.length+' (الآن: '+(S.students||[]).length+')\nسيُستبدل كل ما في هذا العميل (التلاميذ والدرجات والغياب والإعدادات) بمحتوى النسخة.'+warn+'\n\nسأنزّل أولًا نسخة من الحالة الحالية للأمان.';
+  if(!confirm(msg))return;
+  bkDownload([bkEntry(window.SCH,OFFICE_INFO,S)],'قبل-الاستعادة-'+((OFFICE_INFO&&OFFICE_INFO.c)||S.school||'عميل'));
+  bkApply(ent.s);
+}
+function bkApply(d){
+  BK_KEYS.forEach(k=>{if(d[k]!==undefined)S[k]=JSON.parse(JSON.stringify(d[k]));else delete S[k];});
+  normalizeState();
+  curSC=curGC=curRkC=curPrC=curAC=0;
+  dirty.admin=true;dirty.year=true;   // كتابة كاملة: تُستبدل وثائق الأقسام والغياب والإعدادات على الخادم بمحتوى النسخة
+  sv();
+  closeModal('modal-me');
+  try{mkAllCtabs();refreshAll();}catch(e){try{renderStuTable();renderGrades();}catch(e2){}}
+  showToast('♻️ استُعيدت النسخة ('+(S.students||[]).length+' تلميذ) وتُرسَل إلى الخادم الآن',6000);
+}
 function openMe(){
   if(role==='none')return;
   const m=meObj(),FB=window.FB,em0=FB&&FB.auth.currentUser?FB.auth.currentUser.email:'',em=isSynthMail(em0)?String((PROF&&PROF.name)||''):em0;
   $('me-info').textContent=role==='admin'?('المشرف: '+em):((isAdmin?'المدير: ':'المعلم: ')+(m?m.name:'')+' — '+(m?(m.classIdxs||[]).map(i=>S.classes[i]).join('، '):''));
   $('cp-old').value='';$('cp-new').value='';$('cp-new2').value='';
   $('me-plat').style.display=window.IS_PLAT?'':'none';
+  $('me-bk').style.display=(role==='admin'&&!viewingYear&&window.SCH)?'':'none';
   waUi();instUi();
   $('modal-me').classList.add('open');
 }
