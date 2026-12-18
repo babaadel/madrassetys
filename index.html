@@ -1042,7 +1042,7 @@ let curSC=0,curGC=0,curEx=1,curRkC=0,curRkEx=1,curPrC=0,curPrEx=1;
 let saveTimer=null;
 
 // ============ JSONBIN SYNC (دمج آمن لعدة مستخدمين) ============
-const ADMIN_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','staff','students','schedule','satt','archive','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax'];
+const ADMIN_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','staff','students','schedule','satt','archive','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool'];
 function newDirty(){return {year:false,admin:false,g:{},att:{},login:{},loginSet:{},stu:{}};}
 let dirty=newDirty(),saving=false,againSave=false,inflight=null;
 // نمط المكتب: مدير المنصة يفتح «عملاء» داخل حسابه (مدارس فردية أنشأها هو، حقل o في وثيقة المدرسة). OFFICE = رمز العميل المفتوح
@@ -1201,7 +1201,7 @@ function stable(x){
   if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}';
   return JSON.stringify(x===undefined?null:x);
 }
-const CFG_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','lev','schedule','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax'];
+const CFG_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','lev','schedule','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool'];
 function cfgOf(st){const o={};CFG_KEYS.forEach(k=>{if(st[k]!==undefined)o[k]=st[k];});return clean(o);}
 function staffOf(st){return clean({list:(st.staff||[])});}
 function userDocOf(st){const cl={};(st.classIdxs||[]).forEach(i=>{cl[String(i)]=true;});return {role:isDirRec(st)?'admin':'teacher',staffId:st.id,name:st.name||'',classes:cl};}
@@ -1446,6 +1446,7 @@ function normalizeState(){
   if(!S.staff)S.staff=[];
   if(!Array.isArray(S.resRules))S.resRules=[];
   if(!S.subMax||typeof S.subMax!=='object'||Array.isArray(S.subMax))S.subMax={};
+  if(!S.clsSchool||typeof S.clsSchool!=='object'||Array.isArray(S.clsSchool))S.clsSchool={};
   applySubMax();
   if(!S.students)S.students=[];
   if(!S.grades)S.grades={};
@@ -1528,6 +1529,15 @@ function renderSetup(){
       <div class="fg"><label>➕ إضافة قسم جديد (مثل شعبة ثانية لنفس السنة) — يتبع منهج:</label><select id="xc-lev">${S.classes.slice(0,NLEV).map((c,i)=>`<option value="${i}">${esc(c)}</option>`).join('')}</select></div>
       <button class="btn btn-sm btn-green" style="margin-bottom:6px" onclick="addExtraClass()">➕ إضافة</button>
     </div>`;
+  {
+    // قسم في مدرسة أخرى (اختياري): يُطبع اسمها في ترويسة كشوف ذلك القسم بدل اسم المدرسة العام
+    let vis=S.classes.map((c,i)=>i);
+    try{const m=soloMe();if(m&&(m.classIdxs||[]).length)vis=vis.filter(i=>m.classIdxs.includes(i)||(S.clsSchool||{})[i]);}catch(e){}
+    const any=vis.some(i=>(S.clsSchool||{})[i]);
+    h+=`<details style="margin-top:10px;border-top:1px dashed #d1d5db;padding-top:8px"${any?' open':''}><summary style="cursor:pointer;font-weight:800">🏫 قسم في مدرسة أخرى؟ (اختياري)</summary>
+      <div style="font-size:12px;color:#555;margin:6px 0">إن كان لهذا العميل قسم في مدرسة غير «${esc(S.school||'المدرسة')}» فاكتب اسم تلك المدرسة أمام القسم، فتظهر في ترويسة كشوفه. اتركه فارغًا لبقية الأقسام، ثم اضغط «حفظ الأقسام».</div>`+
+      vis.map(i=>`<div class="fg" style="margin-bottom:6px"><label>${esc(S.classes[i]||('القسم '+(i+1)))}</label><input id="csc-${i}" value="${esc((S.clsSchool||{})[i]||'')}" placeholder="${esc(S.school||'اسم المدرسة')}"></div>`).join('')+`</details>`;
+  }
   document.getElementById('classes-setup').innerHTML=h;
 }
 // أقسام العميل (المعلم الفردي): يختار منها ما يخصّه، وتظهر تبويباتها وحدها
@@ -1559,7 +1569,7 @@ function delExtraClass(){
   const i=S.classes.length-1;if(i<NLEV)return;
   if((S.students||[]).some(s=>s.classIdx===i)){showToast('⚠️ انقل تلاميذ هذا القسم أو احذفهم أولاً');return;}
   if(!confirm('حذف القسم «'+S.classes[i]+'»؟'))return;
-  S.classes.pop();if(S.lev)delete S.lev[i];
+  S.classes.pop();if(S.lev)delete S.lev[i];if(S.clsSchool)delete S.clsSchool[i];
   (S.staff||[]).forEach(st=>{if(Array.isArray(st.classIdxs))st.classIdxs=st.classIdxs.filter(x=>x!==i);});
   const n=S.classes.length;
   if(curSC>=n)curSC=0;if(curGC>=n)curGC=0;if(curRkC>=n)curRkC=0;if(curPrC>=n)curPrC=0;
@@ -1581,6 +1591,8 @@ function saveSchool(){
 function saveClasses(){
   if(!isAdmin)return;
   for(let i=0;i<S.classes.length;i++){const e=document.getElementById('cls-'+i);if(e)S.classes[i]=e.value.trim()||`القسم ${i+1}`;}
+  if(!S.clsSchool||typeof S.clsSchool!=='object')S.clsSchool={};
+  for(let i=0;i<S.classes.length;i++){const e=document.getElementById('csc-'+i);if(!e)continue;const v=e.value.trim();if(v&&v!==String(S.school||'').trim())S.clsSchool[i]=v;else delete S.clsSchool[i];}
   sv();mkAllCtabs();showToast('✅ تم حفظ الأقسام');
 }
 function updateHdr(){
@@ -2875,6 +2887,8 @@ function kashFit(root){
     });
   }catch(e){}
 }
+// اسم المدرسة لقسم معيّن: قد يكون للعميل قسم في مدرسة أخرى، وإلا فاسم المدرسة العام
+function schoolOf(ci){const v=(ci===null||ci===undefined)?'':(S.clsSchool||{})[ci];return String(v||S.school||'');}
 function bulHeader(ci,examTitle,ttl,topOnly){
   return `<div class="bul-top">
       <div class="bul-side"><div class="bul-blk">
@@ -2887,7 +2901,7 @@ function bulHeader(ci,examTitle,ttl,topOnly){
       <div class="bul-side l"><div class="bul-blk">
         ${H.motto?`<div>${esc(H.motto)}</div>`:''}
         <div>العام الدراسي: ${esc(yearRtl(S.year)||'———')}</div>
-        <div>المدرسة: ${esc(S.school||'———')}</div>
+        <div>المدرسة: ${esc(schoolOf(ci)||'———')}</div>
         ${(ci===null||ci===undefined)?'':`<div>القسم: ${esc(clsShow(S.classes[ci]))}</div>`}
       </div></div>
     </div>
@@ -3162,7 +3176,7 @@ async function downloadPDF(){
 let pdfCache=null;
 function pdfShareText(){
   const ex=curPrEx===1?'الامتحان الأول':curPrEx===2?'الامتحان الثاني':curPrEx===3?'الامتحان الثالث':'المعدل السنوي';
-  return 'كشف '+(S.classes[curPrC]||'')+' — '+ex+(S.school?(' — '+S.school):'');
+  return 'كشف '+(S.classes[curPrC]||'')+' — '+ex+(schoolOf(curPrC)?(' — '+schoolOf(curPrC)):'');
 }
 async function sharePDF(){
   try{
@@ -4396,7 +4410,7 @@ function glSnap(ci,ex,roster){
   // roster=true: رابط «قائمة التلاميذ» (بلا مواد: subs فارغة) وقائمة المسجَّلين كاملة حتى لا يتكرر أحد
   const subs=roster?[]:getSubs(ci).map(s=>({n:s.name,m:getCoeff(s.name,ci)}));
   const stu=getStuByClass(ci).filter(s=>roster||!isExAbs(s.id,ex)).map(s=>({id:String(s.id),n:String(s.name||''),c:String(s.callNum||'')}));
-  return {subs,stu,cl:clsShow(S.classes[ci]||''),sc:String(S.school||''),yr:String(S.year||''),cn:String((OFFICE_INFO&&OFFICE_INFO.c)||'')};
+  return {subs,stu,cl:clsShow(S.classes[ci]||''),sc:schoolOf(ci),yr:String(S.year||''),cn:String((OFFICE_INFO&&OFFICE_INFO.c)||'')};
 }
 function glOpen(){
   if(role!=='admin'){showToast('⚠️ للمدير فقط');return;}
@@ -5567,7 +5581,7 @@ function xlsxBlob(sheets){
   sheets.forEach((sh,i)=>files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:U(xlSheetXml(sh))}));
   return zipStore(files);
 }
-function xlTitle(cn,what){return {v:'مدرسة '+(S.school||'—')+' — '+cn+' — '+what+(S.year?' — '+S.year:''),s:4};}
+function xlTitle(cn,what,ci){return {v:'مدرسة '+(schoolOf(ci)||'—')+' — '+cn+' — '+what+(S.year?' — '+S.year:''),s:4};}
 function xlResultsSheets(ex){
   const out=[];
   (S.classes||[]).forEach((cn,ci)=>{
@@ -5579,7 +5593,7 @@ function xlResultsSheets(ex){
     head.push('النتيجة','الترتيب');
     const key=s=>parseFloat(ex===3?calcYearAvg(s.id,ci):calcAvg(s.id,ex,ci));
     const sat=stus.filter(s=>!isExAbs(s.id,ex)&&hasGr(s.id,ex));
-    const rows=[[xlTitle(cn,exName(ex))],head.map(h=>({v:h,s:1}))];
+    const rows=[[xlTitle(cn,exName(ex),ci)],head.map(h=>({v:h,s:1}))];
     stus.forEach(s=>{
       const abs=isExAbs(s.id,ex),has=hasGr(s.id,ex)&&!abs,g=(((S.grades||{})[s.id]||{})[ex])||{};
       const r=[{v:numOrStr(s.callNum),s:3},{v:String(s.schoolNum||''),s:3},{v:s.name,s:2},{v:s.gender||'',s:3}];
@@ -5608,7 +5622,7 @@ function xlListSheets(){
     if(!staffSees(ci))return;
     const stus=getStuByClass(ci);if(!stus.length)return;
     const head=['ر.ت','الرقم المدرسي','الاسم','الاسم بالفرنسية','الجنس','مكان الازدياد','رقم التعريف الوطني'];
-    const rows=[[xlTitle(cn,'قائمة التلاميذ')],head.map(h=>({v:h,s:1}))];
+    const rows=[[xlTitle(cn,'قائمة التلاميذ',ci)],head.map(h=>({v:h,s:1}))];
     stus.forEach(s=>rows.push([{v:numOrStr(s.callNum),s:3},{v:String(s.schoolNum||''),s:3},{v:s.name,s:2},{v:s.nameFr||'',s:2},{v:s.gender||'',s:3},{v:s.bplace||'',s:2},{v:String(s.nni||''),s:3}]));
     out.push({name:cn,rows:rows,freeze:2,widths:[6,14,30,24,8,18,16]});
   });
