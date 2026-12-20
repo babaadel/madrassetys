@@ -171,6 +171,32 @@ tr td.dom-c,tr:nth-child(even) td.dom-c{background:#f6fff9}.dom-e{color:#9ca3af}
 .vo-r1 input{flex:0 0 64px;width:64px;padding:6px;border:1.5px solid #e5e7eb;border-radius:8px;font-family:inherit;font-size:14px;font-weight:800;text-align:center}
 .vo-x{flex:0 0 auto;border:0;background:#f3f4f6;border-radius:8px;padding:6px 9px;font-size:13px;cursor:pointer}
 .vo-note{font-size:11.5px;color:#6b7280;margin-top:3px;line-height:1.6}
+.gv-seg{display:flex;gap:4px;background:#f3f4f6;border-radius:11px;padding:3px;margin:8px 0}
+.gv-seg button{flex:1;border:0;background:transparent;border-radius:9px;padding:8px 4px;font-family:inherit;font-size:12.5px;font-weight:700;color:#6b7280;cursor:pointer}
+.gv-seg button.on{background:#fff;color:var(--gd);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+#grades-wrap.gv-on{max-height:none;overflow:visible}
+.gv-top{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.gv-top select{flex:1 1 0;width:auto;min-width:0;padding:9px 8px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit;font-size:14px;font-weight:700}
+.gv-arr{flex:0 0 auto;border:0;background:#e0f2fe;color:#075985;border-radius:10px;padding:10px 12px;font-weight:800;font-family:inherit;font-size:13px;cursor:pointer}
+.gv-arr:disabled{opacity:.4}
+.gv-cnt{display:flex;justify-content:space-between;font-size:12.5px;color:#555;margin:2px 2px 4px}
+.gv-bar{height:6px;background:#e5e7eb;border-radius:4px;overflow:hidden;margin-bottom:6px}.gv-bar i{display:block;height:100%;width:0;background:var(--gm);transition:width .2s}
+.gv-row{display:flex;align-items:center;gap:8px;padding:6px 6px;border-bottom:1px solid #f1f5f9}
+.gv-row.abs{opacity:.6}
+.gv-n{flex:1;min-width:0;font-size:14px;line-height:1.55}.gv-n b{color:var(--gm);margin-left:8px}.gv-n small{color:#6b7280}
+.gv-in{flex:0 0 88px;width:88px;padding:10px 6px;font-size:19px;font-weight:800;text-align:center;border:2px solid #d1d5db;border-radius:10px;font-family:inherit;background:#fff;color:var(--text)}
+.gv-in:placeholder-shown{background:#fffbeb}
+.gv-in:focus{border-color:var(--gm);outline:0;background:#fff}
+.gv-in:disabled{background:#f3f4f6;color:#9ca3af}
+.gv-ro{flex:0 0 88px;text-align:center;font-size:17px;font-weight:800;color:#6b7280}
+.gv-card{border:2px solid #e5e7eb;border-radius:14px;padding:6px 8px 10px;background:#fff}
+.gv-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 4px 8px;border-bottom:2px solid var(--gl);margin-bottom:2px}
+.gv-nm{font-size:16px;font-weight:800;color:var(--gd);line-height:1.5}.gv-no{font-size:12px;color:#6b7280;white-space:nowrap}
+.gv-sum{display:flex;justify-content:space-around;gap:6px;background:#f0fdf4;border-radius:10px;padding:8px 4px;margin:10px 0 8px;font-size:13px;text-align:center}
+.gv-sum b{display:block;font-size:17px;margin-top:2px}
+.gv-act{display:flex;gap:8px}.gv-act .btn{flex:1}
+.gv-abs{flex:0 0 auto;border:0;background:#fee2e2;color:#991b1b;border-radius:10px;padding:10px 12px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.gv-abs.on{background:#f3f4f6;color:#374151}
 
 .shdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px}
 .sh-t{font-size:14px;font-weight:800;color:var(--gd)}
@@ -614,7 +640,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
   <div class="card">
     <div class="shdr">
       <div class="sh-t">📝 إدخال الدرجات</div>
-      <div style="display:flex;gap:6px"><button class="btn btn-sm" id="btn-close-exam" style="display:none;background:#fee2e2;color:#991b1b" onclick="toggleExamClosed()">🔒 إغلاق الامتحان</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start"><button class="btn btn-sm" id="btn-close-exam" style="display:none;background:#fee2e2;color:#991b1b" onclick="toggleExamClosed()">🔒 إغلاق الامتحان</button>
       <button class="btn btn-sm" id="btn-glink" style="display:none;background:#fef3c7;color:#92400e" onclick="glOpen()">📷 رابط تصوير</button>
       <button class="btn btn-sm" id="btn-smax" style="display:none;background:#ede9fe;color:#5b21b6" onclick="smOpen()">⚙️ علامات المواد</button>
       <button class="btn btn-sm" id="btn-voice" style="display:none;background:#fce7f3;color:#9d174d" onclick="openVoice()">🎙️ صوتي</button>
@@ -629,6 +655,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     </div>
     <div id="grd-exd"></div>
     <div class="ctabs" id="gr-ctabs"></div>
+    <div class="gv-seg" id="gv-seg"><button type="button" data-m="table" onclick="gvSet('table')">📊 الجدول</button><button type="button" data-m="sub" onclick="gvSet('sub')">📚 بالمادة</button><button type="button" data-m="stu" onclick="gvSet('stu')">👤 بالتلميذ</button></div>
     <div class="tbl-wrap" id="grades-wrap"></div>
   </div>
 </div>
@@ -2114,6 +2141,7 @@ function voPrep(){
 function openVoice(){
   if(viewingYear||!canGrade(curGC)||examIsClosed(curEx)){showToast('⚠️ لا يمكن تدوين الدرجات هنا');return;}
   const key=curGC+'|'+curEx;
+  if(GV.mode==='sub'&&GV.sub)VO.sub=GV.sub;
   try{VO.mode=localStorage.getItem('mr_vo_mode')||VO.mode;$('vo-lang').value=localStorage.getItem('mr_vo_lang')||'ar-SA';}catch(e){}
   if(!['names','calls','seq'].includes(VO.mode))VO.mode='names';
   if(VO.ctx!==key){VO.rows=[];VO.ctx=key;VO.heard=[];VO.seq=0;}
@@ -2623,7 +2651,11 @@ function renderGrades(){
   const sm=document.getElementById('btn-smax');if(sm)sm.style.display=(role==='admin'&&!viewingYear)?'':'none';
   const stus=getStuByClass(curGC);
   const subs=getSubs(curGC);
+  gvSegUi();
+  const alt=(GV.mode==='sub'||GV.mode==='stu')&&stus.length&&subs.length;
+  wrap.classList.toggle('gv-on',!!alt);
   if(!stus.length){wrap.innerHTML='<div class="empty">لا يوجد طلاب</div>';return;}
+  if(alt){if(GV.mode==='sub')gvRenderSub(wrap,stus,subs);else gvRenderStu(wrap,stus,subs);return;}
   const isE3=curEx===3;
   const canG=canGrade(curGC)&&!examIsClosed(curEx);
   const open=(curDomSub&&SUB_DOMS[curDomSub]&&subs.some(x=>x.name===curDomSub))?curDomSub:null;
@@ -2660,6 +2692,106 @@ function gradesStickyMeasure(){
   if(r&&r.offsetHeight)wrap.style.setProperty('--gh1',r.offsetHeight+'px');
 }
 window.addEventListener('resize',()=>{try{gradesStickyMeasure();}catch(e){}});
+// ===== عروض الدرجات: الجدول / بالمادة / بالتلميذ =====
+// العرضان الجديدان يكتبان عبر setG نفسها (الحفظ والتسجيل والتحقق كما في الجدول)
+const GV={mode:'table',sub:'',stu:null};
+try{const m=localStorage.getItem('mr_gv_mode');if(m==='sub'||m==='stu')GV.mode=m;}catch(e){}
+function gvSet(m){
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  GV.mode=m;try{localStorage.setItem('mr_gv_mode',m);}catch(e){}
+  renderGrades();
+}
+function gvSegUi(){document.querySelectorAll('#gv-seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===GV.mode));}
+function gvCan(){return canGrade(curGC)&&!examIsClosed(curEx);}
+function gvVal(id,sub){return (((S.grades||{})[id]||{})[curEx]||{})[sub];}
+function gvCell(stu,s){
+  const g=((S.grades||{})[stu.id]||{})[curEx]||{},abs=isExAbs(stu.id,curEx),mx=s.coeff[levOf(curGC)],dm=SUB_DOMS[s.name];
+  if(!abs&&dm&&dm.some(d=>g[domKey(s.name,d)]!==undefined))
+    return '<span class="gv-ro" title="تُعدَّل مجالاتها من الجدول">'+(g[s.name]!==undefined?esc(g[s.name]):'—')+'</span>';
+  const v=gvVal(stu.id,s.name);
+  return '<input class="gv-in" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="—" data-max="'+mx+'" data-id="'+stu.id+'" data-sub="'+esc(s.name)+'" value="'+((!abs&&v!==undefined)?esc(v):'')+'" '+((gvCan()&&!abs)?'':'disabled')+' onchange="gvSetVal(this)" onkeydown="gvKey(event,this)">';
+}
+function gvSetVal(el){
+  const id=parseInt(el.dataset.id),sub=el.dataset.sub,raw=String(el.value).trim();
+  let val=raw;
+  if(raw!==''){const n=giNum(raw);if(n===null){showToast('⚠️ اكتب رقمًا فقط (مثل 15 أو 9.5)');const o=gvVal(id,sub);el.value=(o===undefined)?'':o;return;}val=String(n);}   // يقبل الأرقام العربية والفاصلة
+  setG(id,curEx,sub,val);
+  const v=gvVal(id,sub);el.value=(v===undefined)?'':v;
+  sv();gvInfo(id);
+}
+function gvKey(e,el){
+  if(e.key!=='Enter')return;
+  e.preventDefault();
+  const ins=[].slice.call(document.querySelectorAll('#grades-wrap .gv-in:not([disabled])')),k=ins.indexOf(el);
+  if(k>=0&&k<ins.length-1){ins[k+1].focus();try{ins[k+1].select();}catch(x){}return;}
+  el.blur();
+  if(GV.mode==='stu')gvNav(1);
+}
+function gvInfo(id){
+  if(GV.mode==='sub'){gvCnt();return;}
+  if(GV.mode!=='stu'||GV.stu!==id)return;
+  const set=(i,t,c)=>{const e=document.getElementById(i);if(e){e.textContent=t;if(c)e.className=c;}};
+  const a=calcAvg(id,curEx,curGC);
+  set('gv-tot',calcTotal(id,curEx,curGC)+' / '+maxTotal(curGC));
+  set('gv-avg',a,'gv-v '+grCls(a));
+  if(curEx===3){const y=calcYearAvg(id,curGC);set('gv-yr',y,'gv-v '+grCls(y));}
+}
+function gvCnt(){
+  const e=document.getElementById('gv-cnt');if(!e)return;
+  const stus=getStuByClass(curGC).filter(s=>!isExAbs(s.id,curEx));
+  let n=0,sum=0;
+  stus.forEach(s=>{const v=parseFloat(gvVal(s.id,GV.sub));if(!isNaN(v)){n++;sum+=v;}});
+  e.innerHTML='<span>مدوَّن <b>'+n+'</b> من <b>'+stus.length+'</b></span>'+(n?'<span>المتوسط <b>'+(Math.round(sum/n*100)/100)+'</b></span>':'');
+  const f=document.getElementById('gv-fill');if(f)f.style.width=(stus.length?Math.round(n/stus.length*100):0)+'%';
+}
+function gvPickSub(v){GV.sub=v;renderGrades();}
+function gvStepSub(d){
+  const subs=getSubs(curGC),k=subs.findIndex(s=>s.name===GV.sub);if(k<0)return;
+  const j=k+d;if(j<0||j>=subs.length)return;
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  GV.sub=subs[j].name;renderGrades();
+}
+function gvRenderSub(wrap,stus,subs){
+  if(!subs.some(s=>s.name===GV.sub))GV.sub=subs[0].name;
+  const k=subs.findIndex(s=>s.name===GV.sub),s=subs[k],mx=s.coeff[levOf(curGC)];
+  const rows=stus.map(st=>{
+    const abs=isExAbs(st.id,curEx);
+    return '<div class="gv-row'+(abs?' abs':'')+'"><div class="gv-n"><b>'+esc(st.callNum||'—')+'</b>'+esc(st.name)+(abs?' <span class="abs-chip">'+wAbs(st)+'</span>':'')+'</div>'+gvCell(st,s)+'</div>';
+  }).join('');
+  wrap.innerHTML='<div class="gv-top"><button type="button" class="gv-arr" onclick="gvStepSub(-1)"'+(k<=0?' disabled':'')+'>▶</button>'
+    +'<select onchange="gvPickSub(this.value)">'+subs.map(x=>'<option value="'+esc(x.name)+'"'+(x.name===GV.sub?' selected':'')+'>'+esc(x.name)+' (من '+x.coeff[levOf(curGC)]+')</option>').join('')+'</select>'
+    +'<button type="button" class="gv-arr" onclick="gvStepSub(1)"'+(k>=subs.length-1?' disabled':'')+'>◀</button></div>'
+    +'<div class="gv-cnt" id="gv-cnt"></div><div class="gv-bar"><i id="gv-fill"></i></div>'+rows;
+  gvCnt();
+}
+function gvNav(d){
+  const stus=getStuByClass(curGC),k=stus.findIndex(x=>x.id===GV.stu),j=k+d;
+  if(k<0||j<0||j>=stus.length)return;
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  GV.stu=stus[j].id;renderGrades();
+  const f=document.querySelector('#grades-wrap .gv-in:not([disabled])');
+  try{window.scrollTo({top:Math.max(0,document.getElementById('grades-wrap').getBoundingClientRect().top+window.scrollY-60)});}catch(e){}
+  if(f){try{f.focus();f.select();}catch(x){}}
+}
+function gvPickStu(v){
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  GV.stu=parseInt(v);renderGrades();
+}
+function gvRenderStu(wrap,stus,subs){
+  let k=stus.findIndex(x=>x.id===GV.stu);if(k<0){k=0;GV.stu=stus[0].id;}
+  const st=stus[k],abs=isExAbs(st.id,curEx),can=gvCan();
+  const a=abs?'—':calcAvg(st.id,curEx,curGC),y=curEx===3?calcYearAvg(st.id,curGC):null;
+  const absBtn=can?'<button type="button" class="gv-abs'+(abs?' on':'')+'" onclick="toggleExAbs('+st.id+')">'+(abs?'↩️ إلغاء '+wAbs(st):'🚫 تسجيل '+wAbs(st))+'</button>':'';
+  wrap.innerHTML='<div class="gv-top"><button type="button" class="gv-arr" onclick="gvNav(-1)"'+(k<=0?' disabled':'')+'>▶ السابق</button>'
+    +'<select onchange="gvPickStu(this.value)">'+stus.map((x,i)=>'<option value="'+x.id+'"'+(i===k?' selected':'')+'>'+esc((x.callNum||'')+'. '+x.name)+'</option>').join('')+'</select>'
+    +'<button type="button" class="gv-arr" onclick="gvNav(1)"'+(k>=stus.length-1?' disabled':'')+'>التالي ◀</button></div>'
+    +'<div class="gv-card"><div class="gv-h"><div class="gv-nm">'+esc(st.name)+(abs?' <span class="abs-chip">'+wAbs(st)+'</span>':'')+'</div><div class="gv-no">'+(k+1)+' من '+stus.length+'</div></div>'
+    +subs.map(s=>'<div class="gv-row"><div class="gv-n">'+esc(s.name)+' <small>(من '+s.coeff[levOf(curGC)]+')</small></div>'+gvCell(st,s)+'</div>').join('')
+    +'<div class="gv-sum"><div>المجموع <b id="gv-tot">'+(abs?'—':calcTotal(st.id,curEx,curGC)+' / '+maxTotal(curGC))+'</b></div>'
+    +'<div>المعدل <b id="gv-avg" class="gv-v '+(abs?'':grCls(a))+'">'+a+'</b></div>'
+    +(y!==null?'<div>السنوي <b id="gv-yr" class="gv-v '+grCls(y)+'">'+y+'</b></div>':'')+'</div>'
+    +'<div class="gv-act">'+absBtn+'<button type="button" class="btn btn-green" onclick="gvNav(1)"'+(k>=stus.length-1?' disabled':'')+'>التالي ◀</button></div></div>';
+}
 function gradeRowHtml(stu){
   const subs=getSubs(curGC),isE3=curEx===3;
   const g=((S.grades||{})[stu.id]||{})[curEx]||{};
