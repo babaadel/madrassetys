@@ -3527,7 +3527,7 @@ function printCardCss(scope){
         if(r.type!==CSSRule.MEDIA_RULE||!/print/.test(r.media.mediaText))continue;
         for(const x of r.cssRules){
           if(x.type!==CSSRule.STYLE_RULE)continue;
-          const sels=x.selectorText.split(',').map(t=>t.trim()).filter(t=>/^\.bul(?![\w-])/.test(t)&&!/bulc|bul-cls|\.kp/.test(t.replace(/:not\(\.bulc\)/g,'')));
+          const sels=x.selectorText.split(',').map(t=>t.trim()).filter(t=>/^\.(bul(?![\w-])|bz-)/.test(t)&&!/bulc|bul-cls|\.kp/.test(t.replace(/:not\(\.bulc\)/g,'')));
           if(sels.length)out+=sels.map(t=>scope+' '+t).join(',')+'{'+x.style.cssText+'}\n';
         }
       }
