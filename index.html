@@ -3684,7 +3684,7 @@ async function sharePDF(){
     }
     const f=pdfCache.file;
     if(navigator.canShare&&navigator.canShare({files:[f]})){
-      try{pdfProg();await navigator.share({files:[f],title:f.name.replace(/\.pdf$/,''),text:pdfShareText()});return;}   // تُخفى النافذة قبل فتح القائمة كي لا تبقى معلّقة إن لم يُحسم الوعد
+      try{pdfProg();await navigator.share({files:[f]});return;}   // ملف فقط بلا عنوان ولا نص (أبسط طلب لقائمة المشاركة)؛ والنافذة تُخفى قبل فتحها كي لا تبقى معلّقة
       catch(e){
         if(e&&e.name==='AbortError'){pdfProg();return;}
         if(e&&e.name==='NotAllowedError'){pdfProg('✅ الملف جاهز','طال التجهيز فيمنع المتصفح الفتح التلقائي؛ اضغط الزر لفتح قائمة المشاركة.',true);return;}
