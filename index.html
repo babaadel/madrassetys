@@ -711,6 +711,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <button class="btn btn-gold btn-full" onclick="openKashf()">👁️ معاينة وطباعة</button>
       <button class="btn btn-blue btn-full" onclick="downloadPDF()">⬇️ تحميل الكشف بصيغة PDF</button>
       <button class="btn btn-full" style="background:#25d366;color:#fff" onclick="sharePDF()">📲 إرسال الكشف عبر واتساب (PDF)</button>
+      <button class="btn btn-full" style="background:#e8f5e9;color:#1b5e20;border:1px solid #25d366" onclick="saveThenWA()">💾 حفظ الملف ثم فتح واتساب (إن علّقت المشاركة)</button>
     </div>
   </div>
   <div class="card" style="margin-top:10px">
@@ -3654,7 +3655,7 @@ function pdfProg(msg,sub,ready,pct){
     +'<div style="font-size:15px;font-weight:800;color:#1a3a2a;line-height:1.7">'+msg+'</div>'
     +(sub?'<div style="font-size:12.5px;color:#555;margin-top:4px;line-height:1.7">'+sub+'</div>':'')
     +((pct>=0&&!ready)?'<div class="gv-bar" style="margin:10px 0 2px"><i style="width:'+pct+'%"></i></div><button type="button" class="btn btn-sm" style="background:#f3f4f6;margin-top:10px" onclick="pdfCancel()">إلغاء</button>':'')
-    +(ready?'<button type="button" class="btn btn-full" style="background:#25d366;color:#fff;margin-top:14px" onclick="sharePDF()">📲 إرسال عبر واتساب الآن</button><button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:8px" onclick="pdfProg()">إغلاق</button>':'')
+    +(ready==='wa'?'<a class="btn btn-full" style="background:#25d366;color:#fff;margin-top:14px;display:block;text-decoration:none" href="whatsapp://send">💬 فتح واتساب</a><button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:8px" onclick="pdfProg()">إغلاق</button>':ready?'<button type="button" class="btn btn-full" style="background:#25d366;color:#fff;margin-top:14px" onclick="sharePDF()">📲 إرسال عبر واتساب الآن</button><button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:8px" onclick="pdfProg()">إغلاق</button>':'')
     +'</div>';
 }
 let pdfAbort=false;
@@ -3669,6 +3670,27 @@ async function downloadPDF(){
 // إرسال الكشف عبر واتساب: قائمة المشاركة في الهاتف تعرض كل تطبيقات واتساب المثبَّتة (العادي والبزنس) فتختار منها ثم تختار جهة الاتصال.
 // المتصفح لا يسمح بتحديد تطبيق بعينه عند إرسال ملف. وإن مرّت ثوانٍ طويلة أثناء التجهيز يمنع المتصفح الفتح التلقائي، فنحتفظ بالملف الجاهز ويكفي الضغط مرة ثانية.
 let pdfCache=null;
+// الملف المحفوظ باسمه العربي، ونسخة للمشاركة باسم لاتيني بسيط (Kashf_C4_E1.pdf) لأن أسماء الملفات العربية قد تُعلّق بعض تطبيقات استقبال المشاركة
+function pdfMk(key,r){
+  const blob=r.pdf.output('blob'),en=curPrEx===1?'E1':curPrEx===2?'E2':curPrEx===3?'E3':'Year';
+  return {key:key,file:new File([blob],r.name,{type:'application/pdf'}),sfile:new File([blob],'Kashf_C'+(curPrC+1)+'_'+en+'.pdf',{type:'application/pdf'})};
+}
+// طريق احتياطي مضمون: حفظ الملف ثم فتح واتساب ليرفقه المستخدم يدويًا (حين تتعثر قائمة المشاركة)
+async function saveThenWA(){
+  pdfAbort=false;
+  try{
+    const html=buildPrintPdf(),key=prType+'|'+prOrient+'|'+html;
+    if(!pdfCache||pdfCache.key!==key){
+      pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);
+      const r=await buildPDF(html,pdfStep);
+      pdfCache=pdfMk(key,r);
+    }
+    const f=pdfCache.file,a=document.createElement('a');
+    a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+    pdfProg('✅ حُفظ الملف في هاتفك','افتح واتساب ← المحادثة ← 📎 ← مستند ← اختر الملف من «التنزيلات» (اسمه: '+f.name+')','wa');
+  }catch(e){pdfProg();showToast('⚠️ '+(e&&e.message?e.message:'تعذّر تجهيز الملف'));}
+}
 function pdfShareText(){
   const ex=curPrEx===1?'الامتحان الأول':curPrEx===2?'الامتحان الثاني':curPrEx===3?'الامتحان الثالث':'المعدل السنوي';
   return 'كشف '+(S.classes[curPrC]||'')+' — '+ex+(schoolOf(curPrC)?(' — '+schoolOf(curPrC)):'');
@@ -3680,11 +3702,11 @@ async function sharePDF(){
     if(!pdfCache||pdfCache.key!==key){
       pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);
       const r=await buildPDF(html,pdfStep);
-      pdfCache={key:key,file:new File([r.pdf.output('blob')],r.name,{type:'application/pdf'})};
+      pdfCache=pdfMk(key,r);
     }
-    const f=pdfCache.file;
-    if(navigator.canShare&&navigator.canShare({files:[f]})){
-      try{pdfProg();await navigator.share({files:[f]});return;}   // ملف فقط بلا عنوان ولا نص (أبسط طلب لقائمة المشاركة)؛ والنافذة تُخفى قبل فتحها كي لا تبقى معلّقة
+    const f=pdfCache.file,sf=pdfCache.sfile;
+    if(navigator.canShare&&navigator.canShare({files:[sf]})){
+      try{pdfProg();await navigator.share({files:[sf]});return;}   // ملف فقط بلا عنوان ولا نص (أبسط طلب لقائمة المشاركة)؛ والنافذة تُخفى قبل فتحها كي لا تبقى معلّقة
       catch(e){
         if(e&&e.name==='AbortError'){pdfProg();return;}
         if(e&&e.name==='NotAllowedError'){pdfProg('✅ الملف جاهز','طال التجهيز فيمنع المتصفح الفتح التلقائي؛ اضغط الزر لفتح قائمة المشاركة.',true);return;}
