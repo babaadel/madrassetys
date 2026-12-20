@@ -161,6 +161,16 @@ tr td.dom-c,tr:nth-child(even) td.dom-c{background:#f6fff9}.dom-e{color:#9ca3af}
 .modal{background:white;border-radius:16px;padding:18px;width:100%;max-width:460px;max-height:90vh;overflow-y:auto}
 .modal h3{font-size:15px;font-weight:800;color:var(--gd);margin-bottom:12px}
 .modal-footer{display:flex;gap:8px;margin-top:12px}
+.vo-mic{width:100%;padding:12px;font-size:15px;font-weight:800;background:#dcfce7;color:#166534;border:2px solid #86efac;border-radius:12px;margin:6px 0}
+.vo-mic.on{background:#fee2e2;color:#991b1b;border-color:#fca5a5;animation:voPulse 1.2s infinite}
+@keyframes voPulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.35)}50%{box-shadow:0 0 0 8px rgba(220,38,38,0)}}
+.vo-row{border:1.5px solid #e5e7eb;border-radius:10px;padding:6px 8px;margin-bottom:6px;background:#fff}
+.vo-row.ok{border-color:#86efac;background:#f0fdf4}.vo-row.bad{border-color:#fca5a5;background:#fef2f2}.vo-row.dup{border-color:#fcd34d;background:#fffbeb}
+.vo-r1{display:flex;gap:6px;align-items:center}
+.vo-r1 select{flex:1 1 0;width:auto;min-width:0;padding:6px;border:1.5px solid #e5e7eb;border-radius:8px;font-family:inherit;font-size:13px}
+.vo-r1 input{flex:0 0 64px;width:64px;padding:6px;border:1.5px solid #e5e7eb;border-radius:8px;font-family:inherit;font-size:14px;font-weight:800;text-align:center}
+.vo-x{flex:0 0 auto;border:0;background:#f3f4f6;border-radius:8px;padding:6px 9px;font-size:13px;cursor:pointer}
+.vo-note{font-size:11.5px;color:#6b7280;margin-top:3px;line-height:1.6}
 
 .shdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px}
 .sh-t{font-size:14px;font-weight:800;color:var(--gd)}
@@ -607,6 +617,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <div style="display:flex;gap:6px"><button class="btn btn-sm" id="btn-close-exam" style="display:none;background:#fee2e2;color:#991b1b" onclick="toggleExamClosed()">🔒 إغلاق الامتحان</button>
       <button class="btn btn-sm" id="btn-glink" style="display:none;background:#fef3c7;color:#92400e" onclick="glOpen()">📷 رابط تصوير</button>
       <button class="btn btn-sm" id="btn-smax" style="display:none;background:#ede9fe;color:#5b21b6" onclick="smOpen()">⚙️ علامات المواد</button>
+      <button class="btn btn-sm" id="btn-voice" style="display:none;background:#fce7f3;color:#9d174d" onclick="openVoice()">🎙️ صوتي</button>
       <button class="btn btn-sm" id="btn-gimp" style="display:none;background:#e0f2fe;color:#075985" onclick="openGimp()">📥 استيراد</button>
       <button class="btn btn-green btn-sm" id="btn-save-grades" onclick="saveGrades()">💾 حفظ</button></div>
     </div>
@@ -808,6 +819,33 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
   </div>
 </div>
 
+<div class="modal-bg" id="modal-voice">
+  <div class="modal" style="max-width:480px">
+    <h3>🎙️ إدخال الدرجات بالصوت</h3>
+    <div id="vo-for" style="font-size:12px;font-weight:700;color:var(--gd);margin-bottom:6px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <div class="fg"><label>المادة</label><select id="vo-sub" onchange="voSubChange()"></select></div>
+      <div class="fg"><label>طريقة القراءة</label><select id="vo-mode" onchange="voModeChange()"><option value="names">بالأسماء</option><option value="calls">بأرقام النداء</option><option value="seq">بترتيب القائمة</option></select></div>
+    </div>
+    <div class="fg" id="vo-seqbox" style="display:none;margin-top:6px"><label>ابدأ من التلميذ</label><select id="vo-start" onchange="voStartChange()"></select></div>
+    <div id="vo-hint" style="font-size:12px;color:#555;line-height:1.8;margin:8px 0 2px"></div>
+    <button type="button" class="btn vo-mic" id="vo-mic" onclick="voToggle()">🎙️ ابدأ الاستماع</button>
+    <div id="vo-status" style="font-size:12px;line-height:1.7;min-height:18px"></div>
+    <div id="vo-heard" style="font-size:11.5px;color:#6b7280;line-height:1.7;margin-bottom:4px"></div>
+    <details id="vo-kb" style="margin-bottom:8px"><summary style="font-size:12px;font-weight:700;cursor:pointer">⌨️ أو اكتب / أملِ بلوحة المفاتيح</summary>
+      <textarea id="vo-text" rows="3" style="width:100%;font-family:inherit;font-size:14px;padding:8px;border:2px solid #e5e7eb;border-radius:10px;box-sizing:border-box;margin-top:6px" placeholder="مثال: علي أربعون، مريم تسعة ونصف"></textarea>
+      <button type="button" class="btn btn-sm" style="margin-top:4px" onclick="voParseBox()">➕ أضِف إلى الجدول</button>
+      <div class="fg" style="margin-top:8px"><label>لهجة الاستماع</label><select id="vo-lang" onchange="voLangChange()"><option value="ar-SA">العربية (السعودية)</option><option value="ar-MA">العربية (المغرب)</option><option value="ar-DZ">العربية (الجزائر)</option><option value="ar-EG">العربية (مصر)</option></select></div>
+    </details>
+    <div style="font-weight:800;font-size:13px;margin:6px 0 4px;display:flex;justify-content:space-between;align-items:center"><span>📋 راجِع قبل الإدخال</span><button type="button" class="btn btn-sm" id="vo-clear" style="display:none;background:#f3f4f6" onclick="voClear()">🗑️ مسح الكل</button></div>
+    <div id="vo-rows"></div>
+    <button type="button" class="btn btn-sm" id="vo-undo" style="display:none;background:#fef3c7;color:#92400e;width:100%;margin-top:4px" onclick="voUndo()"></button>
+    <div class="modal-footer">
+      <button class="btn btn-green" style="flex:1" id="vo-ok" onclick="voApply()" disabled>✅ إدخال</button>
+      <button class="btn" style="flex:1;background:#f3f4f6" onclick="voClose()">إغلاق</button>
+    </div>
+  </div>
+</div>
 <div class="modal-bg" id="modal-gimp">
   <div class="modal">
     <h3>📥 استيراد / لصق الدرجات</h3>
@@ -1865,6 +1903,307 @@ function gimpPlan(text){
   return R;
 }
 let giPlan=null;
+// ===== إدخال الدرجات بالصوت =====
+// يسمع جملًا قصيرة («علي أربعون»، «رقم ثلاثة أربعون»، «تسعة ونصف»…) ويضعها في جدول مراجعة؛ لا يُكتب شيء في الدرجات قبل ضغط «إدخال».
+const VO={rows:[],on:false,rec:null,idle:0,seq:0,mode:'names',sub:'',ctx:'',last:null,heard:[],uid:0,list:[]};
+const VO_W=(()=>{const m={};
+  const add=(k,v,ws)=>ws.split(' ').forEach(w=>{m[w]={k:k,v:v,s:w};});
+  add('z',0,'صفر');
+  add('u',1,'واحد واحده احد احدي');
+  add('u',2,'اثنان اثنين اثنتان اثنتين اثنا اثني اتنين');
+  add('u',3,'ثلاثه ثلاث تلاته');
+  add('u',4,'اربعه اربع');
+  add('u',5,'خمسه خمس');
+  add('u',6,'سته ست');
+  add('u',7,'سبعه سبع');
+  add('u',8,'ثمانيه ثماني ثمان');
+  add('u',9,'تسعه تسع');
+  add('e',10,'عشر عشره');
+  add('t',20,'عشرون عشرين');
+  add('t',30,'ثلاثون ثلاثين');
+  add('t',40,'اربعون اربعين');
+  add('t',50,'خمسون خمسين');
+  add('t',60,'ستون ستين');
+  add('t',70,'سبعون سبعين');
+  add('t',80,'ثمانون ثمانين');
+  add('t',90,'تسعون تسعين');
+  add('h',0.5,'نصف نص');
+  add('f',0,'فاصله فاصل نقطه');
+  return m;})();
+const VO_STOP=new Set(['درجه','علامه','الدرجه','العلامه','ثم','رقم']);
+const VO_SKIPW=new Set(['غائب','غايب','غياب','تخطي','التالي']);
+const VO_SKIPN=new Set(['ولد','بنت','ابن','بن']);
+function voClean(text){
+  return String(text==null?'':text)
+    .replace(/[\u0660-\u0669]/g,x=>String(x.charCodeAt(0)-0x660)).replace(/[\u06F0-\u06F9]/g,x=>String(x.charCodeAt(0)-0x6F0))
+    .replace(/(\d)[.,\u066B](\d)/g,'$1§$2')
+    .replace(/[\u064B-\u0670\u0640]/g,'')
+    .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه')
+    .replace(/[\u060C\u061B\u061F]/g,' ')
+    .replace(/[^0-9§A-Za-z\u0600-\u06FF\s]/g,' ')
+    .replace(/§/g,'.').replace(/\s+/g,' ').trim().toLowerCase();
+}
+function voTok(text){
+  const out=[];
+  voClean(text).split(' ').forEach(t=>{
+    if(!t)return;
+    if(/^\d+(\.\d+)?$/.test(t)){out.push({k:'d',v:parseFloat(t),s:t});return;}
+    if(t==='و'){out.push({k:'c',s:t});return;}
+    if(VO_W[t]){out.push(VO_W[t]);return;}
+    if(t.length>1&&t[0]==='و'){const r=t.slice(1);
+      if(VO_W[r]){out.push({k:'c',s:'و'});out.push(VO_W[r]);return;}
+      if(/^\d+(\.\d+)?$/.test(r)){out.push({k:'c',s:'و'});out.push({k:'d',v:parseFloat(r),s:r});return;}}
+    out.push({k:'w',s:t});
+  });
+  return out;
+}
+// يقرأ عددًا يبدأ من T[i]: خمسة عشر، خمسة وعشرون، ثلاثون، تسعة ونصف، 9.5، ثمانية فاصلة خمسة…
+function voNum(T,i){
+  const t=T[i];if(!t)return null;
+  let v,j=i+1;
+  if(t.k==='d')v=t.v;
+  else if(t.k==='u'||t.k==='z'){
+    v=t.v;
+    if(t.k==='u'&&T[j]&&T[j].k==='e'){v=10+t.v;j++;}
+    else if(T[j]&&T[j].k==='c'&&T[j+1]&&T[j+1].k==='t'){v=t.v+T[j+1].v;j+=2;}
+  }
+  else if(t.k==='e')v=10;
+  else if(t.k==='t')v=t.v;
+  else if(t.k==='h')v=0.5;
+  else return null;
+  if(t.k!=='h'){
+    if(T[j]&&T[j].k==='c'&&T[j+1]&&T[j+1].k==='h'){v+=0.5;j+=2;}
+    else if(T[j]&&T[j].k==='h'){v+=0.5;j++;}
+    else if(T[j]&&T[j].k==='f'&&T[j+1]){
+      const q=voNum(T,j+1);
+      if(q&&Number.isInteger(q.v)&&q.v>=0&&q.v<100){v+=q.v/(q.v<10?10:100);j=q.next;}
+    }
+  }
+  return {v:Math.round(v*100)/100,next:j};
+}
+function voLev(a,b){
+  const m=a.length,n=b.length;if(!m)return n;if(!n)return m;
+  let p=[];for(let j=0;j<=n;j++)p.push(j);
+  for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c.push(Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)));p=c;}
+  return p[n];
+}
+function voSim(a,b){
+  if(a===b)return 1;
+  const x=a.replace(/^ال/,''),y=b.replace(/^ال/,'');
+  if(x&&x===y)return 1;
+  if(x.length>=3&&y.length>=3&&(x.startsWith(y)||y.startsWith(x)))return 0.75;
+  if(x.length>=4&&y.length>=4){const d=voLev(x,y);if(d<=1)return 0.85;if(d<=2&&x.length>=6&&y.length>=6)return 0.65;}
+  return 0;
+}
+// يطابق الاسم المنطوق مع تلاميذ القسم: يرجع [] (لا أحد) أو [id] (واحد) أو عدّة ids (التباس)
+function voFind(name){
+  const qs=voClean(name).split(' ').filter(x=>x&&!VO_SKIPN.has(x));
+  if(!qs.length)return [];
+  const res=[];
+  getStuByClass(curGC).forEach(st=>{
+    const ts=voClean(st.name).split(' ').filter(x=>x&&!VO_SKIPN.has(x));
+    if(!ts.length)return;
+    let sum=0,ok=true;
+    qs.forEach(q=>{let b=0;ts.forEach(t=>{b=Math.max(b,voSim(q,t),(q.length>2&&q[0]==='و')?voSim(q.slice(1),t):0);});if(b<0.65)ok=false;sum+=b;});
+    if(ok)res.push({id:st.id,sc:sum/qs.length,cov:Math.min(1,qs.length/ts.length)});
+  });
+  if(!res.length)return [];
+  res.sort((a,b)=>b.sc-a.sc||b.cov-a.cov);
+  const top=res[0],eq=res.filter(r=>r.sc===top.sc);
+  if(eq.length===1)return [top.id];
+  if(eq.length>1&&eq[0].cov===1&&eq[1].cov<1)return [top.id];
+  return eq.map(r=>r.id);
+}
+function voRow(o){o.id=++VO.uid;if(o.cands===undefined)o.cands=[];return o;}
+function voStus(){return getStuByClass(curGC);}
+function voLive(){return voStus().filter(s=>!isExAbs(s.id,curEx));}
+function voChunk(text){
+  const T=voTok(text),items=[],out=[];
+  for(let i=0;i<T.length;){
+    const q=voNum(T,i);
+    if(q){items.push({n:q.v});i=q.next;continue;}
+    const t=T[i++];
+    if(t.k==='c'||t.k==='f'||t.k==='h')continue;
+    items.push({w:t.s});
+  }
+  const stus=voStus();
+  if(VO.mode==='names'){
+    let nm=[];
+    items.forEach(it=>{
+      if(it.w!==undefined){if(!VO_STOP.has(it.w))nm.push(it.w);}
+      else{const ids=nm.length?voFind(nm.join(' ')):[];out.push(voRow({how:'n',raw:nm.join(' '),sid:ids.length===1?ids[0]:null,cands:ids.length>1?ids:[],val:it.n}));nm=[];}
+    });
+    if(nm.length){const ids=voFind(nm.join(' '));out.push(voRow({how:'n',raw:nm.join(' '),sid:ids.length===1?ids[0]:null,cands:ids.length>1?ids:[],val:null}));}
+  }else if(VO.mode==='calls'){
+    const ns=items.filter(it=>it.n!==undefined).map(it=>it.n);
+    const mk=(c,v)=>{const st=stus.find(s=>parseInt(s.callNum)===c);return voRow({how:'c',raw:'رقم '+c,sid:st?st.id:null,val:v});};
+    if(ns.length===1&&Number.isInteger(ns[0])&&ns[0]>10&&ns[0]<20)out.push(mk(ns[0]-10,10));   // «ثلاثة عشرة» = رقم 3 والدرجة 10
+    else for(let k=0;k<ns.length;k+=2)out.push(mk(ns[k],k+1<ns.length?ns[k+1]:null));
+  }else{
+    items.forEach(it=>{
+      if(it.w!==undefined){if(VO_SKIPW.has(it.w)&&VO.seq<VO.list.length){VO.seq++;}return;}
+      const st=VO.list[VO.seq];VO.seq++;
+      out.push(voRow({how:'s',raw:'',sid:st?st.id:null,val:it.n}));
+    });
+  }
+  return out;
+}
+function voFeed(text){
+  const t=String(text||'').trim();if(!t)return;
+  VO.heard.unshift(t);VO.heard=VO.heard.slice(0,3);
+  voSplit(t).forEach(c=>{voChunk(c).forEach(r=>VO.rows.push(r));});
+  voRender();
+  try{const box=$('vo-rows');if(box&&box.lastElementChild)box.lastElementChild.scrollIntoView({block:'nearest'});}catch(e){}
+}
+function voSplit(t){
+  return String(t).replace(/(\d)[.,\u066B](\d)/g,'$1§$2').split(/[\n\u060C\u061B,;.!?\u061F]+/).map(x=>x.replace(/§/g,'.').trim()).filter(Boolean);
+}
+function voState(r,lastOf){
+  const max=getCoeff(VO.sub,curGC);
+  if(!r.sid)return {ok:false,cls:'bad',msg:r.cands&&r.cands.length?'عدّة تلاميذ بهذا الاسم — اختر':(r.how==='c'?'لا يوجد تلميذ بهذا الرقم — اختر':(r.how==='s'?'انتهت القائمة — اختر التلميذ':'لم أتعرّف على الاسم — اختر'))};
+  if(r.val===null||r.val===undefined||isNaN(r.val))return {ok:false,cls:'bad',msg:'أدخل الدرجة'};
+  if(r.val<0||r.val>max)return {ok:false,cls:'bad',msg:'الحدّ الأعلى '+max};
+  const stu=(S.students||[]).find(x=>x.id===r.sid);
+  if(!stu)return {ok:false,cls:'bad',msg:'تلميذ غير موجود'};
+  if(isExAbs(r.sid,curEx))return {ok:false,cls:'bad',msg:'مسجّل غائبًا عن هذا الامتحان'};
+  const g=(((S.grades||{})[r.sid]||{})[curEx])||{};
+  if((SUB_DOMS[VO.sub]||[]).some(d=>g[domKey(VO.sub,d)]!==undefined))return {ok:false,cls:'bad',msg:'له درجات مجالات — عدّلها من الجدول'};
+  if(lastOf&&lastOf[r.sid]!==r.id)return {ok:false,cls:'dup',msg:'مكرّر — يؤخذ آخر إدخال لهذا التلميذ'};
+  const old=g[VO.sub];
+  return {ok:true,cls:'ok',msg:(old!==undefined&&Number(old)!==Number(r.val))?'يستبدل '+old:''};
+}
+function voRender(){
+  const box=$('vo-rows');if(!box)return;
+  const stus=voStus(),lastOf={};
+  VO.rows.forEach(r=>{if(r.sid)lastOf[r.sid]=r.id;});
+  const opts=sid=>'<option value="">— اختر التلميذ —</option>'+stus.map(s=>'<option value="'+s.id+'"'+(s.id===sid?' selected':'')+'>'+esc((s.callNum||'')+'. '+s.name)+'</option>').join('');
+  let ok=0;
+  box.innerHTML=VO.rows.map((r,i)=>{
+    const s=voState(r,lastOf);if(s.ok)ok++;
+    return '<div class="vo-row '+s.cls+'"><div class="vo-r1"><select onchange="voSetStu('+i+',this.value)">'+opts(r.sid)+'</select>'
+      +'<input type="number" inputmode="decimal" step="0.5" min="0" value="'+(r.val===null||r.val===undefined||isNaN(r.val)?'':r.val)+'" onchange="voSetVal('+i+',this.value)" aria-label="الدرجة">'
+      +'<button type="button" class="vo-x" onclick="voDel('+i+')" aria-label="حذف">✕</button></div>'
+      +((s.msg||r.raw)?'<div class="vo-note">'+(r.raw?'<span>«'+esc(r.raw)+'»</span> ':'')+(s.msg?esc(s.msg):'')+'</div>':'')+'</div>';
+  }).join('')||'<div class="empty" style="padding:14px 0;font-size:12px">لا توجد إدخالات بعد</div>';
+  const b=$('vo-ok');if(b){b.disabled=!ok;b.textContent='✅ إدخال '+(ok?ok+' درجة':'');}
+  const cl=$('vo-clear');if(cl)cl.style.display=VO.rows.length?'':'none';
+  const u=$('vo-undo');if(u){const L=VO.last;const show=L&&L.ci===curGC&&L.ex===curEx;u.style.display=show?'':'none';if(show)u.textContent='↩️ تراجع عن آخر إدخال ('+L.prev.length+' درجة في «'+L.sub+'»)';}
+  const h=$('vo-heard');if(h)h.innerHTML=VO.heard.length?'سمعتُ: '+VO.heard.map(x=>'«'+esc(x)+'»').join(' · '):'';
+  const sb=$('vo-start');
+  if(sb&&VO.mode==='seq'){sb.innerHTML=VO.list.map((s,k)=>'<option value="'+k+'"'+(k===VO.seq?' selected':'')+'>'+esc((s.callNum||'')+'. '+s.name)+'</option>').join('')+(VO.seq>=VO.list.length?'<option value="'+VO.list.length+'" selected>— انتهت القائمة —</option>':'');}
+}
+function voSetStu(i,v){const r=VO.rows[i];if(!r)return;r.sid=v?parseInt(v):null;r.cands=[];voRender();}
+function voSetVal(i,v){const r=VO.rows[i];if(!r)return;const n=voNum(voTok(String(v)),0);r.val=n?n.v:(v===''?null:NaN);voRender();}
+function voDel(i){VO.rows.splice(i,1);voRender();}
+function voClear(){VO.rows=[];voRender();}
+function voFirstOpen(){
+  const sub=VO.sub;
+  const k=VO.list.findIndex(s=>(((S.grades||{})[s.id]||{})[curEx]||{})[sub]===undefined);
+  return k<0?0:k;
+}
+function voPrep(){
+  VO.list=voLive();
+  const subs=getSubs(curGC);
+  if(!subs.some(s=>s.name===VO.sub))VO.sub=subs.length?subs[0].name:'';
+  $('vo-sub').innerHTML=subs.map(s=>'<option value="'+esc(s.name)+'"'+(s.name===VO.sub?' selected':'')+'>'+esc(s.name)+' (من '+s.coeff[levOf(curGC)]+')</option>').join('');
+  $('vo-mode').value=VO.mode;
+  $('vo-seqbox').style.display=VO.mode==='seq'?'':'none';
+  const H={names:'قل اسم التلميذ ثم درجته، وتوقّف قليلًا بين تلميذ وآخر. مثال: «علي أربعون» ثم «مريم تسعة ونصف».',calls:'قل رقم النداء ثم الدرجة. مثال: «رقم ثلاثة أربعون» ثم «رقم أربعة خمسة وثلاثون».',seq:'قل الدرجات بترتيب القائمة (الغائبون المسجّلون يُتخطَّون تلقائيًا). قل «غائب» أو «تخطي» لتجاوز تلميذ. مثال: «أربعون» ثم «ثلاثون» ثم «غائب».'};
+  $('vo-hint').textContent=H[VO.mode];
+}
+function openVoice(){
+  if(viewingYear||!canGrade(curGC)||examIsClosed(curEx)){showToast('⚠️ لا يمكن تدوين الدرجات هنا');return;}
+  const key=curGC+'|'+curEx;
+  try{VO.mode=localStorage.getItem('mr_vo_mode')||VO.mode;$('vo-lang').value=localStorage.getItem('mr_vo_lang')||'ar-SA';}catch(e){}
+  if(!['names','calls','seq'].includes(VO.mode))VO.mode='names';
+  if(VO.ctx!==key){VO.rows=[];VO.ctx=key;VO.heard=[];VO.seq=0;}
+  $('vo-for').textContent='القسم: '+(S.classes[curGC]||'')+' — '+['الامتحان الأول','الامتحان الثاني','الامتحان الثالث'][curEx-1];
+  voPrep();
+  if(VO.mode==='seq'&&!VO.rows.length)VO.seq=voFirstOpen();
+  voUi();voRender();openModal('modal-voice');
+}
+function voSubChange(){VO.sub=$('vo-sub').value;if(VO.mode==='seq'&&!VO.rows.length)VO.seq=voFirstOpen();voRender();}
+function voModeChange(){
+  VO.mode=$('vo-mode').value;try{localStorage.setItem('mr_vo_mode',VO.mode);}catch(e){}
+  VO.list=voLive();$('vo-seqbox').style.display=VO.mode==='seq'?'':'none';
+  if(VO.mode==='seq'&&!VO.rows.length)VO.seq=voFirstOpen();
+  voPrep();voRender();
+}
+function voStartChange(){VO.seq=parseInt($('vo-start').value)||0;}
+function voLangChange(){try{localStorage.setItem('mr_vo_lang',$('vo-lang').value);}catch(e){}}
+function voParseBox(){const t=$('vo-text').value;if(!t.trim())return;$('vo-text').value='';voFeed(t);}
+function voUi(){
+  const b=$('vo-mic');if(!b)return;
+  b.textContent=VO.on?'⏹ إيقاف الاستماع':'🎙️ ابدأ الاستماع';
+  b.className='btn vo-mic'+(VO.on?' on':'');
+}
+function voStatus(msg,bad){const e=$('vo-status');if(e){e.textContent=msg||'';e.style.color=bad?'#b91c1c':'#555';}}
+function voSR(){return window.SpeechRecognition||window.webkitSpeechRecognition||null;}
+function voToggle(){if(VO.on)voStop();else voStart();}
+function voStart(){
+  if(!voSR()){voStatus('هذا المتصفح لا يدعم الاستماع المباشر. استعمل زر الميكروفون في لوحة مفاتيح هاتفك داخل الخانة المفتوحة أدناه.',true);const d=$('vo-kb');if(d)d.open=true;return;}
+  VO.on=true;VO.idle=0;voUi();voStatus('أستمع… تكلّم الآن');voListen();
+}
+function voStop(){
+  VO.on=false;
+  try{if(VO.rec){const r=VO.rec;VO.rec=null;r.onend=null;r.onresult=null;r.onerror=null;r.abort();}}catch(e){}
+  voUi();
+}
+function voListen(){
+  if(!VO.on)return;
+  const SR=voSR();if(!SR){VO.on=false;voUi();return;}
+  const r=new SR();VO.rec=r;
+  r.lang=($('vo-lang')&&$('vo-lang').value)||'ar-SA';r.continuous=false;r.interimResults=false;r.maxAlternatives=1;
+  let got=false;
+  r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){got=true;VO.idle=0;voFeed(e.results[i][0].transcript);}}};
+  r.onerror=e=>{
+    const c=e&&e.error;
+    if(c==='not-allowed'||c==='service-not-allowed'){voStop();voStatus('لم يُسمح بالميكروفون. اسمح به لهذا الموقع من إعدادات المتصفح ثم أعد المحاولة.',true);}
+    else if(c==='network'){voStop();voStatus('الاستماع الصوتي يحتاج اتصالًا بالإنترنت.',true);}
+    else if(c==='audio-capture'){voStop();voStatus('لا يوجد ميكروفون متاح.',true);}
+  };
+  r.onend=()=>{
+    if(!VO.on||VO.rec!==r)return;
+    if(!got&&++VO.idle>=4){voStop();voStatus('توقّف الاستماع لعدم سماع صوت. اضغط الزر للمتابعة.');return;}
+    setTimeout(voListen,120);
+  };
+  try{r.start();}catch(e){VO.on=false;voUi();voStatus('تعذّر بدء الاستماع',true);}
+}
+function voClose(){voStop();voStatus('');closeModal('modal-voice');}
+function voApply(){
+  if(viewingYear||!canGrade(curGC)||examIsClosed(curEx)){showToast('⚠️ لا يمكن تدوين الدرجات هنا');return;}
+  const sub=VO.sub,lastOf={};
+  VO.rows.forEach(r=>{if(r.sid)lastOf[r.sid]=r.id;});
+  const prev=[],done=new Set();
+  VO.rows.forEach(r=>{
+    if(!voState(r,lastOf).ok)return;
+    const before=(((S.grades||{})[r.sid]||{})[curEx]||{})[sub];
+    setG(r.sid,curEx,sub,String(r.val));
+    prev.push({id:r.sid,old:before===undefined?null:before});done.add(r.id);
+  });
+  if(!prev.length)return;
+  const sids=new Set(prev.map(p=>p.id));
+  VO.rows=VO.rows.filter(r=>!done.has(r.id)&&!(r.sid&&sids.has(r.sid)));
+  VO.last={ci:curGC,ex:curEx,sub,prev};
+  sv();renderGrades();
+  if(VO.mode==='seq'&&!VO.rows.length)VO.seq=voFirstOpen();
+  voRender();
+  showToast('✅ دُوّنت '+prev.length+' درجة في «'+sub+'»');
+}
+function voUndo(){
+  const L=VO.last;if(!L||L.ci!==curGC||L.ex!==curEx)return;
+  if(viewingYear||!canGrade(curGC)||examIsClosed(curEx)){showToast('⚠️ لا يمكن التراجع الآن');return;}
+  if(!confirm('التراجع عن آخر إدخال صوتي ('+L.prev.length+' درجة في «'+L.sub+'»)؟'))return;
+  L.prev.forEach(p=>{
+    const st=(S.students||[]).find(x=>x.id===p.id);if(!st)return;
+    if(!S.grades)S.grades={};if(!S.grades[p.id])S.grades[p.id]={};if(!S.grades[p.id][L.ex])S.grades[p.id][L.ex]={};
+    const cur=S.grades[p.id][L.ex][L.sub];
+    if(p.old===null||p.old===undefined){delete S.grades[p.id][L.ex][L.sub];markG(p.id,L.ex,L.sub,null);}
+    else{S.grades[p.id][L.ex][L.sub]=p.old;markG(p.id,L.ex,L.sub,p.old);}
+    try{logGrade(st,L.ex,L.sub,cur,p.old===null||p.old===undefined?'':p.old);}catch(e){}
+  });
+  VO.last=null;sv();renderGrades();voRender();showToast('↩️ تم التراجع');
+}
 function openGimp(){
   if(viewingYear||!canGrade(curGC)||examIsClosed(curEx)){showToast('⚠️ لا يمكن تدوين الدرجات هنا');return;}
   $('gi-text').value='';$('gi-file').value='';$('gi-info').innerHTML='';$('gi-ok').disabled=true;giPlan=null;
@@ -2278,6 +2617,7 @@ function renderGrades(){
   const cbn=document.getElementById('exam-closed-note');
   if(cbn)cbn.style.display=examIsClosed(curEx)?'block':'none';
   const sbtn=document.getElementById('btn-save-grades');if(sbtn)sbtn.style.display=(canGrade(curGC)&&!examIsClosed(curEx))?'':'none';
+  const vb=document.getElementById('btn-voice');if(vb)vb.style.display=(canGrade(curGC)&&!examIsClosed(curEx))?'':'none';
   const gb=document.getElementById('btn-gimp');if(gb)gb.style.display=(canGrade(curGC)&&!examIsClosed(curEx))?'':'none';
   const gl=document.getElementById('btn-glink');if(gl)gl.style.display=(role==='admin'&&!viewingYear&&!examIsClosed(curEx))?'':'none';
   const sm=document.getElementById('btn-smax');if(sm)sm.style.display=(role==='admin'&&!viewingYear)?'':'none';
