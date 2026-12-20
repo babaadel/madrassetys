@@ -1907,13 +1907,15 @@ function gimpPlan(text){
   const cols=Object.keys(map).map(Number).sort((x,y)=>x-y);
   if(!cols.length){R.err='لم أجد أعمدة الدرجات. ضع أسماء المواد في أول سطر (مثل: اللغة العربية، الرياضيات…) أو رتّب الأعمدة بترتيب جدول الدرجات.';return R;}
   R.cols=cols.map(i=>map[i].dom?map[i].sub+'›'+map[i].dom:map[i].sub);
-  const seen={};
+  const seen={},occ={};R.dupNames=0;
   data.forEach(r=>{
     let st=null;
     if(callC>=0){const n=giNum(r[callC]);if(n!==null)st=stus.find(x=>parseInt(x.callNum)===n)||null;}
     if(!st&&nameC>=0&&r[nameC]){
-      const q=nm(r[nameC]);st=stus.find(x=>nm(x.name)===q)||null;
-      if(!st&&q.length>=4){const c=stus.filter(x=>{const y=nm(x.name);return y.includes(q)||q.includes(y);});if(c.length===1)st=c[0];}
+      const q=nm(r[nameC]),same=stus.filter(x=>nm(x.name)===q);
+      if(same.length>1){const k=occ[q]||0;occ[q]=k+1;R.dupNames++;st=same[k]||null;}   // اسم مشترك: الأول مع الأول والثاني مع الثاني بحسب رقم النداء
+      else st=same[0]||null;
+      if(!st&&!same.length&&q.length>=4){const c=stus.filter(x=>{const y=nm(x.name);return y.includes(q)||q.includes(y);});if(c.length===1)st=c[0];}
     }
     if(!st){const lab=(nameC>=0&&r[nameC])||(callC>=0&&r[callC])||'';if(lab||cols.some(i=>r[i]))R.unmatched.push(lab||'—');return;}
     R.rows++;
@@ -2248,6 +2250,7 @@ function gimpPreview(){
   if(R.unknown.length)h+='<div style="color:#b45309">⚠️ أعمدة غير معروفة تُتجاهل: '+R.unknown.slice(0,5).map(esc).join('، ')+'</div>';
   if(R.clip)h+='<div style="color:#b45309">⚠️ '+R.clip+' درجة أكبر من درجة المادة القصوى، ستُخفَّض إليها.</div>';
   if(R.badVals)h+='<div style="color:#b45309">⚠️ '+R.badVals+' خانة ليست رقمًا وستُتجاهل.</div>';
+  if(R.dupNames)h+='<div style="color:#b45309">⚠️ '+R.dupNames+' سطرًا باسم مشترك بين أكثر من تلميذ طُوبقت بترتيبها في القسم (الأول مع الأول…). أضف عمود «رقم النداء» لضمان الدقة، وراجع الجدول بعد التطبيق.</div>';
   if(R.skipAbs)h+='<div style="color:#555">ℹ️ '+R.skipAbs+' تلميذ مسجّل غائبًا عن هذا الامتحان فتُتجاهل درجاتهم.</div>';
   h+='<div style="color:#555">ما يوجد في الجدول من درجات لهؤلاء في الأعمدة المستوردة يُستبدل بالجديد.</div>';
   box.innerHTML=h;$('gi-ok').disabled=!R.items.length;
@@ -2319,14 +2322,13 @@ const BULK_FIELDS=['schoolNum','nni','nameFr'];
 function bulkPlan(){
   const ci=curSC,defG=document.getElementById('bulk-g').value,doUpd=document.getElementById('bulk-upd').checked;
   const {rows,bad}=parseBulkStu(document.getElementById('bulk-text').value,defG);
-  const ex=(S.students||[]).filter(x=>x.classIdx===ci);
-  const byName=new Map(ex.map(x=>[nrmName(x.name),x])),bySn=new Map((S.students||[]).filter(x=>x.schoolNum).map(x=>[String(x.schoolNum),x]));
-  const seen=new Set(),ok=[],upd=[];let dup=0,over=0;
+  const ex=(S.students||[]).filter(x=>x.classIdx===ci).sort((a,b)=>parseInt(a.callNum||0)-parseInt(b.callNum||0));
+  const byName=new Map();ex.forEach(x=>{const k=nrmName(x.name);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(x);});   // الاسم قد يتكرر: قائمة مرتبة بالرقم
+  const bySn=new Map((S.students||[]).filter(x=>x.schoolNum).map(x=>[String(x.schoolNum),x]));
+  const seen=new Map(),ok=[],upd=[],dupN=[];let dup=0,over=0;
   for(const r of rows){
-    const k=nrmName(r.name);
-    if(seen.has(k)){dup++;continue;}
-    seen.add(k);
-    const hit=byName.get(k)||((r.schoolNum&&bySn.get(r.schoolNum)&&bySn.get(r.schoolNum).classIdx===ci)?bySn.get(r.schoolNum):null);
+    const k=nrmName(r.name),occ=seen.get(k)||0;seen.set(k,occ+1);   // اسم مكرر في اللائحة = تلميذ آخر، يُقابَل بالترتيب مع نظيره الموجود
+    const hit=(byName.get(k)||[])[occ]||((r.schoolNum&&bySn.get(r.schoolNum)&&bySn.get(r.schoolNum).classIdx===ci)?bySn.get(r.schoolNum):null);
     if(hit){
       const ch={};
       if(doUpd)BULK_FIELDS.forEach(f=>{if(r[f]&&!hit[f])ch[f]=r[f];});
@@ -2336,9 +2338,10 @@ function bulkPlan(){
     if(r.schoolNum&&bySn.has(r.schoolNum)){dup++;continue;}
     if(ok.length>=BULK_MAX){over++;continue;}
     if(r.schoolNum)bySn.set(r.schoolNum,{classIdx:ci});
+    if(occ>0)dupN.push(r.name);
     ok.push(r);
   }
-  return {ok,upd,bad,dup,over,ci};
+  return {ok,upd,bad,dup,over,ci,dupN};
 }
 function openBulk(){
   if(!canEdit(curSC)){showToast('⚠️ يمكنك الإضافة في الأقسام المسندة إليك فقط');return;}
@@ -2363,7 +2366,8 @@ function bulkPreview(){
     h+='<div style="color:#075985;margin-top:4px"><b>سيُحدَّث '+pl.upd.length+' من الموجودين</b> (تُملأ الخانات الفارغة فقط): '+Object.keys(cnt).map(k=>LB[k]+' '+cnt[k]).join('، ')+'</div>';
   }
   if(!pl.ok.length&&!pl.upd.length)h+='<b style="color:#b91c1c">لا يوجد ما يمكن إضافته أو تحديثه</b>';
-  if(pl.dup)h+='<div style="color:#92400e">أُهمل '+pl.dup+' (موجود مسبقًا دون جديد، أو مكرر، أو الرقم المدرسي مكرر)</div>';
+  if(pl.dupN.length)h+='<div style="color:#92400e">⚠️ '+pl.dupN.length+' اسم مكرر في القائمة: لم يُحذف، يُضاف كل منهم تلميذًا مستقلًا بترتيبه في القائمة ('+pl.dupN.slice(0,4).map(esc).join('، ')+(pl.dupN.length>4?'…':'')+'). راجعهم بعد الإضافة وعدّل ما يلزم.</div>';
+  if(pl.dup)h+='<div style="color:#92400e">أُهمل '+pl.dup+' (موجود مسبقًا دون جديد، أو الرقم المدرسي مكرر)</div>';
   if(pl.bad)h+='<div style="color:#92400e">أُهمل '+pl.bad+' سطر بلا اسم صالح</div>';
   if(pl.over)h+='<div style="color:#b91c1c">الحد الأقصى '+BULK_MAX+' جديدًا في المرة الواحدة، أُهمل '+pl.over+' — أضفهم دفعة ثانية</div>';
   info.innerHTML=h;
@@ -2389,7 +2393,7 @@ function bulkSave(){
   sv(true);mkAllCtabs();
   setTimeout(()=>{renderStuTable();},50);
   closeModal('modal-bulk');
-  showToast('✅ '+S.classes[pl.ci]+' — جديد: '+pl.ok.length+'، محدَّث: '+pl.upd.length);
+  showToast('✅ '+S.classes[pl.ci]+' — جديد: '+pl.ok.length+'، محدَّث: '+pl.upd.length+(pl.dupN.length?'، أسماء مكررة: '+pl.dupN.length:''));
 }
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&['m-name','m-schoolnum','m-stunni','m-callnum'].includes(document.activeElement&&document.activeElement.id)&&!editingStu){e.preventDefault();saveStu();}
@@ -3649,12 +3653,15 @@ function pdfProg(msg,sub,ready,pct){
   o.innerHTML='<div style="background:#fff;border-radius:16px;padding:20px 18px;max-width:340px;width:100%;text-align:center">'
     +'<div style="font-size:15px;font-weight:800;color:#1a3a2a;line-height:1.7">'+msg+'</div>'
     +(sub?'<div style="font-size:12.5px;color:#555;margin-top:4px;line-height:1.7">'+sub+'</div>':'')
-    +((pct>=0&&!ready)?'<div class="gv-bar" style="margin:10px 0 2px"><i style="width:'+pct+'%"></i></div>':'')
+    +((pct>=0&&!ready)?'<div class="gv-bar" style="margin:10px 0 2px"><i style="width:'+pct+'%"></i></div><button type="button" class="btn btn-sm" style="background:#f3f4f6;margin-top:10px" onclick="pdfCancel()">إلغاء</button>':'')
     +(ready?'<button type="button" class="btn btn-full" style="background:#25d366;color:#fff;margin-top:14px" onclick="sharePDF()">📲 إرسال عبر واتساب الآن</button><button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:8px" onclick="pdfProg()">إغلاق</button>':'')
     +'</div>';
 }
-async function pdfStep(i,n){pdfProg('⏳ جاري تجهيز ملف PDF…','صفحة '+i+' من '+n,false,Math.round((i-1)/n*100));await new Promise(r=>setTimeout(r,30));}
+let pdfAbort=false;
+function pdfCancel(){pdfAbort=true;pdfProg();}
+async function pdfStep(i,n){if(pdfAbort)throw new Error('أُلغي التجهيز');pdfProg('⏳ جاري تجهيز ملف PDF…','صفحة '+i+' من '+n,false,Math.round((i-1)/n*100));await new Promise(r=>setTimeout(r,30));}
 async function downloadPDF(){
+  pdfAbort=false;
   pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);
   try{const r=await buildPDF(undefined,pdfStep);pdfProg();r.pdf.save(r.name);showToast('✅ تم تحميل ملف PDF');}
   catch(e){pdfProg();showToast('⚠️ '+(e&&e.message?e.message:'تعذر إنشاء PDF'));}
@@ -3667,6 +3674,7 @@ function pdfShareText(){
   return 'كشف '+(S.classes[curPrC]||'')+' — '+ex+(schoolOf(curPrC)?(' — '+schoolOf(curPrC)):'');
 }
 async function sharePDF(){
+  pdfAbort=false;
   try{
     const html=buildPrintPdf(),key=prType+'|'+prOrient+'|'+html;   // يُعاد استعمال الملف فقط إن لم يتغير شيء مما يُطبع
     if(!pdfCache||pdfCache.key!==key){
@@ -3676,7 +3684,7 @@ async function sharePDF(){
     }
     const f=pdfCache.file;
     if(navigator.canShare&&navigator.canShare({files:[f]})){
-      try{await navigator.share({files:[f],title:f.name.replace(/\.pdf$/,''),text:pdfShareText()});pdfProg();return;}
+      try{pdfProg();await navigator.share({files:[f],title:f.name.replace(/\.pdf$/,''),text:pdfShareText()});return;}   // تُخفى النافذة قبل فتح القائمة كي لا تبقى معلّقة إن لم يُحسم الوعد
       catch(e){
         if(e&&e.name==='AbortError'){pdfProg();return;}
         if(e&&e.name==='NotAllowedError'){pdfProg('✅ الملف جاهز','طال التجهيز فيمنع المتصفح الفتح التلقائي؛ اضغط الزر لفتح قائمة المشاركة.',true);return;}
