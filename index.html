@@ -3591,12 +3591,10 @@ function pdfHost(html,isCls,land){
   host.querySelectorAll('.bul').forEach(b=>{b.style.maxWidth='none';b.style.margin='0';b.style.width='100%';b.style.outline='none';});
   host.querySelectorAll('.bul-wrap').forEach(w=>w.style.overflow='visible');
   host.querySelectorAll('table.bul-cls').forEach(t=>t.style.minWidth='0');
-  kashFit(host);
-  if(isCls)pdfRotHeads(host);
-  pdfFixBorders(host);
-  pdfIsoDigits(host);
+  if(isCls){kashFit(host);pdfRotHeads(host);pdfFixBorders(host);pdfIsoDigits(host);}   // الكشوف الفردية تُهيَّأ واحدًا واحدًا في buildPDF (pdfPrep)
   return {host,hostW};
 }
+function pdfPrep(el){kashFit(el);pdfFixBorders(el);pdfIsoDigits(el);}
 // html2canvas ينسخ الصفحة كلها (واجهة التطبيق وكل الكشوف) عند رسم كل عنصر؛ مع مئة كشف وواجهة ضخمة يصير العمل والذاكرة مربّعين (n²) فيتجمّد المتصفح ثم يموت على الهاتف.
 // ignoreElements يمنع نسخ كل ما ليس العنصر المطلوب (غير أنماطه)، فتصير كلفة كل كشف ثابتة مهما كثر عددها
 function pdfShot(el){
@@ -3612,11 +3610,14 @@ async function buildPDF(html,onProg){
   let host=null,wl=null;
   try{
     try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen');}catch(e){}   // لا تنطفئ الشاشة أثناء تجهيز عشرات الصفحات
+    if(onProg)await onProg(0,0,'١/٣ تحميل المكتبات…');
     if(!window.html2canvas)await loadScript('lib/pdf/html2canvas.min.js');
     if(!window.jspdf)await loadScript('lib/pdf/jspdf.umd.min.js');
     const isCls=prType==='class',land=isCls&&prOrient==='l';
+    if(onProg)await onProg(0,0,'٢/٣ بناء الكشوف…');
     const hh0=pdfHost(html||buildPrintPdf(),isCls,land);host=hh0.host;const hostW=hh0.hostW;
     if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+    if(onProg)await onProg(0,0,'٣/٣ بدء رسم الصفحات…');
     const {jsPDF}=window.jspdf;
     const pdf=new jsPDF({orientation:land?'l':'p',unit:'mm',format:'a4'});
     const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight(),m=12;
@@ -3630,6 +3631,7 @@ async function buildPDF(html,onProg){
         if(i>0)pdf.addPage();
         for(let j=0;j<2&&i+j<els.length;j++){
           if(onProg)await onProg(i+j+1,els.length);
+          pdfPrep(els[i+j]);
           const c=await pdfShot(els[i+j]);
           let ww=w,hh=c.height*ww/c.width;
           if(hh>fit){hh=fit;ww=c.width*hh/c.height;}
@@ -3667,11 +3669,12 @@ function pdfProg(msg,sub,ready,pct){
     +(sub?'<div style="font-size:12.5px;color:#555;margin-top:4px;line-height:1.7">'+sub+'</div>':'')
     +((pct>=0&&!ready)?'<div class="gv-bar" style="margin:10px 0 2px"><i style="width:'+pct+'%"></i></div><button type="button" class="btn btn-sm" style="background:#f3f4f6;margin-top:10px" onclick="pdfCancel()">إلغاء</button>':'')
     +(ready==='wa'?'<a class="btn btn-full" style="background:#25d366;color:#fff;margin-top:14px;display:block;text-decoration:none" href="whatsapp://send">💬 فتح واتساب</a><button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:8px" onclick="pdfProg()">إغلاق</button>':ready?'<button type="button" class="btn btn-full" style="background:#25d366;color:#fff;margin-top:14px" onclick="sharePDF()">📲 إرسال عبر واتساب الآن</button><button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:8px" onclick="pdfProg()">إغلاق</button>':'')
-    +'</div>';
+    +'<div id="pdf-ver" style="font-size:10px;color:#aaa;margin-top:10px">'+(window.__appVer||'')+'</div></div>';
+  if(window.__appVer===undefined){window.__appVer='';try{caches.keys().then(ks=>{const v=ks.filter(k=>/^school-app-v3-\d+$/.test(k)).sort().pop();window.__appVer=v?'نسخة '+v.split('-').pop():'';const e=document.getElementById('pdf-ver');if(e)e.textContent=window.__appVer;});}catch(e){}}
 }
 let pdfAbort=false;
 function pdfCancel(){pdfAbort=true;pdfProg();}
-async function pdfStep(i,n){if(pdfAbort)throw new Error('أُلغي التجهيز');pdfProg('⏳ جاري تجهيز ملف PDF…','صفحة '+i+' من '+n+(n>20?' — العدد كبير، أبقِ الشاشة مفتوحة وانتظر':''),false,Math.round((i-1)/n*100));await new Promise(r=>setTimeout(r,30));}
+async function pdfStep(i,n,msg){if(pdfAbort)throw new Error('أُلغي التجهيز');if(!n){pdfProg('⏳ جاري تجهيز ملف PDF…',msg||'',false,0);await new Promise(r=>setTimeout(r,30));return;}pdfProg('⏳ جاري تجهيز ملف PDF…','صفحة '+i+' من '+n+(n>20?' — العدد كبير، أبقِ الشاشة مفتوحة وانتظر':''),false,Math.round((i-1)/n*100));await new Promise(r=>setTimeout(r,30));}
 async function downloadPDF(){
   pdfAbort=false;
   pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);await new Promise(r=>setTimeout(r,30));
