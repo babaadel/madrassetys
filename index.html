@@ -3597,10 +3597,21 @@ function pdfHost(html,isCls,land){
   pdfIsoDigits(host);
   return {host,hostW};
 }
+// html2canvas ينسخ الصفحة كلها (واجهة التطبيق وكل الكشوف) عند رسم كل عنصر؛ مع مئة كشف وواجهة ضخمة يصير العمل والذاكرة مربّعين (n²) فيتجمّد المتصفح ثم يموت على الهاتف.
+// ignoreElements يمنع نسخ كل ما ليس العنصر المطلوب (غير أنماطه)، فتصير كلفة كل كشف ثابتة مهما كثر عددها
+function pdfShot(el){
+  const host=el.closest('#pdf-host');
+  return html2canvas(el,{scale:2,backgroundColor:'#fff',useCORS:true,ignoreElements:n=>{
+    if(!host||n.tagName==='STYLE'||n.tagName==='LINK')return false;
+    if(n===el||el.contains(n)||n.contains(el))return false;
+    return n.parentNode===document.body||host.contains(n);
+  }});
+}
 // يبني ملف الكشف PDF من المحتوى المعروض (يُمرَّر html ليُطابق ما يُرسَل ما يراه المستخدم) ويُعيد {pdf,name}
 async function buildPDF(html,onProg){
-  let host=null;
+  let host=null,wl=null;
   try{
+    try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen');}catch(e){}   // لا تنطفئ الشاشة أثناء تجهيز عشرات الصفحات
     if(!window.html2canvas)await loadScript('lib/pdf/html2canvas.min.js');
     if(!window.jspdf)await loadScript('lib/pdf/jspdf.umd.min.js');
     const isCls=prType==='class',land=isCls&&prOrient==='l';
@@ -3619,10 +3630,10 @@ async function buildPDF(html,onProg){
         if(i>0)pdf.addPage();
         for(let j=0;j<2&&i+j<els.length;j++){
           if(onProg)await onProg(i+j+1,els.length);
-          const c=await html2canvas(els[i+j],{scale:2,backgroundColor:'#fff',useCORS:true});
+          const c=await pdfShot(els[i+j]);
           let ww=w,hh=c.height*ww/c.width;
           if(hh>fit){hh=fit;ww=c.width*hh/c.height;}
-          pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',m+(w-ww)/2,m+j*slot+(slot-hh)/2,ww,hh);
+          pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',m+(w-ww)/2,m+j*slot+(slot-hh)/2,ww,hh);c.width=c.height=0;
         }
         if(i+1<els.length){const ly=ph/2;pdf.setDrawColor(120);pdf.setLineDashPattern([2,2],0);pdf.line(m,ly,pw-m,ly);pdf.setLineDashPattern([],0);}
       }
@@ -3632,11 +3643,11 @@ async function buildPDF(html,onProg){
       let pg=0;
       for(const el of els){
         if(onProg)await onProg(++pg,els.length);
-        const c=await html2canvas(el,{scale:2,backgroundColor:'#fff',useCORS:true});
+        const c=await pdfShot(el);
         if(!first)pdf.addPage();first=false;
         let hh=c.height*w/c.width,ww=w;
         if(hh>maxH){hh=maxH;ww=c.width*hh/c.height;}
-        pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',m+(w-ww)/2,m,ww,hh);
+        pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',m+(w-ww)/2,m,ww,hh);c.width=c.height=0;
       }
     }
     const examLbl=curPrEx===1?'الاول':curPrEx===2?'الثاني':curPrEx===3?'الاخير':'المعدل_السنوي';
@@ -3644,7 +3655,7 @@ async function buildPDF(html,onProg){
     const name=('كشف_'+S.classes[curPrC]+who+'_'+examLbl).replace(/[\\\/:*?"<>|]/g,'').replace(/\s+/g,'_')+'.pdf';
     return {pdf:pdf,name:name};
   }
-  finally{if(host)host.remove();}
+  finally{if(host)host.remove();if(wl)try{wl.release();}catch(e){}}
 }
 // نافذة تقدّم أثناء تجهيز الـPDF: على الهاتف يستغرق قسم كبير (مثل 98 تلميذًا) عدّة ثوانٍ والشاشة مشغولة فتبدو معلّقة
 function pdfProg(msg,sub,ready,pct){
@@ -3660,10 +3671,10 @@ function pdfProg(msg,sub,ready,pct){
 }
 let pdfAbort=false;
 function pdfCancel(){pdfAbort=true;pdfProg();}
-async function pdfStep(i,n){if(pdfAbort)throw new Error('أُلغي التجهيز');pdfProg('⏳ جاري تجهيز ملف PDF…','صفحة '+i+' من '+n,false,Math.round((i-1)/n*100));await new Promise(r=>setTimeout(r,30));}
+async function pdfStep(i,n){if(pdfAbort)throw new Error('أُلغي التجهيز');pdfProg('⏳ جاري تجهيز ملف PDF…','صفحة '+i+' من '+n+(n>20?' — العدد كبير، أبقِ الشاشة مفتوحة وانتظر':''),false,Math.round((i-1)/n*100));await new Promise(r=>setTimeout(r,30));}
 async function downloadPDF(){
   pdfAbort=false;
-  pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);
+  pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);await new Promise(r=>setTimeout(r,30));
   try{const r=await buildPDF(undefined,pdfStep);pdfProg();r.pdf.save(r.name);showToast('✅ تم تحميل ملف PDF');}
   catch(e){pdfProg();showToast('⚠️ '+(e&&e.message?e.message:'تعذر إنشاء PDF'));}
 }
@@ -3679,6 +3690,7 @@ function pdfMk(key,r){
 async function saveThenWA(){
   pdfAbort=false;
   try{
+    pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);await new Promise(r=>setTimeout(r,30));
     const html=buildPrintPdf(),key=prType+'|'+prOrient+'|'+html;
     if(!pdfCache||pdfCache.key!==key){
       pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);
@@ -3698,6 +3710,7 @@ function pdfShareText(){
 async function sharePDF(){
   pdfAbort=false;
   try{
+    pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);await new Promise(r=>setTimeout(r,30));   // تُرسم النافذة قبل بناء الكشوف (عمل متزامن ثقيل)
     const html=buildPrintPdf(),key=prType+'|'+prOrient+'|'+html;   // يُعاد استعمال الملف فقط إن لم يتغير شيء مما يُطبع
     if(!pdfCache||pdfCache.key!==key){
       pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);
