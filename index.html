@@ -3187,22 +3187,28 @@ function renderResRules(){
 }
 function renderResSel(){renderResRules();renderResList();renderMergeBox();}
 // معدل التلميذ بجانب اسمه في عمود النتيجة كي لا يخطئ المعلم: أخضر إن بلغ معدل نجاح القسم وأحمر إن دونه
-function resAvgChip(st,rx){
+function resAvgChip(st,rx,rk){
   const ci=st.classIdx;
   if(rx<3&&isExAbs(st.id,rx))return '<span class="res-avg ab">'+wAbs(st)+'</span>';
   if(!hasGr(st.id,rx))return '<span class="res-avg">لا درجات</span>';
   const v=parseFloat(rx>=3?calcYearAvg(st.id,ci):calcAvg(st.id,rx,ci));
   if(!isFinite(v))return '';
-  return '<span class="res-avg '+(v>=passV(ci)?'ok':'no')+'">'+(rx>=3?'المعدل السنوي ':'المعدل ')+v.toFixed(2).replace('.',',')+'</span>';
+  return '<span class="res-avg '+(v>=passV(ci)?'ok':'no')+'">'+(rx>=3?'المعدل السنوي ':'المعدل ')+v.toFixed(2).replace('.',',')+(rk?' · الرتبة '+rk:'')+'</span>';
 }
 function renderResList(){
   const box=$('res-list');if(!box)return;
-  const stus=getStuByClass(curPrC),ok=canGrade(curPrC);
-  const rx=rxOf(),np=stus.filter(x=>getRes(x.id,rx)==='p').length,nf=stus.filter(x=>getRes(x.id,rx)==='f').length,nw=stus.filter(x=>getRes(x.id,rx)==='w').length;
+  const ok=canGrade(curPrC),rx=rxOf();
+  // القائمة مرتّبة بالرتبة (المعدل الأعلى أولًا) كما في كشف القسم؛ المتعادلون برقم النداء
+  const base=getStuByClass(curPrC);
+  const fin=new Map(base.map(x=>[x.id,parseFloat(rx>=3?calcYearAvg(x.id,curPrC):calcAvg(x.id,rx,curPrC))]));
+  const rankOf=new Map(base.map(x=>[x.id,1+base.filter(o=>fin.get(o.id)>fin.get(x.id)).length]));
+  const stus=base.slice().sort((a,b)=>rankOf.get(a.id)-rankOf.get(b.id)||parseFloat(a.callNum||0)-parseFloat(b.callNum||0));
+  const hasR=x=>rx>=3?hasAnn(x.id):(hasGr(x.id,rx)&&!isExAbs(x.id,rx));
+  const np=stus.filter(x=>getRes(x.id,rx)==='p').length,nf=stus.filter(x=>getRes(x.id,rx)==='f').length,nw=stus.filter(x=>getRes(x.id,rx)==='w').length;
   const sm=$('res-sum');if(sm)sm.textContent=(np+nf+nw)?('— ناجح '+np+' • راسب '+nf+(nw?' • مزيد من العمل '+nw:'')):'— فارغ';
   const tools=$('res-tools');if(tools)tools.style.display=ok&&stus.length?'':'none';
   box.innerHTML=ok?'<datalist id="men-list"><option value="ممتاز"><option value="جيد جدا"><option value="جيد"><option value="حسن"><option value="مقبول"><option value="ملحق"></datalist>'+stus.map(x=>{const r=getRes(x.id,rx),au=(r&&!getResS(x.id,rx))?' auto':'';
-    return `<div class="att-row"><div class="att-name"><b>${esc(x.callNum||'—')}</b> ${esc(x.name)}<div>${resAvgChip(x,rx)}</div></div><div class="att-btns">
+    return `<div class="att-row"><div class="att-name"><b>${esc(x.callNum||'—')}</b> ${esc(x.name)}<div>${resAvgChip(x,rx,hasR(x)?rankOf.get(x.id):0)}</div></div><div class="att-btns">
       <button class="att-b ok ${r==='p'?'on':''}${au}" onclick="pickRes(${x.id},'p')">${resL('p',x)}</button>
       <button class="att-b wa ${r==='w'?'on':''}${au}" onclick="pickRes(${x.id},'w')">مزيد من العمل</button>
       <button class="att-b no ${r==='f'?'on':''}${au}" onclick="pickRes(${x.id},'f')">${resL('f',x)}</button></div>
