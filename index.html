@@ -691,6 +691,12 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <div class="etab" onclick="selPrOrient('l',this)">🖼️ طباعة أفقية (خلايا أوسع)</div>
     </div>
     <div class="ctabs" id="pr-ctabs"></div>
+    <details class="res-box" id="mg-box" style="display:none">
+      <summary>➕ ضمّ قسم آخر في لائحة واحدة <small id="mg-sum"></small></summary>
+      <div style="font-size:12px;color:#666;margin:6px 0">للمعدل السنوي فقط: تُطبع لائحة واحدة فيها تلاميذ القسمين مرتّبين معًا بالمعدل السنوي، بلا رقم نداء. التلاميذ يبقون في قسميهم ولا يُنقل أحد.</div>
+      <div class="fg"><label>القسم المضموم</label><select id="mg-cls" onchange="mgSel(this.value)"></select></div>
+      <div class="fg" id="mg-name-wrap"><label>اسم القسم في الكشف (اختياري)</label><input id="mg-name" oninput="mgNm(this.value)" style="width:100%;box-sizing:border-box;padding:8px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit"></div>
+    </details>
     <details class="res-box" id="sg-box">
       <summary>✍️ اسما المعلم والمدير في خانة التوقيع</summary>
       <div style="font-size:12px;color:#666;margin:6px 0">اختياري: يظهر الاسم أسفل «المعلم» (أو «المعلمة») و«المدير» (أو «المديرة») بحسب ما تختاره بجانب الاسم في الكشف الفردي وكشف القسم. إن تركتَ الخانة فارغة أُخذ الاسم من الطاقم تلقائيًا.</div>
@@ -3065,6 +3071,35 @@ textarea{border:1.5px solid #d1fae5;border-radius:9px;padding:8px 11px;font-fami
 (function(){try{if(document.head&&document.createElement){const st=document.createElement('style');st.textContent=BUL_CSS;document.head.appendChild(st);}}catch(e){}})();
 
 let prType='card',prOrient='p';
+// ضمّ قسمين في كشف المعدل السنوي: لائحة واحدة بترتيب موحّد (للطباعة فقط، لا ينقل أحدًا)
+let prMg={c2:null,name:''};
+function mgLabel(c1,c2){
+  const a=clsShow(S.classes[c1]).split(/\s+/),b=clsShow(S.classes[c2]).split(/\s+/);
+  let k=0;while(k<a.length&&k<b.length&&a[k]===b[k])k++;
+  if(!k)return a.join(' ')+' + '+b.join(' ');
+  return a.slice(0,k).join(' ')+' ('+(a.slice(k).join(' ')||'—')+' + '+(b.slice(k).join(' ')||'—')+')';
+}
+function mgOpts(){return visClasses().filter(i=>i!==curPrC&&levOf(i)===levOf(curPrC));}
+function mgArgs(){
+  if(prType!=='class'||curPrEx!==4||prMg.c2===null)return [];
+  const c2=prMg.c2;if(!mgOpts().includes(c2))return [];
+  return [c2,String(prMg.name||'').trim()];
+}
+function renderMergeBox(){
+  const box=$('mg-box');if(!box)return;
+  const on=prType==='class'&&curPrEx===4;
+  box.style.display=on?'':'none';
+  if(!on)return;
+  const opts=mgOpts();
+  if(prMg.c2!==null&&!opts.includes(prMg.c2))prMg.c2=null;
+  const sel=$('mg-cls');
+  sel.innerHTML='<option value="">— بدون ضمّ —</option>'+opts.map(i=>`<option value="${i}"${i===prMg.c2?' selected':''}>${esc(S.classes[i])}</option>`).join('');
+  $('mg-name-wrap').style.display=prMg.c2===null?'none':'';
+  const nm=$('mg-name');nm.placeholder=prMg.c2===null?'':mgLabel(curPrC,prMg.c2);if(document.activeElement!==nm)nm.value=prMg.name||'';
+  $('mg-sum').textContent=prMg.c2===null?(opts.length?'':'(لا قسم آخر بنفس المستوى)'):'(مفعّل: '+S.classes[curPrC]+' + '+S.classes[prMg.c2]+')';
+}
+function mgSel(v){prMg.c2=v===''?null:parseInt(v);renderMergeBox();}
+function mgNm(v){prMg.name=v;}
 function selPrOrient(o,el){prOrient=o;document.querySelectorAll('#pr-orient .etab').forEach(e=>e.classList.remove('active'));el.classList.add('active');}
 function selPrType(t,el){
   prType=t;
@@ -3074,6 +3109,7 @@ function selPrType(t,el){
   $('pr-stu-wrap').style.display=t==='card'?'':'none';
   const an=$('pr-ex-an');if(an)an.style.display=t==='class'?'':'none';
   if(t!=='class'&&curPrEx===4){const e3=document.querySelectorAll('#pr-exams .etab')[2];if(e3)selPrExam(3,e3);}
+  renderMergeBox();
 }
 function fillPrStu(){
   const sel=$('pr-stu');if(!sel)return;
@@ -3149,7 +3185,7 @@ function renderResRules(){
     <div class="rr-n">يحدده المعلم لكل قسم (يختلف من قسم أو حلقة لأخرى): تُحسب به النتيجة آليًا (ناجح، ودونه «مزيد من العمل»؛ أما «راسب» فتختاره بيدك) والتقدير، وتتلوّن به الدرجات، ويُعدّ به الناجحون. التقدير: خمسة مجالات متساوية فوق معدل النجاح (مقبول، حسن، جيد، جيد جدا، ممتاز).</div>
     <div class="btn-group"><button class="btn btn-sm" style="background:#e5e7eb" onclick="passSet(document.getElementById('pass-in').value,true)">📋 تطبيق على كل الأقسام</button></div></div>`;
 }
-function renderResSel(){renderResRules();renderResList();}
+function renderResSel(){renderResRules();renderResList();renderMergeBox();}
 // معدل التلميذ بجانب اسمه في عمود النتيجة كي لا يخطئ المعلم: أخضر إن بلغ معدل نجاح القسم وأحمر إن دونه
 function resAvgChip(st,rx){
   const ci=st.classIdx;
@@ -3180,7 +3216,7 @@ function hasGr(id,ex){
 }
 function buildPrint(){
   if(docMode)return docMode.html;
-  return markEdges(prType==='class'?buildKashf(curPrC,curPrEx):buildBulletins(curPrC,curPrEx,$('pr-stu').value));
+  return markEdges(prType==='class'?buildKashf(curPrC,curPrEx,...mgArgs()):buildBulletins(curPrC,curPrEx,$('pr-stu').value));
 }
 // بناء الكشف لملف PDF: عرض الجدول أوسع قليلًا لأن الصفحة تُلتقط صورة (kashfPdfMode)
 function buildPrintPdf(){kashfPdfMode=true;try{return buildPrint();}finally{kashfPdfMode=false;}}
@@ -3354,7 +3390,7 @@ function kashFit(root){
 }
 // اسم المدرسة لقسم معيّن: قد يكون للعميل قسم في مدرسة أخرى، وإلا فاسم المدرسة العام
 function schoolOf(ci){const v=(ci===null||ci===undefined)?'':(S.clsSchool||{})[ci];return String(v||S.school||'');}
-function bulHeader(ci,examTitle,ttl,topOnly){
+function bulHeader(ci,examTitle,ttl,topOnly,clsLabel){
   return `<div class="bul-top">
       <div class="bul-side"><div class="bul-blk">
         ${H.country?`<div>${esc(H.country)}</div>`:''}
@@ -3367,7 +3403,7 @@ function bulHeader(ci,examTitle,ttl,topOnly){
         ${H.motto?`<div>${esc(H.motto)}</div>`:''}
         <div>العام الدراسي: ${esc(yearRtl(S.year)||'———')}</div>
         <div>المدرسة: ${esc(schoolOf(ci)||'———')}</div>
-        ${(ci===null||ci===undefined)?'':`<div>القسم: ${esc(clsShow(S.classes[ci]))}</div>`}
+        ${(ci===null||ci===undefined)?'':`<div>القسم: ${esc(clsLabel||clsShow(S.classes[ci]))}</div>`}
       </div></div>
     </div>
 ${topOnly?'':`
@@ -3384,17 +3420,19 @@ function fmtMark(v){
   if(Number.isInteger(n))return (n>=0&&n<10?'0':'')+n;
   return String(Math.round(n*100)/100).replace('.',',');
 }
-function buildKashf(ci,exam){
+function buildKashf(ci,exam,ci2,mgName){
   // exam 1..3: كشف الامتحان (مواد + مجموع + معدل)، exam 4: كشف المعدل السنوي (معدلات الامتحانات الثلاثة والمعدل العام)
   const isAn=exam===4,rx=isAn?3:exam;
   const subs=isAn?[]:getSubs(ci),mt=maxTotal(ci),n=subs.length;
-  const stus=getStuByClass(ci);
+  // ضمّ قسمين في لائحة واحدة (المعدل السنوي فقط): ترتيب موحّد بلا رقم نداء، والتلاميذ يبقون في قسميهم
+  const mg=isAn&&ci2!==undefined&&ci2!==null&&ci2!==ci&&!!S.classes[ci2];
+  const stus=mg?[...getStuByClass(ci),...getStuByClass(ci2)]:getStuByClass(ci);
   const f2=v=>parseFloat(v).toFixed(2).replace('.',',');
-  const cls=v=>v>=passV(ci)?'ok':'no';
+  const cls=(v,c)=>v>=passV(c===undefined?ci:c)?'ok':'no';
   const examTitle=exam===1?'امتحان الفصل الأول':exam===2?'امتحان الفصل الثاني':exam===3?'امتحان الفصل الأخير':'المعدل السنوي';
-  const data=stus.map(s=>({s,abs:!isAn&&isExAbs(s.id,exam),has:isAn?hasAnn(s.id):(hasGr(s.id,exam)&&!isExAbs(s.id,exam)),fin:parseFloat(isAn?calcYearAvg(s.id,ci):calcAvg(s.id,exam,ci)),res:getRes(s.id,rx)}));
+  const data=stus.map(s=>({s,abs:!isAn&&isExAbs(s.id,exam),has:isAn?hasAnn(s.id):(hasGr(s.id,exam)&&!isExAbs(s.id,exam)),fin:parseFloat(isAn?calcYearAvg(s.id,s.classIdx):calcAvg(s.id,exam,s.classIdx)),res:getRes(s.id,rx)}));
   data.forEach(d=>{d.rank=1+data.filter(o=>o.fin>d.fin).length;});
-  data.sort((a,b)=>a.rank-b.rank||parseFloat(a.s.callNum||0)-parseFloat(b.s.callNum||0));
+  data.sort((a,b)=>a.rank-b.rank||a.s.classIdx-b.s.classIdx||parseFloat(a.s.callNum||0)-parseFloat(b.s.callNum||0));
   const total=data.length,pass=data.filter(d=>d.res==='p').length,fail=data.filter(d=>d.res==='f').length,work=data.filter(d=>d.res==='w').length,gc=genderCounts(stus);
   const rt=t=>`<th><div class="rt">${t}</div></th>`;
   // ===== عرض الأعمدة: عمود الاسم على قدر أطول اسم، والباقي على قدر محتواه =====
@@ -3409,7 +3447,7 @@ function buildKashf(ci,exam){
   // النتيجة والتقدير في سطر واحد دائمًا («ناجح · جيد جدا») كي لا يزيد ارتفاع الصف عدد الصفحات
   const resTxt=d=>{if(d.res==='p'){const m=getMen(d.s.id,rx);return m?resL('p',d.s)+' · '+m:resL('p',d.s);}if(d.res==='f')return resL('f',d.s);if(d.res==='w')return 'مزيد من العمل';return '';};
   const wResNat=Math.ceil(Math.min(125,Math.max(_tw('ناجح',F),_tw('راسب',F),_tw('ناجحة',F),_tw('راسبة',F),...data.map(d=>_tw(resTxt(d),F)))))+5;
-  const othersNoRes=[Math.max(18,wRank),Math.max(18,wCall),Math.max(40,wSnum),...wSub,...(isAn?[wAvg,wAvg,wAvg,wAvg]:[wTot,wAvg])];
+  const othersNoRes=[Math.max(18,wRank),...(mg?[]:[Math.max(18,wCall)]),Math.max(40,wSnum),...wSub,...(isAn?[wAvg,wAvg,wAvg,wAvg]:[wTot,wAvg])];
   // الأولوية لعمود الاسم: عمود النتيجة يأخذ ما يفيض عن الاسم فقط، وإن ضاق يُصغَّر خطه (حتى ٦٨٪)
   const wRes=Math.max(Math.ceil(wResNat*0.68),Math.min(wResNat,W-nameNeed-othersNoRes.reduce((a,b)=>a+b,0)));
   const others=[...othersNoRes,wRes];
@@ -3420,9 +3458,10 @@ function buildKashf(ci,exam){
   const pc=w=>(w*scale/W*100).toFixed(3);
   const col=x=>`<col style="width:${x}%">`;
   const wc=[...others];
-  const cols=col(pc(wc[0]))+col(pc(wc[1]))+col((nameW/W*100).toFixed(3))+col(pc(wc[2]))
-    +wc.slice(3).map(w=>col(pc(w))).join('');
-  const head=`<tr>${rt('الرتبة')}${rt('رقم النداء')}<th>الاسم الكامل</th>${rt('الرقم المدرسي')}
+  const k0=mg?0:1;   // عند الضمّ يُحذف عمود رقم النداء
+  const cols=col(pc(wc[0]))+(mg?'':col(pc(wc[1])))+col((nameW/W*100).toFixed(3))+col(pc(wc[1+k0]))
+    +wc.slice(2+k0).map(w=>col(pc(w))).join('');
+  const head=`<tr>${rt('الرتبة')}${mg?'':rt('رقم النداء')}<th>الاسم الكامل</th>${rt('الرقم المدرسي')}
     ${subs.map(sb=>rt(esc(sb.name)+' / '+sb.coeff[levOf(ci)])).join('')}
     ${isAn?'':rt('المجموع / '+mt)+rt('المعدل / '+SCALE)}
     ${isAn?rt('معدل الامتحان الأول')+rt('معدل الامتحان الثاني')+rt('معدل الامتحان الثالث')+rt('المعدل العام'):''}
@@ -3433,26 +3472,26 @@ function buildKashf(ci,exam){
   const resSt=t=>{if(_rf>=0.6)return {st:' style="white-space:nowrap'+(_rf<1?';font-size:'+Math.floor(14*_rf*10)/10+'px':'')+'"',n:1};if(_tw(t,F)<=_rav)return {st:' style="white-space:nowrap"',n:1};return {st:' style="font-size:11px"',n:2};};
   const items=data.map(d=>{
     const s=d.s,g=((S.grades||{})[s.id]||{})[exam]||{};
-    const avg=parseFloat(calcAvg(s.id,exam,ci));
-    const exA=e=>(!isExAbs(s.id,e)&&hasGr(s.id,e))?`<span class="v ${cls(parseFloat(calcAvg(s.id,e,ci)))}">${f2(calcAvg(s.id,e,ci))}</span>`:'—';
+    const avg=parseFloat(calcAvg(s.id,exam,s.classIdx));
+    const exA=e=>(!isExAbs(s.id,e)&&hasGr(s.id,e))?`<span class="v ${cls(parseFloat(calcAvg(s.id,e,s.classIdx)),s.classIdx)}">${f2(calcAvg(s.id,e,s.classIdx))}</span>`:'—';
     // الاسم في سطر واحد دائمًا: إن طال صُغِّر خطه ليتّسع (حتى ٦٥٪)، ولا يلتفّ إلا إن زاد طوله عن ذلك
     const tn=_tw(s.name,F)+12;let nl=1,nst='';
     if(tn>nameW){const f=(nameW-12)/(tn-12);if(f>=0.65)nst=' style="font-size:'+(Math.floor(14*f*10)/10)+'px"';else nl=Math.ceil(tn/nameW);}
     const rs=resSt(resTxt(d)),lines=Math.max(nl,rs.n);
     const html=`<tr${lines>1?' class="wr"':''}>
       <td>${d.has?`<span class="v">${d.rank}</span>`:'—'}</td>
-      <td>${esc(s.callNum||'—')}</td>
+      ${mg?'':`<td>${esc(s.callNum||'—')}</td>`}
       <td class="r${nl>1?' w':''}"${nst}>${esc(s.name)}</td>
       <td>${esc(s.schoolNum||'—')}</td>
       ${subs.map(sb=>`<td>${d.abs?'—':fmtMark(g[sb.name])}</td>`).join('')}
       ${isAn?'':`<td>${d.has?`<span class="v">${fmtMark(calcTotal(s.id,exam,ci))}</span>`:'—'}</td>
-      <td>${d.has?`<span class="v ${cls(avg)}">${f2(avg)}</span>`:'—'}</td>`}
-      ${isAn?`<td>${exA(1)}</td><td>${exA(2)}</td><td>${exA(3)}</td><td>${d.has?`<span class="v ${cls(d.fin)}">${f2(d.fin)}</span>`:'—'}</td>`:''}
+      <td>${d.has?`<span class="v ${cls(avg,s.classIdx)}">${f2(avg)}</span>`:'—'}</td>`}
+      ${isAn?`<td>${exA(1)}</td><td>${exA(2)}</td><td>${exA(3)}</td><td>${d.has?`<span class="v ${cls(d.fin,s.classIdx)}">${f2(d.fin)}</span>`:'—'}</td>`:''}
       <td class="${RESC[d.res]||''}"${rs.st}>${esc(resTxt(d))}</td>
     </tr>`;
     return {html,w:lines===1?1:1+0.4*(lines-1)};
   });
-  const ncol=isAn?9:n+8;
+  const ncol=(isAn?9:n+8)-(mg?1:0);
   if(!items.length)items.push({html:`<tr><td colspan="${ncol}">لا يوجد طلاب</td></tr>`,w:1});
   // توزيع الصفوف على صفحات A4: الرأسية والعنوان في الصفحة الأولى فقط
   const pages=[];const CAP1=prOrient==='l'?KPL_R1:KP_R1,CAP2=prOrient==='l'?KPL_R2:KP_R2;
@@ -3470,7 +3509,7 @@ function buildKashf(ci,exam){
     </div>`;
   const tbl=(rs,withHead)=>`<div class="bul-wrap"><table class="bul-cls"><colgroup>${cols}</colgroup>${withHead?`<thead>${head}</thead>`:''}<tbody>${rs.map(r=>r.html).join('')}</tbody></table></div>`;
   const sign=signHtml(ci);
-  return pages.map((pg,pi)=>`<div class="bul bulc kp${prOrient==='l'?' kl':''}${pi<pages.length-1?' kfull':''}">${pi===0?bulHeader(ci,examTitle)+info:''}${tbl(pg.rs,pi===0)}${pi===pages.length-1?sign:''}<div class="kp-no">صفحة ${pi+1} من ${pages.length}</div></div>`).join('');
+  return pages.map((pg,pi)=>`<div class="bul bulc kp${prOrient==='l'?' kl':''}${pi<pages.length-1?' kfull':''}">${pi===0?bulHeader(ci,examTitle,undefined,false,mg?(mgName||mgLabel(ci,ci2)):'')+info:''}${tbl(pg.rs,pi===0)}${pi===pages.length-1?sign:''}<div class="kp-no">صفحة ${pi+1} من ${pages.length}</div></div>`).join('');
 }
 
 function pageStyleCss(){if(docMode)return '@page{size:A4 '+(docMode.land?'landscape':'portrait')+';margin:8mm}@media print{body{padding:0!important}}';return prType==='class'?'@page{size:A4 '+(prOrient==='l'?'landscape':'portrait')+';margin:13mm 12mm 11mm}':'@page{size:A4 portrait;margin:0}@media print{body{padding:0!important}}';}
