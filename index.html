@@ -377,7 +377,7 @@ body.syncing main .dash-item,body.syncing main .ctab{pointer-events:auto}
 .att-summary{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
 .att-note{font-size:12px;font-weight:700;color:var(--orange);margin-bottom:6px}
 .att-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #e5ebe7;flex-wrap:wrap}
-.att-name{font-weight:700;font-size:13px;min-width:150px;flex:1}.res-avg{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:8px;font-size:12px;font-weight:800;background:#f3f4f6;color:#555}.res-avg.ok{background:#dcfce7;color:#166534}.res-avg.no{background:#fee2e2;color:#991b1b}.res-avg.ab{background:#fef3c7;color:#92400e}
+.att-name{font-weight:700;font-size:13px;min-width:150px;flex:1}.opt-row{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #eee;cursor:pointer}.opt-row input{width:20px;height:20px;margin-top:3px;flex:none}.opt-row b{display:block;font-size:14px}.opt-row small{display:block;color:#666;font-size:12px;line-height:1.6;margin-top:2px}.opt-cs{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid #eee;font-size:13px;font-weight:700}.opt-cs select{padding:8px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit;font-size:13px}.res-avg{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:8px;font-size:12px;font-weight:800;background:#f3f4f6;color:#555}.res-avg.ok{background:#dcfce7;color:#166534}.res-avg.no{background:#fee2e2;color:#991b1b}.res-avg.ab{background:#fef3c7;color:#92400e}
 .att-sub{font-size:10px;color:var(--gray);font-weight:500}
 .att-btns{display:flex;gap:4px}
 .att-b{border:1.5px solid #cbd5cf;background:#fff;border-radius:4px;padding:6px 8px;font-family:Arial,Tahoma,sans-serif;font-size:11px;font-weight:700;cursor:pointer;color:#374151}
@@ -608,6 +608,15 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="card-title">🗂️ أقسام هذا العميل</div>
     <div style="font-size:12px;color:#666;margin-bottom:6px;line-height:1.7">قد يتولّى العميل أكثر من قسم. علّم كل قسم يخصّه فيظهر في تبويبات التلاميذ والدرجات والكشوف (ويمكنك تغيير ذلك متى شئت). لشعبة ثانية لنفس السنة استعمل «إضافة قسم جديد» في الأسفل.</div>
     <div id="solo-cls-setup"></div>
+  </div>
+  <div class="card" id="opts-card">
+    <div class="card-title">🎛️ خيارات هذا العميل</div>
+    <div style="font-size:12px;color:#666;margin-bottom:8px;line-height:1.7">مفاتيح تشغيل لما يختلف من عميل لآخر. الخيارات العامة تسري على كل أقسامه، ولأي قسم أن يخالفها في الأسفل. (معدل النجاح يُضبط من «الكشوف ← عمود النتيجة».)</div>
+    <div id="opts-general"></div>
+    <div style="font-weight:800;margin:12px 0 6px">استثناءات حسب القسم</div>
+    <div class="fg"><select id="opts-cls-sel" onchange="optCi=parseInt(this.value);renderOpts()"></select></div>
+    <div id="opts-cls"></div>
+    <button class="btn btn-sm" style="background:#e5e7eb;margin-top:8px" onclick="optsReset()">↩️ إعادة كل الخيارات للافتراضي</button>
   </div>
   <div class="card">
     <div class="card-title">🏛️ أسماء الأقسام الستة</div>
@@ -1057,6 +1066,19 @@ let LOGO_DATA=/^data:/.test(LOGO_B64)?LOGO_B64:'';   // نسخة data: من ال
 
 const PASS_DEF=Number(CFG.passMark)||10;   // القيمة الافتراضية من config.js؛ المعلم يضبط معدل النجاح من «قواعد النتيجة» (S.passMark)
 const SCALE=Number(CFG.scale)||20;
+// ===== لوحة «خيارات هذا العميل»: مفاتيح تشغيل عامة (S.opts) ويمكن لكل قسم أن يخالفها (S.optsCls[ci]) =====
+const OPT_DEF={
+  finalPF:{def:false,t:'نتيجة الامتحان الأخير: «ناجح / راسب» فقط',d:'في الامتحان الثالث والمعدل السنوي: من دون معدل النجاح يصير «راسب» آليًا، ويُخفى «مزيد من العمل».'},
+  callCol:{def:true,t:'عمود رقم النداء في كشف القسم',d:'أوقِفه لإخفاء العمود من الكشف المطبوع (ويتّسع الاسم).'},
+  resRank:{def:true,t:'ترتيب قائمة النتيجة بالرتبة',d:'ترتيب القائمة بالمعدل مع إظهار «الرتبة» بجانبه. إيقافه يعيدها إلى ترتيب رقم النداء.'},
+  autoMen:{def:true,t:'التقدير الآلي (مقبول … ممتاز)',d:'يُحسب التقدير من المعدل لمن نجح. إيقافه يجعل التقدير يدويًا فقط.'}
+};
+function optV(k,ci){
+  const o=S.optsCls&&ci!==undefined&&ci!==null?S.optsCls[ci]:null;
+  if(o&&typeof o[k]==='boolean')return o[k];
+  if(S.opts&&typeof S.opts[k]==='boolean')return S.opts[k];
+  return !!(OPT_DEF[k]||{}).def;
+}
 function passV(ci){   // معدل النجاح: يضبطه المعلم لكل قسم (S.passCls)، وإلا الافتراضي العام S.passMark، وإلا config.js
   const ok=v=>typeof v==='number'&&isFinite(v)&&v>0&&v<SCALE,m=(typeof S!=='undefined'&&S)?S:null;
   if(m&&ci!==undefined&&m.passCls&&ok(m.passCls[ci]))return m.passCls[ci];
@@ -1119,7 +1141,7 @@ let curSC=0,curGC=0,curEx=1,curRkC=0,curRkEx=1,curPrC=0,curPrEx=1;
 let saveTimer=null;
 
 // ============ JSONBIN SYNC (دمج آمن لعدة مستخدمين) ============
-const ADMIN_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','staff','students','schedule','satt','archive','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool','passMark','passCls'];
+const ADMIN_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','staff','students','schedule','satt','archive','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool','passMark','passCls','opts','optsCls'];
 function newDirty(){return {year:false,admin:false,g:{},att:{},login:{},loginSet:{},stu:{}};}
 let dirty=newDirty(),saving=false,againSave=false,inflight=null;
 // نمط المكتب: مدير المنصة يفتح «عملاء» داخل حسابه (مدارس فردية أنشأها هو، حقل o في وثيقة المدرسة). OFFICE = رمز العميل المفتوح
@@ -1278,7 +1300,7 @@ function stable(x){
   if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}';
   return JSON.stringify(x===undefined?null:x);
 }
-const CFG_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','lev','schedule','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool','passMark','passCls'];
+const CFG_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','lev','schedule','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool','passMark','passCls','opts','optsCls'];
 function cfgOf(st){const o={};CFG_KEYS.forEach(k=>{if(st[k]!==undefined)o[k]=st[k];});return clean(o);}
 function staffOf(st){return clean({list:(st.staff||[])});}
 function userDocOf(st){const cl={};(st.classIdxs||[]).forEach(i=>{cl[String(i)]=true;});return {role:isDirRec(st)?'admin':'teacher',staffId:st.id,name:st.name||'',classes:cl};}
@@ -1526,6 +1548,8 @@ function normalizeState(){
   if(!S.clsSchool||typeof S.clsSchool!=='object'||Array.isArray(S.clsSchool))S.clsSchool={};
   if(typeof S.passMark!=='number'||!isFinite(S.passMark)||S.passMark<=0||S.passMark>=SCALE)S.passMark=PASS_DEF;
   if(!S.passCls||typeof S.passCls!=='object'||Array.isArray(S.passCls))S.passCls={};
+  if(!S.opts||typeof S.opts!=='object'||Array.isArray(S.opts))S.opts={};
+  if(!S.optsCls||typeof S.optsCls!=='object'||Array.isArray(S.optsCls))S.optsCls={};
   applySubMax();
   if(!S.students)S.students=[];
   if(!S.grades)S.grades={};
@@ -1580,8 +1604,40 @@ async function init(){
 }
 
 // ============ SETUP ============
+let optCi=0;
+function optsEd(){return isAdmin&&!viewingYear;}
+function optsRefresh(){renderOpts();try{renderResSel();}catch(e){}try{updateStats();}catch(e){}}
+function renderOpts(){
+  const g=$('opts-general');if(!g)return;
+  const ed=optsEd(),dis=ed?'':' disabled';
+  g.innerHTML=Object.keys(OPT_DEF).map(k=>{const o=OPT_DEF[k];return `<label class="opt-row"><input type="checkbox" ${optV(k)?'checked':''}${dis} onchange="optSet('${k}',this.checked)"><span><b>${o.t}</b><small>${o.d}</small></span></label>`;}).join('');
+  const sel=$('opts-cls-sel');
+  if(!(optCi in S.classes))optCi=0;
+  sel.innerHTML=S.classes.map((c,i)=>`<option value="${i}"${i===optCi?' selected':''}>${esc(c)}${S.optsCls&&S.optsCls[i]&&Object.keys(S.optsCls[i]).length?' •':''}</option>`).join('');
+  const oc=(S.optsCls&&S.optsCls[optCi])||{};
+  $('opts-cls').innerHTML=Object.keys(OPT_DEF).map(k=>{const o=OPT_DEF[k],cur=typeof oc[k]==='boolean'?(oc[k]?'1':'0'):'',gen=optV(k)?'مفعّل':'موقّف';
+    return `<div class="opt-cs"><span>${o.t}</span><select${dis} onchange="optClsSet(${optCi},'${k}',this.value)"><option value=""${cur===''?' selected':''}>حسب العام (${gen})</option><option value="1"${cur==='1'?' selected':''}>مفعّل لهذا القسم</option><option value="0"${cur==='0'?' selected':''}>موقّف لهذا القسم</option></select></div>`;}).join('');
+}
+function optSet(k,v){
+  if(!optsEd()||!OPT_DEF[k])return;
+  if(!S.opts||typeof S.opts!=='object'||Array.isArray(S.opts))S.opts={};
+  S.opts[k]=!!v;dirty.admin=true;sv();optsRefresh();showToast('✅ '+OPT_DEF[k].t+': '+(v?'مفعّل':'موقّف'));
+}
+function optClsSet(ci,k,v){
+  if(!optsEd()||!OPT_DEF[k])return;
+  if(!S.optsCls||typeof S.optsCls!=='object'||Array.isArray(S.optsCls))S.optsCls={};
+  const o=S.optsCls[ci]||(S.optsCls[ci]={});
+  if(v==='')delete o[k];else o[k]=v==='1';
+  if(!Object.keys(o).length)delete S.optsCls[ci];
+  dirty.admin=true;sv();optsRefresh();
+}
+function optsReset(){
+  if(!optsEd())return;
+  if(!confirm('إعادة كل خيارات هذا العميل (العامة واستثناءات الأقسام) إلى الافتراضي؟'))return;
+  S.opts={};S.optsCls={};dirty.admin=true;sv();optsRefresh();showToast('↩️ عادت الخيارات للافتراضي');
+}
 function renderSetup(){
-  renderSoloCls();
+  renderSoloCls();renderOpts();
   document.getElementById('inp-school').value=S.school;
   document.getElementById('inp-year').value=S.year;
   document.getElementById('inp-district').value=S.distLine||'';
@@ -3133,12 +3189,12 @@ function autoRes(id,ex){
   const f=parseFloat(ex>=3?calcYearAvg(id,stu.classIdx):calcAvg(id,ex,stu.classIdx));
   if(!isFinite(f))return null;
   const P=passV(stu.classIdx);
-  if(f<P)return {r:'w',m:''};   // دون معدل النجاح: «مزيد من العمل» آليًا، و«راسب» يختاره المعلم بيده
+  if(f<P)return {r:(ex>=3&&optV('finalPF',stu.classIdx))?'f':'w',m:''};   // دون معدل النجاح: «مزيد من العمل» آليًا، و«راسب» يختاره المعلم بيده
   const d=(SCALE-P)/5,i=Math.max(0,Math.min(4,Math.floor((f-P)/d+1e-9)));   // التقدير: خمسة مجالات متساوية بين معدل النجاح والسلم الأعلى
   return {r:'p',m:['مقبول','حسن','جيد','جيد جدا','ممتاز'][i]};
 }
 function getMenS(id,ex){return (((S.grades||{})[id]||{})[ex]||{})._men||'';}
-function getMen(id,ex){const s=getMenS(id,ex);if(s)return s;const a=autoRes(id,ex);return(a&&a.r==='p'&&getRes(id,ex)==='p')?a.m:'';}
+function getMen(id,ex){const s=getMenS(id,ex);if(s)return s;const _st=(S.students||[]).find(x=>x.id===id);if(_st&&!optV('autoMen',_st.classIdx))return '';const a=autoRes(id,ex);return(a&&a.r==='p'&&getRes(id,ex)==='p')?a.m:'';}
 function setMen(id,ex,v){
   const stu=(S.students||[]).find(x=>x.id===id);
   if(!stu||!canGrade(stu.classIdx))return false;
@@ -3152,7 +3208,8 @@ function setMen(id,ex,v){
 function rxOf(){return curPrEx===4?3:curPrEx;}   // نتيجة المعدل السنوي = نتيجة الامتحان الثالث (نهاية السنة)
 function pickMen(id,v){setMen(id,rxOf(),v);sv();}
 function getResS(id,ex){return (((S.grades||{})[id]||{})[ex]||{})._res||'';}
-function getRes(id,ex){const s=getResS(id,ex);if(s)return s;const a=autoRes(id,ex);return a?a.r:'';}
+function finPF(id,ex){if(ex<3)return false;const st=(S.students||[]).find(x=>x.id===id);return !!st&&optV('finalPF',st.classIdx);}
+function getRes(id,ex){const s=getResS(id,ex);if(s&&!(s==='w'&&finPF(id,ex)))return s;const a=autoRes(id,ex);return a?a.r:'';}
 function setRes(id,ex,v){
   const stu=(S.students||[]).find(x=>x.id===id);
   if(!stu||!canGrade(stu.classIdx))return false;
@@ -3202,15 +3259,16 @@ function renderResList(){
   const base=getStuByClass(curPrC);
   const fin=new Map(base.map(x=>[x.id,parseFloat(rx>=3?calcYearAvg(x.id,curPrC):calcAvg(x.id,rx,curPrC))]));
   const rankOf=new Map(base.map(x=>[x.id,1+base.filter(o=>fin.get(o.id)>fin.get(x.id)).length]));
-  const stus=base.slice().sort((a,b)=>rankOf.get(a.id)-rankOf.get(b.id)||parseFloat(a.callNum||0)-parseFloat(b.callNum||0));
+  const useRk=optV('resRank',curPrC),pf=rx>=3&&optV('finalPF',curPrC);
+  const stus=useRk?base.slice().sort((a,b)=>rankOf.get(a.id)-rankOf.get(b.id)||parseFloat(a.callNum||0)-parseFloat(b.callNum||0)):base;
   const hasR=x=>rx>=3?hasAnn(x.id):(hasGr(x.id,rx)&&!isExAbs(x.id,rx));
   const np=stus.filter(x=>getRes(x.id,rx)==='p').length,nf=stus.filter(x=>getRes(x.id,rx)==='f').length,nw=stus.filter(x=>getRes(x.id,rx)==='w').length;
   const sm=$('res-sum');if(sm)sm.textContent=(np+nf+nw)?('— ناجح '+np+' • راسب '+nf+(nw?' • مزيد من العمل '+nw:'')):'— فارغ';
   const tools=$('res-tools');if(tools)tools.style.display=ok&&stus.length?'':'none';
-  box.innerHTML=ok?'<datalist id="men-list"><option value="ممتاز"><option value="جيد جدا"><option value="جيد"><option value="حسن"><option value="مقبول"><option value="ملحق"></datalist>'+stus.map(x=>{const r=getRes(x.id,rx),au=(r&&!getResS(x.id,rx))?' auto':'';
-    return `<div class="att-row"><div class="att-name"><b>${esc(x.callNum||'—')}</b> ${esc(x.name)}<div>${resAvgChip(x,rx,hasR(x)?rankOf.get(x.id):0)}</div></div><div class="att-btns">
+  box.innerHTML=ok?'<datalist id="men-list"><option value="ممتاز"><option value="جيد جدا"><option value="جيد"><option value="حسن"><option value="مقبول"><option value="ملحق"></datalist>'+stus.map(x=>{const r=getRes(x.id,rx),sr=getResS(x.id,rx),au=(r&&(!sr||(pf&&sr==='w')))?' auto':'';
+    return `<div class="att-row"><div class="att-name"><b>${esc(x.callNum||'—')}</b> ${esc(x.name)}<div>${resAvgChip(x,rx,useRk&&hasR(x)?rankOf.get(x.id):0)}</div></div><div class="att-btns">
       <button class="att-b ok ${r==='p'?'on':''}${au}" onclick="pickRes(${x.id},'p')">${resL('p',x)}</button>
-      <button class="att-b wa ${r==='w'?'on':''}${au}" onclick="pickRes(${x.id},'w')">مزيد من العمل</button>
+      ${pf?'':`<button class="att-b wa ${r==='w'?'on':''}${au}" onclick="pickRes(${x.id},'w')">مزيد من العمل</button>`}
       <button class="att-b no ${r==='f'?'on':''}${au}" onclick="pickRes(${x.id},'f')">${resL('f',x)}</button></div>
       ${r==='p'?`<div class="men-wrap"><label>التقدير:</label><input class="men-in" list="men-list" placeholder="اكتب أو اختر (ممتاز، جيد جدا...)" value="${esc(getMen(x.id,rx))}" onchange="pickMen(${x.id},this.value)"></div>`:''}</div>`;}).join('')
     :'<div class="empty">🔒 هذا القسم ليس من أقسامك</div>';
@@ -3432,6 +3490,7 @@ function buildKashf(ci,exam,ci2,mgName){
   const subs=isAn?[]:getSubs(ci),mt=maxTotal(ci),n=subs.length;
   // ضمّ قسمين في لائحة واحدة (المعدل السنوي فقط): ترتيب موحّد بلا رقم نداء، والتلاميذ يبقون في قسميهم
   const mg=isAn&&ci2!==undefined&&ci2!==null&&ci2!==ci&&!!S.classes[ci2];
+  const noCall=mg||!optV('callCol',ci);   // عمود رقم النداء يُحذف عند الضمّ أو إن أوقفه خيار العميل
   const stus=mg?[...getStuByClass(ci),...getStuByClass(ci2)]:getStuByClass(ci);
   const f2=v=>parseFloat(v).toFixed(2).replace('.',',');
   const cls=(v,c)=>v>=passV(c===undefined?ci:c)?'ok':'no';
@@ -3453,7 +3512,7 @@ function buildKashf(ci,exam,ci2,mgName){
   // النتيجة والتقدير في سطر واحد دائمًا («ناجح · جيد جدا») كي لا يزيد ارتفاع الصف عدد الصفحات
   const resTxt=d=>{if(d.res==='p'){const m=getMen(d.s.id,rx);return m?resL('p',d.s)+' · '+m:resL('p',d.s);}if(d.res==='f')return resL('f',d.s);if(d.res==='w')return 'مزيد من العمل';return '';};
   const wResNat=Math.ceil(Math.min(125,Math.max(_tw('ناجح',F),_tw('راسب',F),_tw('ناجحة',F),_tw('راسبة',F),...data.map(d=>_tw(resTxt(d),F)))))+5;
-  const othersNoRes=[Math.max(18,wRank),...(mg?[]:[Math.max(18,wCall)]),Math.max(40,wSnum),...wSub,...(isAn?[wAvg,wAvg,wAvg,wAvg]:[wTot,wAvg])];
+  const othersNoRes=[Math.max(18,wRank),...(noCall?[]:[Math.max(18,wCall)]),Math.max(40,wSnum),...wSub,...(isAn?[wAvg,wAvg,wAvg,wAvg]:[wTot,wAvg])];
   // الأولوية لعمود الاسم: عمود النتيجة يأخذ ما يفيض عن الاسم فقط، وإن ضاق يُصغَّر خطه (حتى ٦٨٪)
   const wRes=Math.max(Math.ceil(wResNat*0.68),Math.min(wResNat,W-nameNeed-othersNoRes.reduce((a,b)=>a+b,0)));
   const others=[...othersNoRes,wRes];
@@ -3464,10 +3523,10 @@ function buildKashf(ci,exam,ci2,mgName){
   const pc=w=>(w*scale/W*100).toFixed(3);
   const col=x=>`<col style="width:${x}%">`;
   const wc=[...others];
-  const k0=mg?0:1;   // عند الضمّ يُحذف عمود رقم النداء
-  const cols=col(pc(wc[0]))+(mg?'':col(pc(wc[1])))+col((nameW/W*100).toFixed(3))+col(pc(wc[1+k0]))
+  const k0=noCall?0:1;
+  const cols=col(pc(wc[0]))+(noCall?'':col(pc(wc[1])))+col((nameW/W*100).toFixed(3))+col(pc(wc[1+k0]))
     +wc.slice(2+k0).map(w=>col(pc(w))).join('');
-  const head=`<tr>${rt('الرتبة')}${mg?'':rt('رقم النداء')}<th>الاسم الكامل</th>${rt('الرقم المدرسي')}
+  const head=`<tr>${rt('الرتبة')}${noCall?'':rt('رقم النداء')}<th>الاسم الكامل</th>${rt('الرقم المدرسي')}
     ${subs.map(sb=>rt(esc(sb.name)+' / '+sb.coeff[levOf(ci)])).join('')}
     ${isAn?'':rt('المجموع / '+mt)+rt('المعدل / '+SCALE)}
     ${isAn?rt('معدل الامتحان الأول')+rt('معدل الامتحان الثاني')+rt('معدل الامتحان الثالث')+rt('المعدل العام'):''}
@@ -3486,7 +3545,7 @@ function buildKashf(ci,exam,ci2,mgName){
     const rs=resSt(resTxt(d)),lines=Math.max(nl,rs.n);
     const html=`<tr${lines>1?' class="wr"':''}>
       <td>${d.has?`<span class="v">${d.rank}</span>`:'—'}</td>
-      ${mg?'':`<td>${esc(s.callNum||'—')}</td>`}
+      ${noCall?'':`<td>${esc(s.callNum||'—')}</td>`}
       <td class="r${nl>1?' w':''}"${nst}>${esc(s.name)}</td>
       <td>${esc(s.schoolNum||'—')}</td>
       ${subs.map(sb=>`<td>${d.abs?'—':fmtMark(g[sb.name])}</td>`).join('')}
@@ -3497,7 +3556,7 @@ function buildKashf(ci,exam,ci2,mgName){
     </tr>`;
     return {html,w:lines===1?1:1+0.4*(lines-1)};
   });
-  const ncol=(isAn?9:n+8)-(mg?1:0);
+  const ncol=(isAn?9:n+8)-(noCall?1:0);
   if(!items.length)items.push({html:`<tr><td colspan="${ncol}">لا يوجد طلاب</td></tr>`,w:1});
   // توزيع الصفوف على صفحات A4: الرأسية والعنوان في الصفحة الأولى فقط
   const pages=[];const CAP1=prOrient==='l'?KPL_R1:KP_R1,CAP2=prOrient==='l'?KPL_R2:KP_R2;
