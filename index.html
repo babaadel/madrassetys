@@ -3406,8 +3406,9 @@ function buildKashf(ci,exam){
   const wSub0=subs.map(sb=>Math.max(22,Math.ceil(mw(data.map(d=>d.abs?'—':fmtMark(((((S.grades||{})[d.s.id]||{})[exam]||{})[sb.name]))),0))+4));
   const wSM=wSub0.length?Math.max(...wSub0):0,wSub=wSub0.map(()=>wSM);   // أعمدة المواد كلها بعرض واحد
   const wTot=Math.max(26,Math.ceil(mw(data.map(d=>fmtMark(calcTotal(d.s.id,exam,ci))),0))+5),wAvg=Math.ceil(_tw('00,00',F))+5;
-  const resLines=d=>{if(d.res==='p'){const m=getMen(d.s.id,rx);return m?[resL('p',d.s),m]:[resL('p',d.s)];}if(d.res==='f')return [resL('f',d.s)];if(d.res==='w')return ['مزيد من','العمل'];return [];};
-  const wRes=Math.ceil(Math.min(90,Math.max(_tw('ناجح',F),_tw('راسب',F),_tw('ناجحة',F),_tw('راسبة',F),...data.flatMap(resLines).map(t=>_tw(t,F)))))+5;
+  // النتيجة والتقدير في سطر واحد دائمًا («ناجح · جيد جدا») كي لا يزيد ارتفاع الصف عدد الصفحات
+  const resTxt=d=>{if(d.res==='p'){const m=getMen(d.s.id,rx);return m?resL('p',d.s)+' · '+m:resL('p',d.s);}if(d.res==='f')return resL('f',d.s);if(d.res==='w')return 'مزيد من العمل';return '';};
+  const wRes=Math.ceil(Math.min(125,Math.max(_tw('ناجح',F),_tw('راسب',F),_tw('ناجحة',F),_tw('راسبة',F),...data.map(d=>_tw(resTxt(d),F)))))+5;
   const others=[Math.max(18,wRank),Math.max(18,wCall),Math.max(40,wSnum),...wSub,...(isAn?[wAvg,wAvg,wAvg,wAvg]:[wTot,wAvg]),wRes];
   const oSum=others.reduce((a,b)=>a+b,0);
   let nameW,scale=1;
@@ -3423,11 +3424,13 @@ function buildKashf(ci,exam){
     ${isAn?'':rt('المجموع / '+mt)+rt('المعدل / '+SCALE)}
     ${isAn?rt('معدل الامتحان الأول')+rt('معدل الامتحان الثاني')+rt('معدل الامتحان الثالث')+rt('المعدل العام'):''}
     ${rt('النتيجة')}</tr>`;
+  // إن كان النص أعرض من العمود (تقدير طويل جدًا) يُصغَّر خطه ليبقى في سطر واحد
+  const resSt=t=>{const w=_tw(t,F),av=wRes*scale-4;return 'style="white-space:nowrap'+(w>av&&av>0?';font-size:'+Math.max(8,Math.floor(14*av/w*10)/10)+'px':'')+'"';};
   const items=data.map(d=>{
     const s=d.s,g=((S.grades||{})[s.id]||{})[exam]||{};
     const avg=parseFloat(calcAvg(s.id,exam,ci));
     const exA=e=>(!isExAbs(s.id,e)&&hasGr(s.id,e))?`<span class="v ${cls(parseFloat(calcAvg(s.id,e,ci)))}">${f2(calcAvg(s.id,e,ci))}</span>`:'—';
-    const nl=Math.max(1,Math.ceil((_tw(s.name,F)+12)/nameW)),lines=Math.max(nl,resLines(d).length);
+    const nl=Math.max(1,Math.ceil((_tw(s.name,F)+12)/nameW)),lines=nl;
     const html=`<tr${lines>1?' class="wr"':''}>
       <td>${d.has?`<span class="v">${d.rank}</span>`:'—'}</td>
       <td>${esc(s.callNum||'—')}</td>
@@ -3437,7 +3440,7 @@ function buildKashf(ci,exam){
       ${isAn?'':`<td>${d.has?`<span class="v">${fmtMark(calcTotal(s.id,exam,ci))}</span>`:'—'}</td>
       <td>${d.has?`<span class="v ${cls(avg)}">${f2(avg)}</span>`:'—'}</td>`}
       ${isAn?`<td>${exA(1)}</td><td>${exA(2)}</td><td>${exA(3)}</td><td>${d.has?`<span class="v ${cls(d.fin)}">${f2(d.fin)}</span>`:'—'}</td>`:''}
-      <td class="${RESC[d.res]||''}">${resLines(d).map(esc).join('<br>')}</td>
+      <td class="${RESC[d.res]||''}"${resSt(resTxt(d))}>${esc(resTxt(d))}</td>
     </tr>`;
     return {html,w:lines===1?1:1+0.4*(lines-1)};
   });
