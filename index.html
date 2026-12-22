@@ -1049,8 +1049,9 @@ const H=CFG.header||{};
 const LOGO_B64=CFG.logo||'';
 let LOGO_DATA=/^data:/.test(LOGO_B64)?LOGO_B64:'';   // نسخة data: من الشعار (تلزم لتصدير النتائج إلى المنصة العامة)
 
-const PASS=Number(CFG.passMark)||10;
+const PASS_DEF=Number(CFG.passMark)||10;   // القيمة الافتراضية من config.js؛ المعلم يضبط معدل النجاح من «قواعد النتيجة» (S.passMark)
 const SCALE=Number(CFG.scale)||20;
+function passV(){const v=(typeof S!=='undefined'&&S)?S.passMark:null;return(typeof v==='number'&&isFinite(v)&&v>0&&v<SCALE)?v:PASS_DEF;}   // معدل النجاح الحالي
 const AVGDIV=CFG.avgDivisor||10;
 const NLEV=(CFG.classes||[]).length||6;
 // الأقسام الأصلية (أول NLEV) كل منها سنة دراسية. ويضيف المشرف أقساماً إضافية (مثل «السنة الرابعة (ب)») تتبع منهج سنة منها: S.lev[رقم-القسم] = رقم السنة (0..NLEV-1)
@@ -1108,7 +1109,7 @@ let curSC=0,curGC=0,curEx=1,curRkC=0,curRkEx=1,curPrC=0,curPrEx=1;
 let saveTimer=null;
 
 // ============ JSONBIN SYNC (دمج آمن لعدة مستخدمين) ============
-const ADMIN_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','staff','students','schedule','satt','archive','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool'];
+const ADMIN_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','staff','students','schedule','satt','archive','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool','passMark'];
 function newDirty(){return {year:false,admin:false,g:{},att:{},login:{},loginSet:{},stu:{}};}
 let dirty=newDirty(),saving=false,againSave=false,inflight=null;
 // نمط المكتب: مدير المنصة يفتح «عملاء» داخل حسابه (مدارس فردية أنشأها هو، حقل o في وثيقة المدرسة). OFFICE = رمز العميل المفتوح
@@ -1267,7 +1268,7 @@ function stable(x){
   if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}';
   return JSON.stringify(x===undefined?null:x);
 }
-const CFG_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','lev','schedule','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool'];
+const CFG_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','lev','schedule','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool','passMark'];
 function cfgOf(st){const o={};CFG_KEYS.forEach(k=>{if(st[k]!==undefined)o[k]=st[k];});return clean(o);}
 function staffOf(st){return clean({list:(st.staff||[])});}
 function userDocOf(st){const cl={};(st.classIdxs||[]).forEach(i=>{cl[String(i)]=true;});return {role:isDirRec(st)?'admin':'teacher',staffId:st.id,name:st.name||'',classes:cl};}
@@ -1513,6 +1514,7 @@ function normalizeState(){
   if(!Array.isArray(S.resRules))S.resRules=[];
   if(!S.subMax||typeof S.subMax!=='object'||Array.isArray(S.subMax))S.subMax={};
   if(!S.clsSchool||typeof S.clsSchool!=='object'||Array.isArray(S.clsSchool))S.clsSchool={};
+  if(typeof S.passMark!=='number'||!isFinite(S.passMark)||S.passMark<=0||S.passMark>=SCALE)S.passMark=PASS_DEF;
   applySubMax();
   if(!S.students)S.students=[];
   if(!S.grades)S.grades={};
@@ -1671,7 +1673,7 @@ function updateStats(){
   const L=S.students||[],set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
   const gc=genderCounts(L);
   set('h-total',L.length);set('h-male',gc.m);set('h-female',gc.f);
-  set('h-pass',L.filter(s=>{const a=parseFloat(calcYearAvg(s.id,s.classIdx));return a>0&&a>=PASS;}).length);
+  set('h-pass',L.filter(s=>{const a=parseFloat(calcYearAvg(s.id,s.classIdx));return a>0&&a>=passV();}).length);
 }
 
 // ============ CTABS ============
@@ -2622,7 +2624,7 @@ function calcYearAvg(id,ci){
   const a=[1,2,3].map(e=>parseFloat(calcAvg(id,e,ci)));
   return((a[0]+a[1]+a[2])/3).toFixed(2);
 }
-function grCls(v){v=parseFloat(v);if(v>=SCALE*7/10)return'gg';if(v>=PASS)return'gok';if(v>=SCALE*4/10)return'gw';return'gf';}
+function grCls(v){v=parseFloat(v);if(v>=SCALE*7/10)return'gg';if(v>=passV())return'gok';if(v>=SCALE*4/10)return'gw';return'gf';}
 function saveGrades(){sv();renderGrades();}
 
 function examIsClosed(n){return !!(S.examClosed&&S.examClosed[n]);}
@@ -2870,7 +2872,7 @@ function renderRanking(){
   }).sort((a,b)=>parseFloat(b.avg)-parseFloat(a.avg));
   const medals=['🥇','🥈','🥉'];
   el.innerHTML=withA.map((s,i)=>{
-    const pass=parseFloat(s.avg)>=PASS;
+    const pass=parseFloat(s.avg)>=passV();
     const ab=isExAbs(s.id,curRkEx),abOnly=ab&&curRkEx!==3;   // في الامتحان الثالث يبقى المعدل السنوي ويُنبَّه إلى الغياب فقط
     const rc=i===0?'r1':i===1?'r2':i===2?'r3':'ro';
     return`<div class="rrow">
@@ -3126,7 +3128,7 @@ function resAuto(){
     if(!(curPrEx===4?hasAnn(st.id):hasGr(st.id,curPrEx)))return;
     if(curPrEx<3&&isExAbs(st.id,curPrEx))return;   // الغائب عن الامتحان لا تُملأ نتيجته آليًا
     const f=parseFloat(curPrEx>=3?calcYearAvg(st.id,curPrC):calcAvg(st.id,curPrEx,curPrC));
-    const a=autoRes(st.id,rxOf()),r=a?a.r:(f>=PASS?'p':'f');
+    const a=autoRes(st.id,rxOf()),r=a?a.r:(f>=passV()?'p':'f');
     if(setRes(st.id,rxOf(),r)){n++;setMen(st.id,rxOf(),r==='p'&&a?a.m:'');}
   });
   sv();renderResList();showToast(n?'✅ تمت التعبئة حسب المعدل، يمكنك تعديل أي تلميذ':'⚠️ لا توجد درجات أو لا تملك صلاحية هذا القسم');
@@ -3141,12 +3143,21 @@ function ruleSet(i,k,v){
   dirty.admin=true;sv();renderResList();
   if(k==='r')renderResRules();else resRulesWarn();
 }
+function passSet(v){
+  const n=giNum(v);
+  if(n===null||!(n>0&&n<SCALE)){showToast('⚠️ اكتب رقمًا بين 0 و'+SCALE);const e=$('pass-in');if(e)e.value=passV();return;}
+  const r=Math.round(n*100)/100;if(r===passV())return;
+  S.passMark=r;dirty.admin=true;sv();
+  renderResRules();renderResList();updateStats();
+  try{renderGrades();}catch(e){}try{renderRanking();}catch(e){}
+  showToast('✅ معدل النجاح صار '+r+' من '+SCALE);
+}
 function ruleAdd(){if(!S.resRules)S.resRules=[];const last=S.resRules[S.resRules.length-1];S.resRules.push({a:last&&typeof last.b==='number'?Math.round((last.b+0.01)*100)/100:null,b:null,r:'p',m:''});dirty.admin=true;sv();renderResRules();}
 function ruleDel(i){(S.resRules||[]).splice(i,1);dirty.admin=true;sv();renderResRules();renderResList();}
 function ruleTpl(){
   if((S.resRules||[]).length&&!confirm('استبدال القواعد الحالية بالقالب المقترح؟'))return;
-  const k=(Number(SCALE)||20)/20,q=v=>Math.round(v*k*100)/100;
-  S.resRules=[{a:0,b:q(9.99),r:'f',m:''},{a:q(10),b:q(11.99),r:'p',m:'مقبول'},{a:q(12),b:q(13.99),r:'p',m:'حسن'},{a:q(14),b:q(15.99),r:'p',m:'جيد'},{a:q(16),b:q(17.99),r:'p',m:'جيد جدا'},{a:q(18),b:q(20),r:'p',m:'ممتاز'}];
+  const sc=Number(SCALE)||20,P=passV(),d=(sc-P)/5,r2=v=>Math.round(v*100)/100;   // من 0 إلى ما دون معدل النجاح: راسب، وما فوقه خمسة مجالات متساوية
+  S.resRules=[{a:0,b:r2(P-0.01),r:'f',m:''}].concat(['مقبول','حسن','جيد','جيد جدا','ممتاز'].map((n,i)=>({a:r2(P+d*i),b:i===4?sc:r2(P+d*(i+1)-0.01),r:'p',m:n})));
   dirty.admin=true;sv();renderResRules();renderResList();
 }
 function resRulesWarn(){
@@ -3158,9 +3169,12 @@ function resRulesWarn(){
 function renderResRules(){
   const box=$('res-rules');if(!box)return;
   const R=S.resRules||[],ed=isAdmin&&!viewingYear;
-  if(!ed){box.innerHTML=R.length?'<div class="empty" style="padding:6px">تُحسب النتيجة والتقدير آليًا من المعدل حسب قواعد المدير.</div>':'';return;}
+  if(!ed){box.innerHTML='<div class="empty" style="padding:6px">معدل النجاح: <b>'+passV()+'</b> من '+SCALE+(R.length?' • وتُحسب النتيجة والتقدير آليًا من المعدل حسب قواعد المدير.':'')+'</div>';return;}
   const opt=(v,l,c)=>`<option value="${v}"${c===v?' selected':''}>${l}</option>`;
-  box.innerHTML=`<div class="rr-box"><div class="rr-h">📐 قواعد النتيجة والتقدير حسب المعدل</div>
+  box.innerHTML=`<div class="rr-box"><div class="rr-h">🎯 معدل النجاح</div>
+    <div class="rr-l" style="margin-bottom:6px;white-space:nowrap"><span>ينجح من بلغ</span><input class="rr-in" id="pass-in" type="text" inputmode="decimal" value="${passV()}" onchange="passSet(this.value)" style="flex:none;width:76px;text-align:center"><span>من ${SCALE} فأكثر</span></div>
+    <div class="rr-n">يحدده المعلم: تتلوّن به الدرجات، ويُعدّ به الناجحون، وتُحسب به النتيجة حين لا توجد قواعد أدناه.</div>
+    <div class="rr-h" style="margin-top:10px">📐 قواعد النتيجة والتقدير حسب المعدل</div>
     <div class="rr-n">اكتب مجال المعدل ونتيجته وتقديره، فتُملأ النتيجة والتقدير آليًا لكل التلاميذ (والذي تختاره بيدك لتلميذ يغلب القاعدة). مثال: من 10 إلى 11.99 ← ناجح، تقدير مقبول. اتركها فارغة لتدوين النتيجة يدويًا.</div>
     ${R.map((x,i)=>`<div class="rr-row"><div class="rr-l"><span>من</span><input class="rr-in" type="number" inputmode="decimal" step="0.01" value="${typeof x.a==='number'?x.a:''}" onchange="ruleSet(${i},'a',this.value)"><span>إلى</span><input class="rr-in" type="number" inputmode="decimal" step="0.01" value="${typeof x.b==='number'?x.b:''}" onchange="ruleSet(${i},'b',this.value)">
       <select class="rr-sel" onchange="ruleSet(${i},'r',this.value)">${opt('p','ناجح',x.r)}${opt('w','مزيد من العمل',x.r)}${opt('f','راسب',x.r)}</select>
@@ -3247,7 +3261,7 @@ function buildBulletin(stu,ci,exam,rank,pgend){
   const resV=getRes(stu.id,exam);
   const isE3=exam===3;
   const examTitle=exam===1?'امتحان الفصل الأول':exam===2?'امتحان الفصل الثاني':'امتحان الفصل الأخير';
-  const cls=v=>v>=PASS?'ok':'no';
+  const cls=v=>v>=passV()?'ok':'no';
   const exAvg=e=>{
     if(isExAbs(stu.id,e)||!hasGr(stu.id,e))return '<span class="v">—</span>';
     const a=parseFloat(calcAvg(stu.id,e,ci));
@@ -3402,7 +3416,7 @@ function buildKashf(ci,exam){
   const subs=isAn?[]:getSubs(ci),mt=maxTotal(ci),n=subs.length;
   const stus=getStuByClass(ci);
   const f2=v=>parseFloat(v).toFixed(2).replace('.',',');
-  const cls=v=>v>=PASS?'ok':'no';
+  const cls=v=>v>=passV()?'ok':'no';
   const examTitle=exam===1?'امتحان الفصل الأول':exam===2?'امتحان الفصل الثاني':exam===3?'امتحان الفصل الأخير':'المعدل السنوي';
   const data=stus.map(s=>({s,abs:!isAn&&isExAbs(s.id,exam),has:isAn?hasAnn(s.id):(hasGr(s.id,exam)&&!isExAbs(s.id,exam)),fin:parseFloat(isAn?calcYearAvg(s.id,ci):calcAvg(s.id,exam,ci)),res:getRes(s.id,rx)}));
   data.forEach(d=>{d.rank=1+data.filter(o=>o.fin>d.fin).length;});
@@ -6021,7 +6035,7 @@ let exq=null;
 
 
 // ============ الدفعة الثالثة: Excel، المعرّضون للخطر، ملف التلميذ، رسوم بيانية، إعلانات، نسخ تلقائي ============
-const PASS_MARK=PASS,MAXV=SCALE;
+const MAXV=SCALE;
 function avgDiv(ci){return (AVGDIV==='auto'||customMarks(ci))?((maxTotal(ci)||SCALE*10)/SCALE):Number(AVGDIV);}   // المقسوم عليه لتحويل مجموع الامتحان إلى معدل
 const EXN=['','الأول','الثاني','الثالث'];
 function exName(e){return 'الامتحان '+EXN[e];}
@@ -6182,7 +6196,7 @@ function exportXlsx(){
 }
 
 // ---------- 2) التلاميذ المعرّضون للخطر ----------
-let rkC=-1,rkPer='year',rkMonth='',rkAbsY=10,rkAbsM=3,rkAvg=PASS_MARK;
+let rkC=-1,rkPer='year',rkMonth='',rkAbsY=10,rkAbsM=3,rkAvg=passV();
 
 
 
@@ -6289,7 +6303,7 @@ function pfChart(ys){
     p.tip=p.y.label+' — '+exName(p.x.e)+'\nالتلميذ: '+(p.x.abs?'غائب عن الامتحان':(p.x.avg===null?'لا درجات':p.x.avg.toFixed(2)))+'\nمعدل القسم: '+(p.x.cls===null?'—':p.x.cls.toFixed(2));
   }));
   if(!groups.some(g=>g.pts.some(p=>p.a!==null)))return '';
-  return lineChart({groups:groups,hasB:true,pass:PASS_MARK,aria:'تطور معدلات التلميذ عبر الامتحانات مقارنة بمعدل القسم'});
+  return lineChart({groups:groups,hasB:true,pass:passV(),aria:'تطور معدلات التلميذ عبر الامتحانات مقارنة بمعدل القسم'});
 }
 function pfHtml(id,forPrint){
   const ys=pfData(id);
@@ -6297,7 +6311,7 @@ function pfHtml(id,forPrint){
   const last=ys[ys.length-1].s,f=isF(last);
   let h='<div style="font-size:13px;line-height:1.9;margin-bottom:8px"><b>'+esc(last.name)+'</b>'+(last.schoolNum?' — الرقم المدرسي: '+esc(last.schoolNum):'')
     +(last.bplace?'<br>مكان الازدياد: '+esc(last.bplace):'')+'</div>';
-  const fm=v=>v===null?'—':'<span style="color:'+(v>=PASS_MARK?'#166534':'#991b1b')+';font-weight:800">'+v.toFixed(2)+'</span>';
+  const fm=v=>v===null?'—':'<span style="color:'+(v>=passV()?'#166534':'#991b1b')+';font-weight:800">'+v.toFixed(2)+'</span>';
   h+='<div class="tbl-wrap pf-tbl"><table><thead><tr><th class="r">السنة</th><th>الأول</th><th>الثاني</th><th>الثالث</th><th>السنوي</th><th>الغياب</th><th>النتيجة</th></tr></thead><tbody>';
   ys.slice().reverse().forEach(y=>{
     const r3=y.ex[2].res;
