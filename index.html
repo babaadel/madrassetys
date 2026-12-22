@@ -3408,8 +3408,11 @@ function buildKashf(ci,exam){
   const wTot=Math.max(26,Math.ceil(mw(data.map(d=>fmtMark(calcTotal(d.s.id,exam,ci))),0))+5),wAvg=Math.ceil(_tw('00,00',F))+5;
   // النتيجة والتقدير في سطر واحد دائمًا («ناجح · جيد جدا») كي لا يزيد ارتفاع الصف عدد الصفحات
   const resTxt=d=>{if(d.res==='p'){const m=getMen(d.s.id,rx);return m?resL('p',d.s)+' · '+m:resL('p',d.s);}if(d.res==='f')return resL('f',d.s);if(d.res==='w')return 'مزيد من العمل';return '';};
-  const wRes=Math.ceil(Math.min(125,Math.max(_tw('ناجح',F),_tw('راسب',F),_tw('ناجحة',F),_tw('راسبة',F),...data.map(d=>_tw(resTxt(d),F)))))+5;
-  const others=[Math.max(18,wRank),Math.max(18,wCall),Math.max(40,wSnum),...wSub,...(isAn?[wAvg,wAvg,wAvg,wAvg]:[wTot,wAvg]),wRes];
+  const wResNat=Math.ceil(Math.min(125,Math.max(_tw('ناجح',F),_tw('راسب',F),_tw('ناجحة',F),_tw('راسبة',F),...data.map(d=>_tw(resTxt(d),F)))))+5;
+  const othersNoRes=[Math.max(18,wRank),Math.max(18,wCall),Math.max(40,wSnum),...wSub,...(isAn?[wAvg,wAvg,wAvg,wAvg]:[wTot,wAvg])];
+  // الأولوية لعمود الاسم: عمود النتيجة يأخذ ما يفيض عن الاسم فقط، وإن ضاق يُصغَّر خطه (حتى ٦٨٪)
+  const wRes=Math.max(Math.ceil(wResNat*0.68),Math.min(wResNat,W-nameNeed-othersNoRes.reduce((a,b)=>a+b,0)));
+  const others=[...othersNoRes,wRes];
   const oSum=others.reduce((a,b)=>a+b,0);
   let nameW,scale=1;
   if(nameNeed+oSum<=W){const extra=W-nameNeed-oSum;nameW=nameNeed;scale=1+extra/oSum;}
@@ -3425,22 +3428,27 @@ function buildKashf(ci,exam){
     ${isAn?rt('معدل الامتحان الأول')+rt('معدل الامتحان الثاني')+rt('معدل الامتحان الثالث')+rt('المعدل العام'):''}
     ${rt('النتيجة')}</tr>`;
   // إن كان النص أعرض من العمود (تقدير طويل جدًا) يُصغَّر خطه ليبقى في سطر واحد
-  const resSt=t=>{const w=_tw(t,F),av=wRes*scale-4;return 'style="white-space:nowrap'+(w>av&&av>0?';font-size:'+Math.max(8,Math.floor(14*av/w*10)/10)+'px':'')+'"';};
+  // (إن كان أطول من ذلك كثيرًا — أكثر من ٤٠٪ تصغيرًا — يلتف في سطرين بخط ١١ كحلّ أخير)
+  const _rmx=Math.max(1,...data.map(d=>_tw(resTxt(d),F))),_rav=wRes*scale-4,_rf=_rav>0?Math.min(1,_rav/_rmx):1;   // معامل تصغير موحّد لعمود النتيجة كله
+  const resSt=t=>{if(_rf>=0.6)return {st:' style="white-space:nowrap'+(_rf<1?';font-size:'+Math.floor(14*_rf*10)/10+'px':'')+'"',n:1};if(_tw(t,F)<=_rav)return {st:' style="white-space:nowrap"',n:1};return {st:' style="font-size:11px"',n:2};};
   const items=data.map(d=>{
     const s=d.s,g=((S.grades||{})[s.id]||{})[exam]||{};
     const avg=parseFloat(calcAvg(s.id,exam,ci));
     const exA=e=>(!isExAbs(s.id,e)&&hasGr(s.id,e))?`<span class="v ${cls(parseFloat(calcAvg(s.id,e,ci)))}">${f2(calcAvg(s.id,e,ci))}</span>`:'—';
-    const nl=Math.max(1,Math.ceil((_tw(s.name,F)+12)/nameW)),lines=nl;
+    // الاسم في سطر واحد دائمًا: إن طال صُغِّر خطه ليتّسع (حتى ٦٥٪)، ولا يلتفّ إلا إن زاد طوله عن ذلك
+    const tn=_tw(s.name,F)+12;let nl=1,nst='';
+    if(tn>nameW){const f=(nameW-12)/(tn-12);if(f>=0.65)nst=' style="font-size:'+(Math.floor(14*f*10)/10)+'px"';else nl=Math.ceil(tn/nameW);}
+    const rs=resSt(resTxt(d)),lines=Math.max(nl,rs.n);
     const html=`<tr${lines>1?' class="wr"':''}>
       <td>${d.has?`<span class="v">${d.rank}</span>`:'—'}</td>
       <td>${esc(s.callNum||'—')}</td>
-      <td class="r${nl>1?' w':''}">${esc(s.name)}</td>
+      <td class="r${nl>1?' w':''}"${nst}>${esc(s.name)}</td>
       <td>${esc(s.schoolNum||'—')}</td>
       ${subs.map(sb=>`<td>${d.abs?'—':fmtMark(g[sb.name])}</td>`).join('')}
       ${isAn?'':`<td>${d.has?`<span class="v">${fmtMark(calcTotal(s.id,exam,ci))}</span>`:'—'}</td>
       <td>${d.has?`<span class="v ${cls(avg)}">${f2(avg)}</span>`:'—'}</td>`}
       ${isAn?`<td>${exA(1)}</td><td>${exA(2)}</td><td>${exA(3)}</td><td>${d.has?`<span class="v ${cls(d.fin)}">${f2(d.fin)}</span>`:'—'}</td>`:''}
-      <td class="${RESC[d.res]||''}"${resSt(resTxt(d))}>${esc(resTxt(d))}</td>
+      <td class="${RESC[d.res]||''}"${rs.st}>${esc(resTxt(d))}</td>
     </tr>`;
     return {html,w:lines===1?1:1+0.4*(lines-1)};
   });
