@@ -425,6 +425,12 @@ body.solo .dash-item[data-pg="satt"],body.solo .dash-item[data-pg="sweep"],body.
 input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
 .chk{display:flex;align-items:center;gap:6px;background:#f0fdf4;border:1.5px solid #d1fae5;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:700;margin:0;cursor:pointer;color:var(--text)}
 .chk-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+.lockov{position:fixed;inset:0;z-index:200000;background:linear-gradient(135deg,var(--gd),var(--gm));display:none;align-items:center;justify-content:center;padding:20px}
+.lk-b{background:#fff;border-radius:16px;padding:22px 18px;width:100%;max-width:340px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.lk-ic{font-size:46px}.lk-t{font-weight:800;font-size:18px;margin:6px 0}.lk-s{font-size:13px;color:#555;line-height:1.8;margin-bottom:12px;min-height:24px}
+.lk-link{background:none;border:0;color:#166534;font-family:inherit;font-size:12px;margin-top:10px;text-decoration:underline;cursor:pointer}
+.lk-box{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px;margin-bottom:8px;text-align:right;font-size:12px;line-height:1.8}
+.lk-code{font-size:26px;font-weight:800;letter-spacing:4px;direction:ltr;background:#fff;border:2px dashed #166534;border-radius:10px;padding:8px;margin:6px 0;text-align:center;user-select:all}
 .auth-overlay{position:fixed;inset:0;background:linear-gradient(135deg,var(--gd),var(--gm));z-index:3000;display:none;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
 .auth-box{background:white;border-radius:18px;padding:20px;width:100%;max-width:380px}
 .auth-title{font-size:17px;font-weight:800;color:var(--gd);text-align:center;margin-bottom:6px}
@@ -629,6 +635,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div style="font-size:12px;color:#666;margin-bottom:6px;line-height:1.7">قد يتولّى العميل أكثر من قسم. علّم كل قسم يخصّه فيظهر في تبويبات التلاميذ والدرجات والكشوف (ويمكنك تغيير ذلك متى شئت). لشعبة ثانية لنفس السنة استعمل «إضافة قسم جديد» في الأسفل.</div>
     <div id="solo-cls-setup"></div>
   </div>
+  <div class="card" id="lk-card" style="display:none"></div>
   <div class="card" id="opts-card">
     <div class="card-title">🎛️ خيارات هذا العميل</div>
     <div style="font-size:12px;color:#666;margin-bottom:8px;line-height:1.7">مفاتيح تشغيل لما يختلف من عميل لآخر. الخيارات العامة تسري على كل أقسامه، ولأي قسم أن يخالفها في الأسفل. (معدل النجاح يُضبط من «الكشوف ← عمود النتيجة».)</div>
@@ -997,6 +1004,19 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
 </div>
 
 
+<div class="lockov" id="lockov">
+  <div class="lk-b">
+    <div class="lk-ic">🔒</div>
+    <div class="lk-t">«كشوفي» مقفل</div>
+    <div class="lk-s" id="lk-s"></div>
+    <button class="btn btn-green btn-full" id="lk-go" onclick="lockTry()">🔓 فتح</button>
+    <button class="lk-link" onclick="lockForgot()">تعذّر الفتح؟ استعمل رمز الطوارئ</button>
+    <div id="lk-fg" style="display:none;margin-top:8px">
+      <input id="lk-code" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="رمز الطوارئ (8 أرقام)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #d1d5db;font-family:inherit;text-align:center;margin-bottom:6px">
+      <button class="btn btn-full" style="background:#fee2e2;color:#991b1b" onclick="lockRecover()">إلغاء القفل بالرمز</button>
+    </div>
+  </div>
+</div>
 <div class="auth-overlay" id="auth-overlay">
   <div class="auth-box">
     <img id="au-logo" class="auth-logo" alt="" onclick="authLogoTap()">
@@ -1044,6 +1064,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <div style="display:flex;gap:6px;margin-top:5px"><input id="plat-wa" dir="ltr" inputmode="tel" autocomplete="off" placeholder="مثال: 22233445566 أو 33445566" style="flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid #d1d5db;font-family:inherit"><button class="btn btn-green btn-sm" onclick="platWaSave()">💾 حفظ</button></div>
       <div id="plat-wa-st" style="font-size:11px;color:var(--gray);margin-top:4px">اكتب الرقم بصيغة دولية، وإن كتبت 8 أرقام فقط أُضيف رمز موريتانيا 222 تلقائياً.</div>
     </div>
+    <div id="lk-plat" class="lk-box" style="display:none"></div>
     <div id="plat-off" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:8px;margin-bottom:8px;text-align:right;font-size:12px"></div>
     <button class="btn btn-green btn-full" id="plat-newbtn" style="margin-bottom:6px" onclick="clientForm(true)">➕ عميل جديد (معلم تسجّل بياناته نيابةً عنه)</button>
     <div id="plat-new" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:8px;margin-bottom:8px;text-align:right">
@@ -1607,8 +1628,82 @@ function refreshAll(){
   fillPrStu();updateHdr();updateStats();
   
 }
+// ============ قفل التطبيق بالبصمة (WebAuthn): محلي على هذا الهاتف فقط ============
+// المتصفح يطلب من الهاتف التحقق (وجه/إصبع/رقم القفل). لا يُخزَّن شيء من بصمتك، ولا يُرسَل شيء إلى أي خادم.
+const LOCK_KEY='mr_lock_v1',LOCK_TS='mr_lock_ts',LOCK_GRACE=3*60*1000;
+let lockBusy=false,LK_CODE='';
+function lockCfg(){try{const j=JSON.parse(localStorage.getItem(LOCK_KEY)||'null');return j&&j.id?j:null;}catch(e){return null;}}
+function lockB64(b){let t='';new Uint8Array(b).forEach(x=>t+=String.fromCharCode(x));return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function lockUn(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
+async function lockHash(v){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('kashoufi-lock:'+v));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('');}
+async function lockSupported(){try{return !!(window.PublicKeyCredential&&navigator.credentials&&window.isSecureContext&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());}catch(e){return false;}}
+async function lockAsk(id){
+  const c=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:lockUn(id),transports:['internal']}],userVerification:'required',timeout:60000}});
+  if(!c)throw new Error('no credential');
+}
+async function lockEnable(){
+  if(!await lockSupported()){showToast('⚠️ هذا الهاتف أو المتصفح لا يدعم القفل بالبصمة');return;}
+  try{
+    const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'كشوفي'},
+      user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'kashoufi',displayName:'كشوفي'},
+      pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000,attestation:'none'}});
+    const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1e8).padStart(8,'0');
+    localStorage.setItem(LOCK_KEY,JSON.stringify({id:lockB64(c.rawId),h:await lockHash(code),t:Date.now()}));
+    sessionStorage.setItem(LOCK_TS,String(Date.now()));
+    LK_CODE=code;showToast('🔒 فُعّل القفل');
+  }catch(e){showToast('⚠️ لم يُفعَّل القفل'+(e&&e.name==='NotAllowedError'?' (أُلغي التحقق)':' ('+((e&&e.name)||'خطأ')+')'));}
+  lockRender();
+}
+async function lockDisable(){
+  const cf=lockCfg();if(!cf)return;
+  try{await lockAsk(cf.id);}catch(e){showToast('⚠️ لم يُلغَ القفل: يلزم التحقق ببصمتك أولًا');return;}
+  localStorage.removeItem(LOCK_KEY);LK_CODE='';showToast('🔓 أُلغي القفل');lockRender();
+}
+async function lockRender(){
+  const cf=lockCfg(),sup=cf?true:await lockSupported();
+  let h='';
+  if(sup){
+    h='<div style="font-weight:800;font-size:13px;margin-bottom:4px">🔒 قفل التطبيق بالبصمة (هذا الهاتف فقط)</div>';
+    if(cf){
+      if(LK_CODE)h+='<div>رمز الطوارئ لفتح التطبيق إن تعذّرت البصمة. اكتبه في ورقة الآن، فلن يظهر مرة أخرى:</div><div class="lk-code">'+LK_CODE+'</div><button class="btn btn-green btn-sm" onclick="LK_CODE=\'\';lockRender()">✅ سجّلته</button> ';
+      h+='<div style="color:#166534;font-weight:700">القفل مفعّل: يُطلب التحقق عند الفتح وبعد غيابك أكثر من 3 دقائق.</div><button class="btn btn-sm" style="background:#fee2e2;color:#991b1b;margin-top:4px" onclick="lockDisable()">🔓 إلغاء القفل</button>';
+    }else h+='<div>يطلب التطبيق بصمتك أو وجهك أو رقم قفل الهاتف عند فتحه وبعد غيابك أكثر من 3 دقائق.</div><button class="btn btn-green btn-sm" style="margin-top:4px" onclick="lockEnable()">🔒 تفعيل القفل</button>';
+  }
+  ['lk-card','lk-plat'].forEach(id=>{const e=$(id);if(!e)return;e.innerHTML=h;e.style.display=h?'':'none';});
+}
+function lockShow(msg){const o=$('lockov');if(!o)return;o.style.display='flex';$('lk-s').textContent=msg||'اضغط «فتح» ثم أكّد ببصمتك أو وجهك أو رقم قفل الهاتف';$('lk-fg').style.display='none';}
+function lockHide(){const o=$('lockov');if(o)o.style.display='none';try{sessionStorage.setItem(LOCK_TS,String(Date.now()));}catch(e){}}
+async function lockTry(){
+  if(lockBusy)return;const cf=lockCfg();if(!cf){lockHide();return;}
+  lockBusy=true;$('lk-go').disabled=true;
+  try{await lockAsk(cf.id);lockHide();}
+  catch(e){$('lk-s').textContent=e&&e.name==='NotAllowedError'?'لم يتم التحقق. حاول مرة أخرى':'تعذّر التحقق ('+((e&&e.name)||'خطأ')+'). حاول مرة أخرى أو استعمل رمز الطوارئ';}
+  finally{lockBusy=false;$('lk-go').disabled=false;}
+}
+function lockForgot(){const f=$('lk-fg');f.style.display=f.style.display==='none'?'block':'none';}
+async function lockRecover(){
+  const cf=lockCfg();if(!cf){lockHide();return;}
+  const v=($('lk-code').value||'').replace(/\D/g,'');
+  if(v&&cf.h&&await lockHash(v)===cf.h){localStorage.removeItem(LOCK_KEY);LK_CODE='';lockHide();lockRender();showToast('🔓 أُلغي القفل. فعّله من جديد إن شئت');}
+  else{$('lk-s').textContent='الرمز غير صحيح';$('lk-code').value='';}
+}
+function lockBoot(){
+  lockRender();
+  if(!lockCfg())return;
+  const t=Number(sessionStorage.getItem(LOCK_TS))||0;
+  if(Date.now()-t>LOCK_GRACE){lockShow();setTimeout(lockTry,400);}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(SCAN_TOKEN||!lockCfg())return;
+  if(document.hidden){try{sessionStorage.setItem(LOCK_TS,String(Date.now()));}catch(e){}}
+  else{const t=Number(sessionStorage.getItem(LOCK_TS))||0;if(Date.now()-t>LOCK_GRACE){lockShow();setTimeout(lockTry,400);}}
+});
+addEventListener('pagehide',()=>{if(!SCAN_TOKEN&&lockCfg()){try{sessionStorage.setItem(LOCK_TS,String(Date.now()));}catch(e){}}});
+
 async function init(){
   if(SCAN_TOKEN){await scanBoot();return;}   // رابط تصوير: صفحة العميل المبسّطة بدل المنصة
+  lockBoot();
   setTimeout(()=>{try{shareInit();}catch(e){}},0);
   applyBranding();
   document.getElementById('hdr-logo').src=LOGO_B64;
@@ -1658,7 +1753,7 @@ function optsReset(){
   S.opts={};S.optsCls={};dirty.admin=true;sv();optsRefresh();showToast('↩️ عادت الخيارات للافتراضي');
 }
 function renderSetup(){
-  renderSoloCls();renderOpts();
+  renderSoloCls();renderOpts();lockRender();
   document.getElementById('inp-school').value=S.school;
   document.getElementById('inp-year').value=S.year;
   document.getElementById('inp-district').value=S.distLine||'';
