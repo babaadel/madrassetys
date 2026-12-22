@@ -242,6 +242,8 @@ tr td.dom-c,tr:nth-child(even) td.dom-c{background:#f6fff9}.dom-e{color:#9ca3af}
 .sc-in{width:58px;text-align:center;font-family:inherit;font-size:14px;font-weight:700;padding:6px 2px;border:2px solid #e5e7eb;border-radius:8px}
 .sc-in.sc-un,.sc-nm.sc-un{background:#fef08a!important;border-color:#eab308}
 .sc-in.sc-bad{background:#fecaca!important;border-color:#dc2626;color:#991b1b}
+.sc-in.sc-em{background:#ffedd5;border:2px dashed #f97316}
+.sc-view{position:fixed;inset:0;z-index:100000;background:#111;display:flex;flex-direction:column}.sc-vtop{display:flex;align-items:center;gap:6px;padding:8px;background:#000;flex-wrap:wrap}.sc-vb{background:#374151;color:#fff;border:0;border-radius:10px;padding:9px 12px;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer}.sc-vz{color:#d1d5db;font-size:13px;font-weight:700;margin-inline-start:auto}.sc-vbox{flex:1;overflow:auto;direction:ltr;-webkit-overflow-scrolling:touch}.sc-vbox img{display:block;max-width:none;height:auto}
 .sc-warn{background:#fff7ed;border:1.5px solid #fdba74;color:#9a3412;border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.9;margin-top:10px}
 .sc-sum{font-size:13px;margin:10px 0 2px;line-height:1.8}
 .sc-sep{height:1px;background:#e5e7eb;margin:16px 0 12px}
@@ -5056,7 +5058,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 // المدير يولّد رابطًا خاصًا (?scanToken=…) لقسم وامتحان لعميل. يفتحه العميل بلا حساب: يصوّر الكشف الورقي، فتُستخرج الدرجات بالذكاء الاصطناعي
 // (عبر Cloudflare Worker وسيط إلى Gemini)، ثم يراجعها في جدول قابل للتعديل ويرسلها فتُحفظ في وثيقة القسم وتظهر عند المدير.
 const SCAN_TOKEN=(()=>{try{return new URLSearchParams(location.search).get('scanToken')||'';}catch(e){return '';}})();
-const GL={rows:[],unsub:null,sch:'',first:true,seen:{}};
+const GL={rows:[],unsub:null,sch:'',first:true,seen:{},dp:{}};
 const GL_DAYS=14;
 function glNewToken(){const b=new Uint8Array(24);crypto.getRandomValues(b);let s='';b.forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function glUrl(t){return location.origin+location.pathname.replace(/index\.html$/,'')+'?scanToken='+t;}
@@ -5125,6 +5127,43 @@ async function glDel(id){
   try{const FB=await window.fbReady,{db,Fs}=FB;await Fs.deleteDoc(Fs.doc(db,'grade_links',id));showToast('🗑️ حُذف');}catch(e){showToast('⚠️ تعذّر الحذف');}
 }
 // مراقبة روابط العميل المفتوح: عند إرسال العميل درجاته تُحدَّث المنصة فورًا دون انتظار المزامنة الدورية
+// ----- سجلّ ما كتبه العميل فوق درجات سابقة: نصوّر خانات القسم والامتحان قبل السحب ونقارنها بعده -----
+function glCellsOf(ci,ex,subs){
+  const o={};(S.students||[]).forEach(st=>{if(st.classIdx!==ci)return;const g=(((S.grades||{})[st.id]||{})[ex])||{};subs.forEach(n=>{const v=g[n];o[st.id+'\u0001'+n]=(v===undefined||v===null||v==='')?null:v;});});
+  return o;
+}
+function glSame(a,b){if(a===null||a===undefined)return b===null||b===undefined;if(b===null||b===undefined)return false;return Number(a)===Number(b);}
+function glDiffBase(lid,d){
+  try{
+    if(!glCanAuto(d.ci))return '';
+    const subs=(d.subs||[]).map(x=>x&&x.n).filter(Boolean);if(!subs.length)return '';
+    const k=lid+':'+d.subAt;if(GL.dp[k])return k;
+    GL.dp[k]={ci:d.ci,ex:d.ex,subs,l:d.cl||(S.classes||[])[d.ci]||'',base:glCellsOf(d.ci,d.ex,subs),t:d.subAt};
+    return k;
+  }catch(e){return '';}
+}
+async function glPullDiff(keys,final){
+  try{
+    if(!final||(!saving&&!hasDirty(dirty)))await pullLatest(true);
+  }catch(e){}
+  (keys||[]).forEach(k=>{try{glDiffRun(k,final);}catch(e){}});
+}
+function glDiffRun(k,final){
+  const P=GL.dp[k];if(!P)return;
+  const now=glCellsOf(P.ci,P.ex,P.subs),ch=[];let ow=0;
+  Object.keys(now).forEach(key=>{
+    const b=now[key];if(b===null||b===undefined)return;
+    const a=P.base[key];if(glSame(a,b))return;
+    const i=key.indexOf('\u0001'),sid=key.slice(0,i),st=(S.students||[]).find(x=>String(x.id)===sid);
+    ch.push({id:st?st.id:sid,ex:P.ex,sub:key.slice(i+1),old:(a===undefined?null:a),nw:b});
+    if(a!==null&&a!==undefined)ow++;
+  });
+  if(!ch.length){if(final)delete GL.dp[k];return;}
+  delete GL.dp[k];
+  undoScanPut({t:Date.now(),l:P.l,kind:'g',cw:1,ex:P.ex,ci:P.ci,add:[],prev:ch,ow});
+  try{undoScanRender();}catch(e){}
+  if(ow)showToast('⚠️ كُتبت '+ow+' درجة فوق درجات سابقة — راجعها أو تراجع عنها من «روابط التصوير»',9000);
+}
 async function glWatchStart(){
   try{
     if(role!=='admin'||!window.SCH||!navigator.onLine){return;}
@@ -5135,10 +5174,10 @@ async function glWatchStart(){
     GL.unsub=Fs.onSnapshot(Fs.query(Fs.collection(db,'grade_links'),Fs.where('sid','==',window.SCH)),snap=>{
       GL.rows=snap.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(b.at||0)-(a.at||0));
       if(!GL.first){
-        let got=0,nwn=0;
-        snap.docChanges().forEach(c=>{if(c.type!=='added'&&c.type!=='modified')return;const d=c.doc.data();if(d.status==='submitted'&&d.subAt&&d.subAt>(GL.seen[c.doc.id]||0)){got+=d.subN||0;if(!glCanAuto(d.ci))nwn+=(d.nw||[]).length;}});
+        let got=0,nwn=0;const dks=[];
+        snap.docChanges().forEach(c=>{if(c.type!=='added'&&c.type!=='modified')return;const d=c.doc.data();if(d.status==='submitted'&&d.subAt&&d.subAt>(GL.seen[c.doc.id]||0)){got+=d.subN||0;if(!glCanAuto(d.ci))nwn+=(d.nw||[]).length;if(d.subN>0){const k=glDiffBase(c.doc.id,d);if(k)dks.push(k);}}});
         if(got||nwn){showToast('📥 '+(got?'وصلت '+got+' درجة':'')+(got&&nwn?' و':'')+(nwn?nwn+' تلميذ جديد بانتظار موافقتك':'')+' — من العميل',6000);}
-        if(got){setTimeout(()=>{try{pullLatest(true);}catch(e){}},700);setTimeout(()=>{try{if(!saving&&!hasDirty(dirty))pullLatest(true);}catch(e){}},7000);}
+        if(got){setTimeout(()=>{glPullDiff(dks,false);},700);setTimeout(()=>{glPullDiff(dks,true);},7000);}
       }
       GL.first=false;GL.rows.forEach(r=>{if(r.subAt)GL.seen[r.id]=Math.max(GL.seen[r.id]||0,r.subAt);});
       glRender();
@@ -5146,7 +5185,7 @@ async function glWatchStart(){
     },err=>{GL.unsub=null;});
   }catch(e){}
 }
-function glWatchStop(){try{if(GL.unsub)GL.unsub();}catch(e){}GL.unsub=null;GL.sch='';GL.rows=[];GL.seen={};}
+function glWatchStop(){try{if(GL.unsub)GL.unsub();}catch(e){}GL.unsub=null;GL.sch='';GL.rows=[];GL.seen={};GL.dp={};}
 
 
 // ---------- تعديل علامات المواد (العلامة العظمى لكل مادة حسب السنة) ----------
@@ -5226,7 +5265,7 @@ function glNewRender(){
 }
 // يضيف التلاميذ إلى القسم ويحفظ درجاتهم. mergeDup=true: الاسم الموجود في القسم أصلًا تُكتب فوق درجاته بدل إضافة نسخة ثانية
 // ---------- التراجع عن إضافة وصلت من رابط (تلاميذ جدد + درجات تلاميذ موجودين) ----------
-// تُحفظ على هذا الجهاز لكل عميل (آخر 8 عمليات). لا تشمل الدرجات التي يكتبها العميل مباشرةً لتلاميذ مسجَّلين.
+// تُحفظ على هذا الجهاز لكل عميل (آخر 8 عمليات). الدرجات التي يكتبها العميل مباشرةً لتلاميذ مسجَّلين تُسجَّل عند وصولها والتطبيق مفتوح عند المسؤول (cw)؛ وما وصل والتطبيق مغلق لا سجلّ له.
 const UNDO_KEY='mr_undo_scan_v1';
 function undoScanAll(){try{return JSON.parse(localStorage.getItem(UNDO_KEY)||'{}')||{};}catch(e){return {};}}
 function undoScanList(){return (undoScanAll()[window.SCH]||[]);}
@@ -5237,23 +5276,38 @@ function undoScanRender(){
   const a=undoScanList();
   if(!a.length){el.innerHTML='';return;}
   const f=ms=>{const d=new Date(ms),z=n=>String(n).padStart(2,'0');return d.getDate()+'/'+(d.getMonth()+1)+' '+z(d.getHours())+':'+z(d.getMinutes());};
-  el.innerHTML='<div style="font-weight:800;font-size:13px;margin:10px 0 6px">↩️ التراجع عن إضافة سابقة</div>'+a.map(r=>{
-    const parts=[];if(r.add&&r.add.length)parts.push('أُضيف '+r.add.length+' تلميذ');if(r.prev&&r.prev.length)parts.push('حُدِّثت '+r.prev.length+' درجة لتلاميذ موجودين');
-    return `<div style="border:1.5px solid #e5e7eb;border-radius:10px;padding:8px 10px;margin-bottom:6px;display:flex;align-items:center;gap:8px"><div style="flex:1;font-size:12.5px"><b>${esc(r.l||'')}</b> — ${r.kind==='r'?'📋 قائمة':esc(exName(r.ex))}<br><span style="color:#555">${parts.join(' و')} · ${f(r.t)}</span></div><button class="btn btn-sm" style="background:#fee2e2;color:#991b1b" onclick="undoScanRun(${r.t})">↩️ تراجع</button></div>`;
+  el.innerHTML='<div style="font-weight:800;font-size:13px;margin:10px 0 6px">↩️ آخر ما وصل من العملاء (يمكن التراجع عنه)</div>'+a.map(r=>{
+    const parts=[];if(r.add&&r.add.length)parts.push('أُضيف '+r.add.length+' تلميذ');
+    if(r.cw){if(r.prev&&r.prev.length)parts.push('وصلت '+r.prev.length+' درجة');if(r.ow)parts.push('<b style="color:#b91c1c">كُتبت فوق '+r.ow+' درجة سابقة</b>');}
+    else if(r.prev&&r.prev.length)parts.push('حُدِّثت '+r.prev.length+' درجة لتلاميذ موجودين');
+    let det='';
+    if(r.cw&&r.ow){
+      const nm=id=>{const x=(S.students||[]).find(y=>String(y.id)===String(id));return x?x.name:'—';};
+      const rows=r.prev.filter(p=>p.old!==null&&p.old!==undefined);
+      det='<details style="margin-top:4px"><summary style="cursor:pointer;color:#075985;font-weight:700">عرض ما تغيّر ('+rows.length+')</summary><div style="max-height:180px;overflow:auto;margin-top:4px;line-height:1.7">'+rows.slice(0,60).map(p=>esc(nm(p.id))+' · '+esc(p.sub)+': <span style="color:#6b7280">'+esc(String(p.old))+'</span> ← <b>'+esc(String(p.nw))+'</b>').join('<br>')+(rows.length>60?'<br>… و'+(rows.length-60)+' أخرى':'')+'</div></details>';
+    }
+    return `<div style="border:1.5px solid ${r.cw&&r.ow?'#fca5a5':'#e5e7eb'};border-radius:10px;padding:8px 10px;margin-bottom:6px;display:flex;align-items:flex-start;gap:8px"><div style="flex:1;font-size:12.5px"><b>${esc(r.l||'')}</b> — ${r.kind==='r'?'📋 قائمة':esc(exName(r.ex))}<br><span style="color:#555">${parts.join(' و')} · ${f(r.t)}</span>${det}</div><button class="btn btn-sm" style="background:#fee2e2;color:#991b1b" onclick="undoScanRun(${r.t})">↩️ تراجع</button></div>`;
   }).join('');
 }
 function undoScanRun(t){
   const rec=undoScanList().find(x=>x.t===t);if(!rec)return;
   if(role!=='admin'||viewingYear||!canEdit(rec.ci)){showToast('⚠️ لا يمكن التراجع الآن');return;}
   const gone=(rec.add||[]).filter(id=>(S.students||[]).some(x=>x.id===id));
-  const prev=(rec.prev||[]).filter(p=>(S.students||[]).some(x=>x.id===p.id));
-  if(!gone.length&&!prev.length){undoScanSave(undoScanList().filter(x=>x.t!==t));undoScanRender();showToast('لا يوجد ما يُتراجع عنه (حُذف التلاميذ مسبقًا)');return;}
-  let msg='التراجع عن هذه الإضافة؟';
-  if(gone.length)msg+='\nسيُحذف '+gone.length+' تلميذ أُضيفوا بها، مع كل درجاتهم (حتى ما دوّنته لهم بعد ذلك).';
-  if(prev.length)msg+='\nوستُرجَع '+prev.length+' درجة لتلاميذ موجودين إلى قيمتها قبل الإضافة.';
+  let prev=(rec.prev||[]).filter(p=>(S.students||[]).some(x=>String(x.id)===String(p.id)));
+  // خانة عدّلها المسؤول بعد وصول درجة العميل: لا نلمسها
+  const cellNow=p=>{const v=((((S.grades||{})[p.id]||{})[p.ex])||{})[p.sub];return (v===undefined||v==='')?null:v;};
+  const kept=[];let edited=0;prev.forEach(p=>{if(rec.cw&&p.nw!==undefined&&!glSame(p.nw,cellNow(p))){edited++;}else kept.push(p);});
+  prev=kept;
+  if(!gone.length&&!prev.length){undoScanSave(undoScanList().filter(x=>x.t!==t));undoScanRender();showToast(edited?'لا يوجد ما يُتراجع عنه: كل الخانات عُدّلت بعد وصولها':'لا يوجد ما يُتراجع عنه (حُذف التلاميذ مسبقًا)');return;}
+  let msg=rec.cw?'التراجع عن الدرجات التي وصلت من العميل؟':'التراجع عن هذه الإضافة؟';
+  if(rec.cw){const bk=prev.filter(p=>p.old!==null&&p.old!==undefined).length;msg+='\nستُرجَع '+bk+' درجة إلى قيمتها السابقة'+(prev.length-bk?' وتُمسح '+(prev.length-bk)+' درجة لم تكن موجودة قبلها':'')+'.'+(edited?'\n('+edited+' خانة عدّلتَها بعد وصولها ستبقى كما هي.)':'');}
+  else{
+    if(gone.length)msg+='\nسيُحذف '+gone.length+' تلميذ أُضيفوا بها، مع كل درجاتهم (حتى ما دوّنته لهم بعد ذلك).';
+    if(prev.length)msg+='\nوستُرجَع '+prev.length+' درجة لتلاميذ موجودين إلى قيمتها قبل الإضافة.';
+  }
   if(!confirm(msg))return;
   prev.forEach(p=>{
-    const st=S.students.find(x=>x.id===p.id);
+    const st=S.students.find(x=>String(x.id)===String(p.id));
     if(!S.grades)S.grades={};if(!S.grades[p.id])S.grades[p.id]={};if(!S.grades[p.id][p.ex])S.grades[p.id][p.ex]={};
     const cur=S.grades[p.id][p.ex][p.sub];
     if(p.old===null||p.old===undefined){delete S.grades[p.id][p.ex][p.sub];markG(p.id,p.ex,p.sub,null);}
@@ -5627,7 +5681,8 @@ function scanReview(){
   const L=SC.link;
   if(!(L.subs||[]).length){scanReviewRoster();return;}
   let h=`<div class="sc-card"><div class="sc-step">② راجع الدرجات وصحّحها</div>
-  <div class="sc-tip">🟨 خانة غير واضحة في الصورة: راجعها مع الورقة (تلوّن حتى تلمسها) &nbsp; 🟥 قيمة غير صالحة (أكبر من الدرجة القصوى أو ليست رقمًا)</div>
+  <div class="sc-tip">🟨 خانة غير واضحة في الصورة: راجعها مع الورقة (تلوّن حتى تلمسها) &nbsp; 🟥 قيمة غير صالحة (أكبر من الدرجة القصوى أو ليست رقمًا) &nbsp; 🟧 خانة فارغة في صف فيه درجات: تأكد أنها فارغة في الورقة</div>
+  ${SC.imgs.length?'<button type="button" class="btn btn-sm" style="background:#e0f2fe;color:#075985;margin-bottom:8px" onclick="scanView(0)">🔍 عرض صورة الكشف للمقارنة</button>':''}
   ${L.stu.length?'':'<div class="sc-tip">لا يوجد تلاميذ مسجَّلون في هذا القسم بعد.</div>'}<div class="sc-tw" ${L.stu.length?'':'style="display:none"'}><table class="sc-tb"><thead><tr><th>#</th><th class="sc-nm">التلميذ</th>${L.subs.map(s=>`<th>${esc(s.n)}<br><small>من ${s.m}</small></th>`).join('')}</tr></thead><tbody>`;
   L.stu.forEach(st=>{
     h+=`<tr><td>${esc(st.c)}</td><td class="sc-nm${SC.rowU[st.id]?' sc-un':''}">${esc(st.n)}${SC.rowU[st.id]?' ⚠️':''}</td>`+
@@ -5642,6 +5697,26 @@ function scanReview(){
   scanCheck();
   setTimeout(()=>{const e=$('sc-rev');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:'start'});},50);
 }
+// عارض الصورة: يُفتح فوق الصفحة بتكبير حتى 5 أضعاف للمقارنة مع الجدول ثم يُغلق
+const VW={i:0,z:1};
+function scanView(i){
+  if(!SC.imgs.length)return;VW.i=Math.max(0,Math.min(i||0,SC.imgs.length-1));VW.z=1;
+  let o=$('sc-view');if(o)o.remove();
+  o=document.createElement('div');o.id='sc-view';o.className='sc-view';
+  o.innerHTML='<div class="sc-vtop"><button type="button" class="sc-vb" onclick="scanViewClose()">✕ إغلاق</button><button type="button" class="sc-vb" onclick="scanViewZ(-1)" aria-label="تصغير">➖</button><button type="button" class="sc-vb" onclick="scanViewZ(1)" aria-label="تكبير">➕</button>'+(SC.imgs.length>1?'<button type="button" class="sc-vb" onclick="scanViewPg()">📄 <span id="sc-vp"></span></button>':'')+'<span class="sc-vz" id="sc-vz"></span></div><div class="sc-vbox" id="sc-vbox"><img id="sc-vimg" alt=""></div>';
+  document.body.appendChild(o);scanViewDraw();
+}
+function scanViewDraw(keep){
+  const m=SC.imgs[VW.i],im=$('sc-vimg'),bx=$('sc-vbox');if(!m||!im||!bx)return;
+  const rx=keep&&bx.scrollWidth?(bx.scrollLeft+bx.clientWidth/2)/bx.scrollWidth:0,ry=keep&&bx.scrollHeight?(bx.scrollTop+bx.clientHeight/2)/bx.scrollHeight:0;
+  if(im.getAttribute('src')!==m.url)im.src=m.url;
+  im.style.width=(VW.z*100)+'%';
+  $('sc-vz').textContent=Math.round(VW.z*100)+'%';const p=$('sc-vp');if(p)p.textContent=(VW.i+1)+'/'+SC.imgs.length;
+  if(keep){bx.scrollLeft=rx*bx.scrollWidth-bx.clientWidth/2;bx.scrollTop=ry*bx.scrollHeight-bx.clientHeight/2;}
+}
+function scanViewZ(d){VW.z=Math.max(1,Math.min(5,VW.z+(d>0?0.5:-0.5)));scanViewDraw(true);}
+function scanViewPg(){VW.i=(VW.i+1)%SC.imgs.length;VW.z=1;scanViewDraw();const b=$('sc-vbox');if(b){b.scrollLeft=0;b.scrollTop=0;}}
+function scanViewClose(){const o=$('sc-view');if(o)o.remove();}
 function scanFocus(inp){
   inp.classList.remove('sc-un');const s=SC.link.subs[+inp.dataset.j];
   if(inp.dataset.nw!==undefined)delete SC.nw[+inp.dataset.nw].u[s.n];else delete SC.uns[inp.dataset.s+'|'+s.n];
@@ -5655,18 +5730,21 @@ function scanIn(inp){
 }
 // يفحص كل الخانات: يلوّن غير الصالحة ويحسب الملخص. يُعيد {ok:درجات المسجَّلين الصالحة، bad:غير الصالحة، un:غير المؤكدة، stu:عدد المسجَّلين، nwRows:الجدد المسمّون، nwOk:درجات الجدد الصالحة}
 function scanCheck(){
-  const L=SC.link;let ok=0,bad=0,un=0,nwOk=0;const stu={};
+  const L=SC.link;let ok=0,bad=0,un=0,nwOk=0,part=0,none=0;const stu={},per={};
   document.querySelectorAll('#sc-rev .sc-in[data-j]').forEach(inp=>{
     const s=L.subs[+inp.dataset.j],n=scanNum(inp.value),isNw=inp.dataset.nw!==undefined;
     const isBad=(n!==null)&&(isNaN(n)||n<0||n>s.m);
-    inp.classList.toggle('sc-bad',isBad);
+    inp.classList.toggle('sc-bad',isBad);inp.classList.remove('sc-em');
     if(isBad)bad++;else if(n!==null){if(isNw)nwOk++;else{ok++;stu[inp.dataset.s]=1;}}
     if(inp.classList.contains('sc-un'))un++;
+    if(!isNw){const r=per[inp.dataset.s]||(per[inp.dataset.s]={f:0,e:[]});if(n===null)r.e.push(inp);else r.f++;}
   });
+  // صف فيه درجات وخانات فارغة: غالبًا خانة فاتها القارئ. وتلميذ بلا أي درجة: قد يكون سقط من الورقة
+  Object.keys(per).forEach(id=>{const r=per[id];if(r.f&&r.e.length){part+=r.e.length;r.e.forEach(i=>i.classList.add('sc-em'));}else if(!r.f)none++;});
   const nwRows=SC.nw.filter(r=>String(r.n||'').trim()).length;
   const e=$('sc-sum');
-  if(e)e.innerHTML=((L.subs||[]).length?'<b>'+ok+'</b> درجة لـ <b>'+Object.keys(stu).length+'</b> تلميذ مسجَّل':'')+(nwRows?((L.subs||[]).length?' · ':'')+'<b>'+nwRows+'</b> تلميذ '+((L.subs||[]).length?'جديد ':'')+'سيُضاف إلى القسم':'')+(un?' · <span style="color:#a16207">'+un+' خانة غير مؤكدة</span>':'')+(bad?' · <span style="color:#b91c1c">'+bad+' قيمة غير صالحة</span>':'');
-  return {ok,bad,un,stu:Object.keys(stu).length,nwRows,nwOk};
+  if(e)e.innerHTML=((L.subs||[]).length?'<b>'+ok+'</b> درجة لـ <b>'+Object.keys(stu).length+'</b> تلميذ مسجَّل':'')+(nwRows?((L.subs||[]).length?' · ':'')+'<b>'+nwRows+'</b> تلميذ '+((L.subs||[]).length?'جديد ':'')+'سيُضاف إلى القسم':'')+(un?' · <span style="color:#a16207">'+un+' خانة غير مؤكدة</span>':'')+(part?' · <span style="color:#c2410c">'+part+' خانة فارغة في صفوف فيها درجات</span>':'')+((ok||bad)&&none?' · <span style="color:#6b7280">'+none+' تلميذ بلا درجات</span>':'')+(bad?' · <span style="color:#b91c1c">'+bad+' قيمة غير صالحة</span>':'');
+  return {ok,bad,un,part,none,stu:Object.keys(stu).length,nwRows,nwOk};
 }
 async function scanSend(){
   if(SC.busy||SC.done)return;
@@ -5676,7 +5754,7 @@ async function scanSend(){
   if(!c.ok&&!c.nwRows){m('⚠️ لا توجد بيانات للإرسال.');return;}
   if(!navigator.onLine){m('⚠️ لا يوجد اتصال بالإنترنت.');return;}
   if(c.un&&!confirm('لا تزال '+c.un+' خانة غير مؤكدة (باللون الأصفر). هل راجعتها مع الورقة؟'))return;
-  if(!confirm('إرسال '+(c.ok?c.ok+' درجة لـ '+c.stu+' تلميذ مسجَّل':'')+(c.ok&&c.nwRows?' و':'')+(c.nwRows?c.nwRows+' تلميذ جديد (يُضافون إلى القسم)':'')+'؟'+(c.ok?'\nستُكتب فوق أي درجات سابقة لنفس الخانات،':'\n')+' ولا يمكن التراجع من هنا.'))return;
+  if(!confirm('إرسال '+(c.ok?c.ok+' درجة لـ '+c.stu+' تلميذ مسجَّل':'')+(c.ok&&c.nwRows?' و':'')+(c.nwRows?c.nwRows+' تلميذ جديد (يُضافون إلى القسم)':'')+'؟'+(c.ok?'\nستُكتب فوق أي درجات سابقة لنفس الخانات (ويُسجَّل ذلك عند المسؤول ويستطيع التراجع عنه).':'\n')+(c.part?'\n🟧 تنبيه: '+c.part+' خانة فارغة في صفوف فيها درجات.':'')+((c.ok&&c.none)?'\n'+c.none+' تلميذ بلا أي درجة لن يُكتب لهم شيء.':'')))return;
   const G={};let n=0;
   L.stu.forEach(st=>L.subs.forEach(s=>{const v=(SC.vals[st.id]||{})[s.n];if(v===undefined||v===null||isNaN(v))return;(G[st.id]=G[st.id]||{});(G[st.id][L.ex]=G[st.id][L.ex]||{})[s.n]=Math.round(v*100)/100;n++;}));
   const NW=SC.nw.filter(r=>String(r.n||'').trim()).slice(0,60).map(r=>{const g={};L.subs.forEach(s=>{const v=r.v[s.n];if(v!==undefined&&v!==null&&!isNaN(v))g[s.n]=Math.round(v*100)/100;});return {n:String(r.n).trim().slice(0,80),c:String(r.c||'').trim().slice(0,10),g};});
@@ -5686,7 +5764,7 @@ async function scanSend(){
     if(n)wb.set(Fs.doc(db,'schools',L.sid,'cls',String(L.ci)),{grades:G,_scan:SCAN_TOKEN},{merge:true});
     wb.update(Fs.doc(db,'grade_links',SCAN_TOKEN),Object.assign({status:'submitted',subAt:Date.now(),subN:n},NW.length?{nw:NW}:{}));
     await Promise.race([wb.commit(),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),30000))]);
-    SC.done=true;window.onbeforeunload=null;
+    SC.done=true;window.onbeforeunload=null;scanViewClose();
     $('scan-root').innerHTML=scanHdr()+'<div class="sc-card" style="text-align:center"><div style="font-size:54px">✅</div><div class="sc-step" style="justify-content:center">تم الإرسال</div><div class="sc-tip">'+(n?'أُرسلت <b>'+n+'</b> درجة لـ <b>'+c.stu+'</b> تلميذ مسجَّل، وهي تظهر الآن عند المسؤول. ':'')+(NW.length?'وسيُضاف <b>'+NW.length+'</b> تلميذ جديد إلى القسم مع درجاتهم تلقائيًا عند فتح المسؤول للمنصة. ':'')+'شكرًا لك، يمكنك إغلاق الصفحة.</div></div>';
   }catch(e){
     b.disabled=false;b.textContent='📨 إرسال النتائج';
