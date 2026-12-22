@@ -5619,7 +5619,7 @@ async function scanRun(){
   if(!W){scanMsg('⚠️ خدمة قراءة الكشوف غير مفعّلة بعد. تواصل مع المسؤول.',true);return;}
   if(!navigator.onLine){scanMsg('⚠️ لا يوجد اتصال بالإنترنت',true);return;}
   SC.busy=true;scanThumbs();const g=$('sc-go');g.textContent='⏳ جارٍ قراءة الكشف… قد يستغرق حتى دقيقة';scanMsg('');
-  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),120000);
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),120000),t1=Date.now();
   try{
     const r=await fetch(W+'/scan',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,
       body:JSON.stringify({token:SCAN_TOKEN,images:SC.imgs.map(i=>({mime:'image/jpeg',data:i.b64}))})});
@@ -5627,9 +5627,22 @@ async function scanRun(){
     if(!r.ok||!j||!j.ok)throw new Error((j&&j.error)||('خطأ '+r.status));
     scanApply(j);
   }catch(e){
-    scanMsg('⚠️ '+(e&&e.name==='AbortError'?'انتهت المهلة، أعد المحاولة':(e&&e.message)||'تعذّرت القراءة')+' — يمكنك إدخال الدرجات يدويًا في الجدول أدناه.',true);
+    let m=(e&&e.message)||'تعذّرت القراءة';
+    if(e&&e.name==='AbortError')m='انتهت المهلة، أعد المحاولة';
+    else if(e instanceof TypeError)m=await scanNetDiag(W,Math.round((Date.now()-t1)/1000));
+    scanMsg('⚠️ '+m+' — يمكنك إدخال الدرجات يدويًا في الجدول أدناه.',true);
     if(!SC.link.stuShown)scanApply({rows:[],unmatched:[]});
   }finally{clearTimeout(to);SC.busy=false;g.textContent=(SC.link.subs||[]).length?'🔍 استخراج الدرجات من جديد':'🔍 استخراج الأسماء من جديد';scanThumbs();}
+}
+// «Failed to fetch» لا تقول شيئًا: نفحص هل يصل الهاتف إلى الخادم أصلًا، ونذكر الزمن الذي مضى قبل الانقطاع
+async function scanNetDiag(W,sec){
+  let up=false;
+  try{
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);
+    try{await fetch(W+'/',{method:'GET',mode:'no-cors',cache:'no-store',signal:c.signal});up=true;}finally{clearTimeout(t);}
+  }catch(e){}
+  return up?'فشل إرسال الصور إلى الخادم بعد '+sec+' ثانية مع أن الخادم يعمل (شبكة ضعيفة أو خطأ مؤقت). أعد المحاولة':
+    'تعذّر الوصول إلى خادم القراءة بعد '+sec+' ثانية (الإنترنت ضعيف أو الخادم متوقف). تأكد من الاتصال ثم أعد المحاولة';
 }
 function scanNum(v){
   v=String(v==null?'':v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,،]/g,'.').replace(/\s+/g,'').trim();
