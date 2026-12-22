@@ -19,7 +19,7 @@
    - `GEMINI_API_KEY` (نوع **Secret**) = المفتاح.
    - `FIREBASE_PROJECT_ID` = `madressetys`
    - `ALLOWED_ORIGIN` = `https://madrassetys.pages.dev`
-   - (اختياري) `GEMINI_MODEL` = اسم النموذج (الافتراضي `gemini-3.6-flash`؛ جرّب `gemini-3.8-flash` إن أردت قراءة أدق للخط اليدوي)، و`MAX_SCANS` = أقصى قراءات لكل رابط (افتراضي 20).
+   - (اختياري) `GEMINI_MODEL` = اسم النموذج (الافتراضي `gemini-3.6-flash`؛ جرّب `gemini-3.8-flash` إن أردت قراءة أدق للخط اليدوي)، و`MAX_SCANS` = أقصى قراءات لكل رابط (افتراضي 20)، و`THINK_LEVEL` = مستوى تفكير النموذج: `low` (الافتراضي، الأسرع) أو `medium` أو `high`، أو `default` لترك إعداد النموذج الأصلي (أبطأ). يتوقف الـWorker بعد نحو 100 ثانية برسالة واضحة بدل أن ينقطع الاتصال.
 4. (اختياري، يحمي مفتاحك من الإفراط) Storage & Databases ← KV ← أنشئ Namespace، ثم في الـWorker: Settings ← Bindings ← Add ← KV namespace باسم `SCAN_KV`.
 5. انسخ رابط الـWorker (مثل `https://kashoufi-scan.xxx.workers.dev`).
 

@@ -8,9 +8,13 @@
 //   ALLOWED_ORIGIN                https://madrassetys.pages.dev   (يمكن عدة أصول مفصولة بفاصلة)
 //   GEMINI_MODEL        (اختياري) افتراضيًا gemini-3.6-flash
 //   MAX_SCANS           (اختياري) أقصى عدد عمليات قراءة لكل رابط (افتراضيًا 20) ويحتاج ربط KV باسم SCAN_KV
+//   THINK_LEVEL         (اختياري) مستوى «تفكير» النموذج: low (الافتراضي، الأسرع) أو medium أو high، أو default لترك إعداد النموذج الأصلي (أبطأ)
 const DEFAULT_MODEL = 'gemini-3.6-flash';
 const FALLBACK_MODEL = 'gemini-3.8-flash';
 const MAX_IMAGES = 4, MAX_B64 = 3_500_000, MAX_TOTAL_B64 = 9_000_000;
+// العميل ينتظر 120 ثانية ثم يقطع، لذا نتوقف قبل ذلك برسالة واضحة بدل أن ينقطع الاتصال بلا تفسير
+const BUDGET_MS = 100000, ATTEMPT_MS = 55000;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const norm = s => String(s == null ? '' : s)
   .replace(/[ً-ٰٟـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
@@ -115,16 +119,19 @@ const SCHEMA = {
   required: ['rows']
 };
 
-async function callGemini(env, model, parts) {
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts }],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, maxOutputTokens: 16384 }
-    })
-  });
-  return r;
+// level: مستوى التفكير (low/medium/high) أو null لعدم إرسال thinkingConfig. قراءة الأرقام لا تحتاج تفكيرًا عميقًا، وتقليله يختصر معظم زمن الانتظار.
+async function callGemini(env, model, parts, level, ms) {
+  const gc = { responseMimeType: 'application/json', responseSchema: SCHEMA, maxOutputTokens: 16384 };
+  if (level) gc.thinkingConfig = { thinkingLevel: level };
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms);
+  try {
+    return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: gc })
+    });
+  } finally { clearTimeout(to); }
 }
 
 // يدقّق مخرجات النموذج ويطابقها مع قائمة الرابط
@@ -198,16 +205,33 @@ export default {
     // عند الازدحام (503/429) أو غياب النموذج (404) نبدّل بين النموذجين بدل الإصرار على واحد
     const primary = env.GEMINI_MODEL || DEFAULT_MODEL;
     const models = [primary, primary === FALLBACK_MODEL ? DEFAULT_MODEL : FALLBACK_MODEL];
-    let gr;
-    try {
-      for (let k = 0; k < 4; k++) {
-        gr = await callGemini(env, models[k % 2], parts);
-        if (![404, 429, 500, 503].includes(gr.status) || k === 3) break;
-        await new Promise(r => setTimeout(r, k === 0 ? 700 : 2000));
+    const lv = String(env.THINK_LEVEL || 'low').toLowerCase();
+    let level = ['low', 'medium', 'high', 'minimal'].includes(lv) ? lv : (lv === 'default' ? null : 'low');
+    const budget = Number(env.BUDGET_MS) || BUDGET_MS, perTry = Number(env.ATTEMPT_MS) || ATTEMPT_MS;
+    const t0 = Date.now();
+    let gr = null, lastErr = null;
+    for (let k = 0; k < 5; k++) {
+      const left = budget - (Date.now() - t0);
+      if (k > 0 && left < Math.min(10000, perTry / 2)) break;
+      try {
+        gr = await callGemini(env, models[k % 2], parts, level, Math.max(1000, Math.min(perTry, left)));
+        lastErr = null;
+      } catch (e) {   // انتهت مهلة المحاولة أو انقطع الاتصال: نجرّب النموذج الآخر
+        gr = null; lastErr = e; continue;
       }
-    } catch (e) { return fail(502, 'تعذّر الاتصال بخدمة الذكاء الاصطناعي', cors); }
+      if (gr.status === 400 && level) {   // نموذج لا يقبل مستوى التفكير المطلوب: نعيد بدونه ولا نكرر الخطأ
+        let t = ''; try { t = await gr.clone().text(); } catch (e) {}
+        if (/thinking/i.test(t)) { level = null; k--; continue; }
+      }
+      if (![404, 429, 500, 503, 504].includes(gr.status)) break;
+      if (Date.now() - t0 + 2000 < budget) await sleep(k === 0 ? 700 : 1500);
+    }
+    if (!gr) {
+      if (lastErr && lastErr.name === 'AbortError') return fail(504, 'استغرقت خدمة الذكاء الاصطناعي وقتًا طويلًا ولم تردّ (ليس عندك خطأ). انتظر دقيقة ثم أعد المحاولة، أو أدخل الدرجات يدويًا', cors);
+      return fail(502, 'تعذّر الاتصال بخدمة الذكاء الاصطناعي', cors);
+    }
     if (gr.status === 429) return fail(429, 'الخدمة مشغولة أو بلغت حدّها المجاني، أعد المحاولة بعد دقيقة', cors);
-    if (gr.status === 503 || gr.status === 500) return fail(503, 'خدمة Gemini مزدحمة الآن (ليس عندك خطأ). انتظر دقيقة ثم اضغط «استخراج الدرجات من جديد»، أو أدخل الدرجات يدويًا', cors);
+    if (gr.status === 503 || gr.status === 500 || gr.status === 504) return fail(503, 'خدمة Gemini مزدحمة الآن (ليس عندك خطأ). انتظر دقيقة ثم اضغط «استخراج الدرجات من جديد»، أو أدخل الدرجات يدويًا', cors);
     if (!gr.ok) {
       // نُظهر رسالة جوجل نفسها (لا تحتوي أسرارًا) لتسهيل التشخيص، مع تلميح بالعربية لأشهر الأسباب
       let gm = '';
