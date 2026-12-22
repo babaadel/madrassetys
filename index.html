@@ -702,7 +702,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="fg" id="pr-stu-wrap" style="margin-top:8px"><label>الطالب</label><select id="pr-stu"></select></div>
     <details class="res-box" id="res-box">
       <summary>✅ عمود النتيجة <small id="res-sum"></small></summary>
-      <div style="font-size:12px;color:#666;margin:6px 0">تُحسب النتيجة والتقدير آليًا من معدل نجاح هذا القسم أدناه، ويمكنك تغيير نتيجة أو تقدير أي تلميذ بيدك. (يُطبَّق على الكشف الفردي وكشف القسم). نتيجة الامتحان الثالث والمعدل السنوي واحدة، وهي نتيجة نهاية السنة.</div>
+      <div style="font-size:12px;color:#666;margin:6px 0">تُحسب النتيجة والتقدير آليًا من معدل نجاح هذا القسم أدناه (ناجح، ودونه «مزيد من العمل»)، و«راسب» تختاره بيدك، ويمكنك تغيير نتيجة أو تقدير أي تلميذ بيدك. (يُطبَّق على الكشف الفردي وكشف القسم). نتيجة الامتحان الثالث والمعدل السنوي واحدة، وهي نتيجة نهاية السنة.</div>
       <div id="res-rules"></div>
       <div class="btn-group" id="res-tools"><button class="btn btn-sm" style="background:#e5e7eb" onclick="resClear()">↩️ إعادة الكل للتلقائي</button></div>
       <div id="res-list"></div>
@@ -3090,14 +3090,14 @@ function isF(st){return !!st&&st.gender==='أنثى';}
 function resL(x,st){return (isF(st)?RESLF:RESL)[x]||x;}
 function wAbs(st){return isF(st)?'غائبة':'غائب';}
 
-// النتيجة آليًا من معدل النجاح الذي يضبطه المعلم (ناجح/راسب)، وما يختاره بيده لتلميذ يغلب. لا سلّم تقدير: التقدير يُكتب يدويًا إن شاء
+// النتيجة آليًا من معدل نجاح القسم الذي يضبطه المعلم (ناجح، ودونه مزيد من العمل؛ والراسب يدوي)، وما يختاره بيده لتلميذ يغلب. لا سلّم تقدير: التقدير يُكتب يدويًا إن شاء
 function autoRes(id,ex){
   const stu=(S.students||[]).find(x=>x.id===id);if(!stu||!hasGr(id,ex))return null;
   if(ex<3&&isExAbs(id,ex))return null;
   const f=parseFloat(ex>=3?calcYearAvg(id,stu.classIdx):calcAvg(id,ex,stu.classIdx));
   if(!isFinite(f))return null;
   const P=passV(stu.classIdx);
-  if(f<P)return {r:'f',m:''};
+  if(f<P)return {r:'w',m:''};   // دون معدل النجاح: «مزيد من العمل» آليًا، و«راسب» يختاره المعلم بيده
   const d=(SCALE-P)/5,i=Math.max(0,Math.min(4,Math.floor((f-P)/d+1e-9)));   // التقدير: خمسة مجالات متساوية بين معدل النجاح والسلم الأعلى
   return {r:'p',m:['مقبول','حسن','جيد','جيد جدا','ممتاز'][i]};
 }
@@ -3146,7 +3146,7 @@ function renderResRules(){
   if(!ed){box.innerHTML='<div class="empty" style="padding:6px">معدل النجاح في «'+cn+'»: <b>'+passV(curPrC)+'</b> من '+SCALE+'</div>';return;}
   box.innerHTML=`<div class="rr-box"><div class="rr-h">🎯 معدل النجاح — ${cn}</div>
     <div class="rr-l" style="margin-bottom:6px;white-space:nowrap"><span>ينجح من بلغ</span><input class="rr-in" id="pass-in" type="text" inputmode="decimal" value="${passV(curPrC)}" onchange="passSet(this.value)" style="flex:none;width:76px;text-align:center"><span>من ${SCALE} فأكثر</span></div>
-    <div class="rr-n">يحدده المعلم لكل قسم (يختلف من قسم أو حلقة لأخرى): تُحسب به النتيجة (ناجح/راسب) والتقدير آليًا، وتتلوّن به الدرجات، ويُعدّ به الناجحون. التقدير: خمسة مجالات متساوية فوق معدل النجاح (مقبول، حسن، جيد، جيد جدا، ممتاز).</div>
+    <div class="rr-n">يحدده المعلم لكل قسم (يختلف من قسم أو حلقة لأخرى): تُحسب به النتيجة آليًا (ناجح، ودونه «مزيد من العمل»؛ أما «راسب» فتختاره بيدك) والتقدير، وتتلوّن به الدرجات، ويُعدّ به الناجحون. التقدير: خمسة مجالات متساوية فوق معدل النجاح (مقبول، حسن، جيد، جيد جدا، ممتاز).</div>
     <div class="btn-group"><button class="btn btn-sm" style="background:#e5e7eb" onclick="passSet(document.getElementById('pass-in').value,true)">📋 تطبيق على كل الأقسام</button></div></div>`;
 }
 function renderResSel(){renderResRules();renderResList();}
