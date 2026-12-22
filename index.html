@@ -243,6 +243,7 @@ tr td.dom-c,tr:nth-child(even) td.dom-c{background:#f6fff9}.dom-e{color:#9ca3af}
 .sc-in.sc-un,.sc-nm.sc-un{background:#fef08a!important;border-color:#eab308}
 .sc-in.sc-bad{background:#fecaca!important;border-color:#dc2626;color:#991b1b}
 .sc-in.sc-em{background:#ffedd5;border:2px dashed #f97316}
+.shr{position:fixed;inset:0;z-index:4000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}.shr-b{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:14px;max-height:92vh;overflow:auto}.shr-h{display:flex;justify-content:space-between;align-items:center;font-size:16px;margin-bottom:8px}.shr-x{background:#f3f4f6;border:0;border-radius:10px;padding:6px 12px;font-size:16px;cursor:pointer}.shr-th{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}.shr-th img{height:70px;width:auto;border-radius:8px;border:1.5px solid #d1d5db}.shr-s{font-weight:800;font-size:14px;margin:6px 0}.shr-it{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px;margin-bottom:6px;border:2px solid #e5e7eb;border-radius:12px;background:#fff;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;text-align:right}.shr-it small{color:#065f46;background:#d1fae5;border-radius:8px;padding:2px 8px;font-size:11px}.shr-w{padding:12px;text-align:center;color:#6b7280}.shr-b label{display:block;font-size:12.5px;font-weight:700;margin:8px 0 3px}.shr-b select{width:100%;padding:10px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit;font-size:14px;margin-bottom:4px}.shr-cn{font-size:13px;background:#f0fdf4;border-radius:10px;padding:8px 10px;margin-bottom:6px}.shr-ch{background:#e5e7eb;border:0;border-radius:8px;padding:3px 10px;font-family:inherit;font-size:12px;cursor:pointer;margin-inline-start:8px}.shr-m{font-size:13px;margin-top:8px;min-height:18px}
 .sc-view{position:fixed;inset:0;z-index:100000;background:#111;display:flex;flex-direction:column}.sc-vtop{display:flex;align-items:center;gap:6px;padding:8px;background:#000;flex-wrap:wrap}.sc-vb{background:#374151;color:#fff;border:0;border-radius:10px;padding:9px 12px;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer}.sc-vz{color:#d1d5db;font-size:13px;font-weight:700;margin-inline-start:auto}.sc-vbox{flex:1;overflow:auto;direction:ltr;-webkit-overflow-scrolling:touch}.sc-vbox img{display:block;max-width:none;height:auto}
 .sc-warn{background:#fff7ed;border:1.5px solid #fdba74;color:#9a3412;border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.9;margin-top:10px}
 .sc-sum{font-size:13px;margin:10px 0 2px;line-height:1.8}
@@ -1608,6 +1609,7 @@ function refreshAll(){
 }
 async function init(){
   if(SCAN_TOKEN){await scanBoot();return;}   // رابط تصوير: صفحة العميل المبسّطة بدل المنصة
+  setTimeout(()=>{try{shareInit();}catch(e){}},0);
   applyBranding();
   document.getElementById('hdr-logo').src=LOGO_B64;
   document.getElementById('au-logo').src=LOGO_B64;
@@ -5058,6 +5060,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 // المدير يولّد رابطًا خاصًا (?scanToken=…) لقسم وامتحان لعميل. يفتحه العميل بلا حساب: يصوّر الكشف الورقي، فتُستخرج الدرجات بالذكاء الاصطناعي
 // (عبر Cloudflare Worker وسيط إلى Gemini)، ثم يراجعها في جدول قابل للتعديل ويرسلها فتُحفظ في وثيقة القسم وتظهر عند المدير.
 const SCAN_TOKEN=(()=>{try{return new URLSearchParams(location.search).get('scanToken')||'';}catch(e){return '';}})();
+const SCAN_PRE=(()=>{try{return new URLSearchParams(location.search).get('pre')==='1';}catch(e){return false;}})();   // فُتحت الصفحة من «مشاركة صورة إلى التطبيق»
 const GL={rows:[],unsub:null,sch:'',first:true,seen:{},dp:{}};
 const GL_DAYS=14;
 function glNewToken(){const b=new Uint8Array(24);crypto.getRandomValues(b);let s='';b.forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
@@ -5481,6 +5484,7 @@ function scanMain(){
     <div id="sc-msg" class="sc-msg"></div>
   </div><div id="sc-rev"></div>`;
   scanThumbs();
+  if(SCAN_PRE&&!SC.pre){SC.pre=1;scanPre();}
 }
 function scanMsg(t,bad){const e=$('sc-msg');if(e){e.textContent=t||'';e.style.color=bad?'#b91c1c':'#166534';}}
 function scanThumbs(){
@@ -5765,13 +5769,139 @@ async function scanSend(){
     wb.update(Fs.doc(db,'grade_links',SCAN_TOKEN),Object.assign({status:'submitted',subAt:Date.now(),subN:n},NW.length?{nw:NW}:{}));
     await Promise.race([wb.commit(),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),30000))]);
     SC.done=true;window.onbeforeunload=null;scanViewClose();
-    $('scan-root').innerHTML=scanHdr()+'<div class="sc-card" style="text-align:center"><div style="font-size:54px">✅</div><div class="sc-step" style="justify-content:center">تم الإرسال</div><div class="sc-tip">'+(n?'أُرسلت <b>'+n+'</b> درجة لـ <b>'+c.stu+'</b> تلميذ مسجَّل، وهي تظهر الآن عند المسؤول. ':'')+(NW.length?'وسيُضاف <b>'+NW.length+'</b> تلميذ جديد إلى القسم مع درجاتهم تلقائيًا عند فتح المسؤول للمنصة. ':'')+'شكرًا لك، يمكنك إغلاق الصفحة.</div></div>';
+    $('scan-root').innerHTML=scanHdr()+'<div class="sc-card" style="text-align:center"><div style="font-size:54px">✅</div><div class="sc-step" style="justify-content:center">تم الإرسال</div><div class="sc-tip">'+(n?'أُرسلت <b>'+n+'</b> درجة لـ <b>'+c.stu+'</b> تلميذ مسجَّل، وهي تظهر الآن عند المسؤول. ':'')+(NW.length?'وسيُضاف <b>'+NW.length+'</b> تلميذ جديد إلى القسم مع درجاتهم تلقائيًا عند فتح المسؤول للمنصة. ':'')+(SCAN_PRE?'تظهر في التطبيق الآن.</div><a class="btn btn-green btn-full" style="margin-top:12px;display:block;text-decoration:none;text-align:center" href="./index.html">⬅️ العودة إلى التطبيق</a></div>':'شكرًا لك، يمكنك إغلاق الصفحة.</div></div>');
   }catch(e){
     b.disabled=false;b.textContent='📨 إرسال النتائج';
     m((e&&e.code==='permission-denied')?'⛔ لم يُقبل الإرسال: ربما أُلغي الرابط أو انتهت مدته، أو تغيّرت قائمة التلاميذ بعد إنشائه. اطلب من المسؤول رابطًا جديدًا أو تحديث قائمة الرابط.':'⚠️ تعذّر الإرسال، تحقق من الإنترنت وأعد المحاولة.');
   }finally{SC.busy=false;}
 }
 
+
+
+// ===== مشاركة صورة إلى التطبيق (من واتساب أو المعرض): نختار العميل والقسم والامتحان ثم تُستخرج الدرجات =====
+// sw.js يستلم الصور (Web Share Target) ويخزّنها مؤقتًا؛ هنا نقرؤها، ننشئ رابط تصوير للقسم المختار، ونفتح صفحة الاستخراج نفسها مع الصور جاهزة.
+const SHP={c:'school-app-share-v1',files:[],urls:[],cid:'',tm:null};
+async function shareStaged(){
+  try{
+    if(!window.caches)return [];
+    const c=await caches.open(SHP.c),ks=await c.keys(),out=[];
+    for(const k of ks){
+      const r=await c.match(k);if(!r)continue;
+      const t=Number(r.headers.get('x-t'))||0;
+      if(t&&Date.now()-t>2*36e5){await c.delete(k);continue;}   // صور قديمة (أكثر من ساعتين) تُهمَل
+      const b=await r.blob();let nm='photo.jpg';try{nm=decodeURIComponent(r.headers.get('x-name')||nm);}catch(e){}
+      out.push({n:Number(String(k.url).split('/').pop())||0,f:new File([b],nm,{type:b.type||'image/jpeg'})});
+    }
+    return out.sort((a,b)=>a.n-b.n).map(x=>x.f);
+  }catch(e){return [];}
+}
+async function shareClear(){try{const c=await caches.open(SHP.c);for(const k of await c.keys())await c.delete(k);}catch(e){}}
+function shareReady(){
+  try{if(role&&role!=='none'&&window.SCH)return true;const o=$('plat-overlay');return !!(o&&o.style.display==='flex');}catch(e){return false;}
+}
+function shareInit(){
+  if(SCAN_TOKEN)return;
+  let want=false,base=null;
+  try{const u=new URL(location.href);if(u.searchParams.has('shared')){want=Number(u.searchParams.get('shared'))>0;u.searchParams.delete('shared');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);}}catch(e){}
+  try{base=JSON.parse(localStorage.getItem('mr_scan_base')||'null');}catch(e){}
+  if(base&&(!base.t||Date.now()-base.t>864e5)){try{localStorage.removeItem('mr_scan_base');}catch(e){}base=null;}
+  if(!want&&!base)return;
+  let n=0;
+  clearInterval(SHP.tm);
+  SHP.tm=setInterval(()=>{
+    if(++n>130){clearInterval(SHP.tm);return;}
+    if(want&&shareReady()){want=false;shareOpen();}
+    if(base&&role&&role!=='none'&&String(window.SCH)===String(base.sid)&&navigator.onLine&&!saving&&!hasDirty(dirty)&&!(typeof clBusy!=='undefined'&&clBusy)){const b=base;base=null;shareBaseRun(b);}
+    if(!want&&!base)clearInterval(SHP.tm);
+  },700);
+}
+// بعد العودة من صفحة الاستخراج: نقارن درجات القسم بما كانت عليه قبلها ونسجّل ما كُتب فوق درجات سابقة (للمراجعة والتراجع)
+async function shareBaseRun(b){
+  const rm=()=>{try{localStorage.removeItem('mr_scan_base');}catch(e){}};
+  try{
+    const k='pre:'+(b.tok||b.t);
+    GL.dp[k]={ci:b.ci,ex:b.ex,subs:b.subs||[],l:b.l||'',base:b.base||{},t:b.t};
+    if(Date.now()-(lastPull||0)>6000){try{await pullLatest(true);}catch(e){}}
+    glDiffRun(k,false);
+    if(!GL.dp[k]){rm();return;}
+    setTimeout(()=>{try{glDiffRun(k,true);}catch(e){}rm();},9000);
+  }catch(e){rm();}
+}
+async function shareOpen(){
+  const fs=await shareStaged();
+  if(!fs.length){showToast('⚠️ لم تصل الصورة المشاركة، شاركها من جديد');return;}
+  SHP.urls.forEach(u=>{try{URL.revokeObjectURL(u);}catch(e){}});
+  SHP.files=fs;SHP.urls=fs.map(f=>URL.createObjectURL(f));SHP.cid='';
+  let o=$('shr');if(o)o.remove();
+  o=document.createElement('div');o.id='shr';o.className='shr';
+  o.innerHTML='<div class="shr-b"><div class="shr-h"><b>📥 صور مشاركة ('+fs.length+')</b><button type="button" class="shr-x" onclick="shareClose(true)" aria-label="إغلاق">✕</button></div><div class="shr-th">'+SHP.urls.map(u=>'<img src="'+u+'" alt="">').join('')+'</div><div id="shr-c"></div><div id="shr-m" class="shr-m"></div></div>';
+  document.body.appendChild(o);
+  shareStep();
+}
+function shareClose(clear){
+  const o=$('shr');if(o)o.remove();
+  SHP.urls.forEach(u=>{try{URL.revokeObjectURL(u);}catch(e){}});SHP.urls=[];
+  if(clear)shareClear();
+}
+function shareMsg(t,bad){const e=$('shr-m');if(e){e.textContent=t||'';e.style.color=bad?'#b91c1c':'#166534';}}
+async function shareStep(){
+  const c=$('shr-c');if(!c)return;
+  if(CFG.office&&!SHP.cid){
+    c.innerHTML='<div class="shr-s">① اختر العميل</div><div id="shr-cl"><div class="shr-w">⏳ جارٍ تحميل العملاء…</div></div>';
+    try{if(!platRows.length)await platLoad();}catch(e){}
+    const rows=platRows.filter(r=>r.o&&r.st!=='deleted').sort((a,b)=>(b.id===OFFICE?1:0)-(a.id===OFFICE?1:0));
+    const box=$('shr-cl');if(!box)return;
+    box.innerHTML=rows.length?rows.map(r=>'<button type="button" class="shr-it" data-id="'+esc(r.id)+'" onclick="shareClient(this.dataset.id)"><span>📂 '+esc(r.c||r.n||r.id)+'</span>'+((role!=='none'&&OFFICE===r.id)?'<small>مفتوح الآن</small>':'')+'</button>').join(''):'<div class="shr-w">لا يوجد عملاء. تحقق من الاتصال ثم شارك الصورة من جديد.</div>';
+    return;
+  }
+  if(!role||role==='none'||!window.SCH){c.innerHTML='<div class="shr-w">⚠️ افتح التطبيق وسجّل الدخول أولًا ثم شارك الصورة من جديد.</div>';return;}
+  if(role!=='admin'){c.innerHTML='<div class="shr-w">⚠️ هذه الميزة للمدير فقط.</div>';return;}
+  const cls=(S.classes||[]).map((n,i)=>canEdit(i)?'<option value="'+i+'">'+esc(clsShow(n))+' ('+getStuByClass(i).length+' تلميذ)</option>':'').join('');
+  const exs=[1,2,3].map(n=>'<option value="'+n+'">'+esc(exName(n))+(examIsClosed(n)?' 🔒':'')+'</option>').join('');
+  c.innerHTML='<div class="shr-s">'+(CFG.office?'② ':'')+'اختر القسم والامتحان</div>'+
+    '<div class="shr-cn">👤 '+esc((OFFICE_INFO&&OFFICE_INFO.c)||S.school||'')+(CFG.office?'<button type="button" class="shr-ch" onclick="SHP.cid=\'\';shareStep()">تغيير العميل</button>':'')+'</div>'+
+    '<label for="shr-ci">القسم</label><select id="shr-ci">'+cls+'</select><label for="shr-ex">الامتحان</label><select id="shr-ex">'+exs+'</select>'+
+    '<button type="button" class="btn btn-green btn-full" id="shr-go" style="margin-top:8px" onclick="shareGo()">🔍 استخراج الدرجات</button>';
+  try{if($('shr-ci').querySelector('option[value="'+curGC+'"]'))$('shr-ci').value=String(curGC);$('shr-ex').value=String(curEx||1);}catch(e){}
+}
+async function shareClient(id){
+  shareMsg('⏳ جارٍ فتح العميل…');
+  try{if(!(role!=='none'&&OFFICE===id))await openClient(id);}catch(e){}
+  if(role&&role!=='none'&&String(OFFICE)===String(id)){SHP.cid=id;shareMsg('');shareStep();}
+  else shareMsg('⚠️ تعذّر فتح العميل'+((($('plat-err')||{}).textContent)?': '+$('plat-err').textContent:'. تحقق من الاتصال.'),true);
+}
+async function shareGo(){
+  const ci=Number($('shr-ci')&&$('shr-ci').value),ex=Number($('shr-ex')&&$('shr-ex').value);
+  if(!(S.classes||[])[ci]){shareMsg('⚠️ اختر القسم',true);return;}
+  if(!navigator.onLine){shareMsg('⚠️ يحتاج إنترنت',true);return;}
+  if(examIsClosed(ex)){shareMsg('🔒 هذا الامتحان مغلق، افتحه أولًا',true);return;}
+  const b=$('shr-go');if(b)b.disabled=true;
+  shareMsg('⏳ جارٍ التجهيز…');
+  try{
+    const sn=glSnap(ci,ex,false);
+    if(!sn.subs.length){shareMsg('⚠️ لا مواد لهذا القسم',true);if(b)b.disabled=false;return;}
+    const t=glNewToken(),now=Date.now(),doc=Object.assign({sid:window.SCH,ci,ex,status:'active',exp:now+GL_DAYS*864e5,at:now},sn);
+    const FB=await window.fbReady,{db,Fs}=FB;
+    await Fs.setDoc(Fs.doc(db,'grade_links',t),doc);
+    const names=sn.subs.map(x=>x.n);
+    try{localStorage.setItem('mr_scan_base',JSON.stringify({tok:t,sid:window.SCH,ci,ex,subs:names,l:sn.cl,t:now,base:glCellsOf(ci,ex,names)}));}catch(e){}
+    shareClose(false);
+    location.href=glUrl(t)+'&pre=1';
+  }catch(e){
+    shareMsg('⚠️ تعذّر التجهيز'+((e&&e.code==='permission-denied')?' (صلاحية)':'. تحقق من الاتصال.'),true);if(b)b.disabled=false;
+  }
+}
+// صفحة الاستخراج بعد المشاركة: تُضاف الصور المخزّنة ثم يبدأ الاستخراج تلقائيًا
+async function scanPre(){
+  try{
+    const fs=await shareStaged();
+    if(!fs.length){scanMsg('لم أجد صورًا مشاركة. صوّر الكشف أو اختره من المعرض.',true);return;}
+    scanMsg('⏳ جارٍ تجهيز الصور المشاركة…');
+    await scanAddFiles(fs);
+    await shareClear();
+    if(SC.imgs.length&&!SC.busy)scanRun();
+  }catch(e){scanMsg('⚠️ تعذّر فتح الصور المشاركة',true);}
+}
 
 
 // ============ SCHEDULE (دوام الطاقم) ============
