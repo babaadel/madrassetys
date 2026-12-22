@@ -3156,7 +3156,7 @@ function renderResList(){
   const rx=rxOf(),np=stus.filter(x=>getRes(x.id,rx)==='p').length,nf=stus.filter(x=>getRes(x.id,rx)==='f').length,nw=stus.filter(x=>getRes(x.id,rx)==='w').length;
   const sm=$('res-sum');if(sm)sm.textContent=(np+nf+nw)?('— ناجح '+np+' • راسب '+nf+(nw?' • مزيد من العمل '+nw:'')):'— فارغ';
   const tools=$('res-tools');if(tools)tools.style.display=ok&&stus.length?'':'none';
-  box.innerHTML=ok?'<datalist id="men-list"><option value="ممتاز"><option value="جيد جدا"><option value="جيد"><option value="حسن"><option value="مقبول"></datalist>'+stus.map(x=>{const r=getRes(x.id,rx),au=(r&&!getResS(x.id,rx))?' auto':'';
+  box.innerHTML=ok?'<datalist id="men-list"><option value="ممتاز"><option value="جيد جدا"><option value="جيد"><option value="حسن"><option value="مقبول"><option value="ملحق"></datalist>'+stus.map(x=>{const r=getRes(x.id,rx),au=(r&&!getResS(x.id,rx))?' auto':'';
     return `<div class="att-row"><div class="att-name"><b>${esc(x.callNum||'—')}</b> ${esc(x.name)}</div><div class="att-btns">
       <button class="att-b ok ${r==='p'?'on':''}${au}" onclick="pickRes(${x.id},'p')">${resL('p',x)}</button>
       <button class="att-b wa ${r==='w'?'on':''}${au}" onclick="pickRes(${x.id},'w')">مزيد من العمل</button>
