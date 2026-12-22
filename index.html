@@ -212,6 +212,23 @@ tr td.dom-c,tr:nth-child(even) td.dom-c{background:#f6fff9}.dom-e{color:#9ca3af}
 .sc-tip{font-size:12px;color:#4b5563;line-height:1.9;margin-bottom:10px}
 .sc-btns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.sc-btns .btn{cursor:pointer}
 .sc-thumbs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.sc-thq{border-color:#f59e0b!important}.sc-q{position:absolute;top:2px;right:2px;font-size:16px;line-height:1;background:#fff;border-radius:50%;padding:1px}
+.sc-qn{flex:1 0 100%;font-size:12px;color:#a16207;line-height:1.7}
+.sc-gate{position:fixed;inset:0;z-index:6000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:14px}
+.sc-gbox{background:#fff;border-radius:16px;max-width:420px;width:100%;max-height:92vh;overflow:auto;padding:14px;text-align:center}
+.sc-gt{font-weight:800;font-size:16px;margin-bottom:8px}.sc-gbox img{max-width:100%;max-height:34vh;border-radius:10px;border:2px solid #fcd34d}
+.sc-gbox ul{text-align:right;margin:8px 0;padding-right:22px;font-size:14px;font-weight:700;color:#b45309;line-height:1.9}
+.sc-gtip{text-align:right;font-size:12.5px;color:#374151;line-height:1.9;background:#f0fdf4;border-radius:10px;padding:8px 10px;margin-bottom:10px}
+.sc-gb{display:flex;gap:8px;flex-wrap:wrap}.sc-gb .btn{flex:1 1 140px}
+.sc-cam{position:fixed;inset:0;z-index:5500;background:#000;display:flex;flex-direction:column}
+.sc-cam video{flex:1;min-height:0;width:100%;object-fit:cover;background:#000}
+.sc-frame{position:absolute;inset:7% 5% 150px 5%;border:3px dashed rgba(255,255,255,.85);border-radius:14px;pointer-events:none;box-shadow:0 0 0 2000px rgba(0,0,0,.28)}
+.sc-frame i{position:absolute;width:26px;height:26px;border:5px solid #22c55e;border-radius:6px}.sc-frame i:nth-child(1){top:-4px;right:-4px;border-left:0;border-bottom:0}.sc-frame i:nth-child(2){top:-4px;left:-4px;border-right:0;border-bottom:0}.sc-frame i:nth-child(3){bottom:-4px;right:-4px;border-left:0;border-top:0}.sc-frame i:nth-child(4){bottom:-4px;left:-4px;border-right:0;border-top:0}
+.sc-ctop{position:absolute;top:0;left:0;right:0;padding:10px 12px;color:#fff;font-size:13px;font-weight:700;text-align:center;background:linear-gradient(#000a,#0000);text-shadow:0 1px 3px #000}
+.sc-cst{display:inline-block;margin-top:6px;padding:5px 14px;border-radius:99px;font-size:13px;font-weight:800;background:#6b7280;color:#fff}.sc-cst.g{background:#16a34a}.sc-cst.y{background:#d97706}.sc-cst.r{background:#dc2626}
+.sc-cbar{position:absolute;bottom:0;left:0;right:0;height:140px;background:#000;display:flex;align-items:center;justify-content:space-around;padding-bottom:8px}
+.sc-cbar button{border:0;background:#374151;color:#fff;border-radius:50%;width:54px;height:54px;font-size:20px;cursor:pointer}.sc-cbar .sc-shot{width:76px;height:76px;background:#fff;border:6px solid #9ca3af;font-size:0}.sc-cbar .sc-done{border-radius:26px;width:auto;padding:0 18px;background:#16a34a;font-size:15px;font-weight:800}
+.sc-cn{position:absolute;bottom:150px;left:0;right:0;text-align:center;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 3px #000}
 .sc-th{position:relative;width:104px;height:104px;border-radius:10px;overflow:hidden;border:2px solid #d1d5db;background:#f3f4f6}.sc-th img{width:100%;height:100%;object-fit:contain}
 .sc-th button{position:absolute;top:2px;left:2px;border:none;background:rgba(220,38,38,.9);color:#fff;border-radius:50%;width:22px;height:22px;font-size:12px;cursor:pointer}.sc-th button.sc-rot{top:auto;bottom:3px;left:3px;width:30px;height:30px;font-size:18px;line-height:1;background:rgba(15,81,50,.92)}
 .sc-msg{font-size:12px;font-weight:700;margin-top:8px;line-height:1.8;min-height:4px}
@@ -5324,6 +5341,55 @@ function glNewReject(){
 }
 
 // ---------- صفحة العميل (الرابط) ----------
+// ===== فحص جودة صورة الكشف على الجهاز (بلا خادم): الدقة، الإضاءة، الحدّة =====
+function scanBox(g,w,h,r){   // تمويه صندوقي (2 تمريرة) بنصف قطر r، يُعيد Float32Array
+  const t=new Float32Array(w*h),o=new Float32Array(w*h),n=2*r+1;
+  for(let y=0;y<h;y++){let s=0;const b=y*w;for(let x=-r;x<=r;x++)s+=g[b+Math.min(w-1,Math.max(0,x))];
+    for(let x=0;x<w;x++){t[b+x]=s/n;s+=g[b+Math.min(w-1,x+r+1)]-g[b+Math.max(0,x-r)];}}
+  for(let x=0;x<w;x++){let s=0;for(let y=-r;y<=r;y++)s+=t[Math.min(h-1,Math.max(0,y))*w+x];
+    for(let y=0;y<h;y++){o[y*w+x]=s/n;s+=t[Math.min(h-1,y+r+1)*w+x]-t[Math.max(0,y-r)*w+x];}}
+  return o;
+}
+function scanGradE(g,w,h){let e=0,c=0;for(let y=1;y<h-1;y++){const b=y*w;for(let x=1;x<w-1;x++){const gx=g[b+x+1]-g[b+x-1],gy=g[b+w+x]-g[b-w+x];e+=gx*gx+gy*gy;c++;}}return e/Math.max(1,c);}
+// src: canvas أو فيديو أو ImageBitmap. side: أطول ضلع للتحليل
+function scanMetrics(src,side){
+  const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height;
+  const k=Math.min(1,side/Math.max(sw,sh)),w=Math.max(16,Math.round(sw*k)),h=Math.max(16,Math.round(sh*k));
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h),hist=new Uint32Array(256);
+  let sum=0;
+  for(let i=0,p=0;i<d.length;i+=4,p++){const v=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];g[p]=v;sum+=v;hist[v|0]++;}
+  const n=w*h,mean=sum/n;let v2=0;for(let p=0;p<n;p++){const t=g[p]-mean;v2+=t*t;}
+  const sd=Math.sqrt(v2/n);
+  const pct=q=>{let a=0;const t=n*q;for(let i=0;i<256;i++){a+=hist[i];if(a>=t)return i;}return 255;};
+  const p5=pct(0.05),p95=pct(0.95);
+  let sat=0;for(let i=250;i<256;i++)sat+=hist[i];
+  // إضاءة غير متساوية: نقارن متوسط الورقة (الأفتح) في أرباع الصورة
+  const qs=[0,0,0,0],qc=[0,0,0,0];
+  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const v=g[y*w+xx];if(v<p5+0.5*(p95-p5))continue;const qi=(y<h/2?0:2)+(xx<w/2?0:1);qs[qi]+=v;qc[qi]++;}
+  const qm=qs.map((s,i)=>qc[i]>n*0.02?s/qc[i]:null).filter(v=>v!==null);
+  const uneven=qm.length>=3?(Math.max(...qm)-Math.min(...qm))/Math.max(1,mean):0;
+  // الحدّة: نسبة طاقة التدرّج في الصورة إلى طاقتها بعد تمويه خفيف (الصورة الحادة تفقد كثيرًا بالتمويه، والمهزوزة لا تكاد تتغيّر)
+  const e1=scanGradE(g,w,h),e2=scanGradE(scanBox(g,w,h,2),w,h),ratio=e1/Math.max(1e-6,e2);
+  return {w:sw,h:sh,mean,sd,p5,p95,sat:sat/n,uneven,ratio,e1};
+}
+
+// يحكم على الصورة: bad = لا تصلح غالبًا، warn = تُقبل مع تنبيه. الحدود مضبوطة على صور اختبارية (حدّة/إضاءة/دقة)
+const SCQ={ratioBad:1.7,ratioWarn:2.5,darkBad:90,darkWarn:125,resBad:1000,resWarn:1500,uneven:0.4};
+function scanJudge(m){
+  const bad=[],warn=[],tips=[];
+  if(m.ratio<SCQ.ratioBad){bad.push('الصورة مهزوزة أو غير واضحة');tips.push('ثبّت الهاتف بكلتا اليدين أو أسنده، وانتظر لحظة حتى تتضح الورقة ثم صوّر');}
+  else if(m.ratio<SCQ.ratioWarn)warn.push('الصورة ليست حادّة تمامًا');
+  if(m.p95<SCQ.darkBad){bad.push('الصورة مظلمة جدًا');tips.push('صوّر قرب نافذة أو تحت ضوء قوي، أو شغّل الفلاش');}
+  else if(m.p95<SCQ.darkWarn)warn.push('الإضاءة ضعيفة');
+  const mx=Math.max(m.w,m.h);
+  if(mx<SCQ.resBad){bad.push('دقة الصورة منخفضة جدًا');tips.push('استعمل كاميرا الهاتف بدقتها الكاملة ولا ترسل صورة مصغّرة أو لقطة شاشة');}
+  else if(mx<SCQ.resWarn)warn.push('دقة الصورة متوسطة');
+  if(m.uneven>SCQ.uneven)warn.push('ظل على جزء من الورقة');
+  return {lvl:bad.length?'bad':(warn.length?'warn':'ok'),bad,warn,tips,m:{ratio:+m.ratio.toFixed(2),p95:m.p95,w:m.w,h:m.h}};
+}
+function scanQMsgs(q){return q?[].concat(q.bad||[],q.warn||[]):[];}
 const SC={link:null,imgs:[],vals:{},uns:{},rowU:{},nw:[],busy:false,done:false,max:2000};
 function scanBoot(){
   $('loading-overlay').classList.add('hidden');
@@ -5355,7 +5421,7 @@ function scanMain(){
   `<div class="sc-card" id="sc-c1">
     <div class="sc-step">${R?'① صوّر قائمة التلاميذ':'① صوّر الكشف الورقي'}</div>
     <div class="sc-tip">${R?'صوّر قائمة أسماء التلاميذ (يفضّل أن يظهر رقم النداء بجانب كل اسم). يُسجَّل في القسم الاسم الجديد فقط، ولا يتكرر التلميذ المسجَّل مسبقًا. أقصى عدد 60 تلميذًا في الإرسال الواحد. ':''}ضع الورقة على سطح مستوٍ وتأكد من وضوح الأسماء${R?'':' والدرجات'} وظهور كل الصفحة. إن كان الكشف على أكثر من صفحة أضف صورة لكل صفحة (حتى 4 صور). إن ظهرت الورقة مقلوبة أو جانبية في المعاينة فاضغط ↻ لتدويرها حتى تصير الكتابة أفقية.</div>
-    <div class="sc-btns"><label class="btn btn-green">📷 تصوير<input type="file" accept="image/*" capture="environment" hidden onchange="scanAdd(this)"></label><label class="btn" style="background:#e5e7eb">🖼️ من المعرض<input type="file" accept="image/*" multiple hidden onchange="scanAdd(this)"></label></div>
+    <div class="sc-btns"><button type="button" class="btn btn-green" onclick="scanCam()">📷 تصوير</button><input type="file" id="sc-native" accept="image/*" capture="environment" hidden onchange="scanAdd(this)"><label class="btn" style="background:#e5e7eb">🖼️ من المعرض<input type="file" accept="image/*" multiple hidden onchange="scanAdd(this)"></label></div>
     <div id="sc-thumbs" class="sc-thumbs"></div>
     <button class="btn btn-green btn-full" id="sc-go" onclick="scanRun()" disabled>${R?'🔍 استخراج الأسماء':'🔍 استخراج الدرجات'}</button>
     <div id="sc-msg" class="sc-msg"></div>
@@ -5365,7 +5431,8 @@ function scanMain(){
 function scanMsg(t,bad){const e=$('sc-msg');if(e){e.textContent=t||'';e.style.color=bad?'#b91c1c':'#166534';}}
 function scanThumbs(){
   const e=$('sc-thumbs');if(!e)return;
-  e.innerHTML=SC.imgs.map((m,i)=>`<div class="sc-th"><img src="${m.url}" alt=""><button onclick="scanDel(${i})">✕</button><button class="sc-rot" onclick="scanRot(${i})" title="تدوير">↻</button></div>`).join('');
+  e.innerHTML=SC.imgs.map((m,i)=>`<div class="sc-th${m.q&&m.q.lvl!=='ok'?' sc-thq':''}"><img src="${m.url}" alt=""><button onclick="scanDel(${i})">✕</button><button class="sc-rot" onclick="scanRot(${i})" title="تدوير">↻</button>${m.q&&m.q.lvl!=='ok'?'<span class="sc-q">⚠️</span>':''}</div>`).join('')+
+    SC.imgs.map((m,i)=>scanQMsgs(m.q).length?`<div class="sc-qn">⚠️ الصورة ${i+1}: ${esc(scanQMsgs(m.q).join('، '))}</div>`:'').join('');
   const g=$('sc-go');if(g)g.disabled=!SC.imgs.length||SC.busy;
 }
 function scanDel(i){SC.imgs.splice(i,1);scanThumbs();}
@@ -5377,7 +5444,7 @@ function scanRot(i){
     const c=document.createElement('canvas');c.width=im.height;c.height=im.width;
     const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
     x.translate(c.width/2,c.height/2);x.rotate(Math.PI/2);x.drawImage(im,-im.width/2,-im.height/2);
-    const url=c.toDataURL('image/jpeg',0.82);SC.imgs[i]={url,b64:url.split(',')[1]};scanThumbs();
+    const url=c.toDataURL('image/jpeg',0.82);SC.imgs[i]={url,b64:url.split(',')[1],q:m.q};scanThumbs();
   };
   im.src=m.url;
 }
@@ -5388,16 +5455,105 @@ async function scanCompress(f){
   c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);
   const url=c.toDataURL('image/jpeg',0.82);
-  return {url,b64:url.split(',')[1]};
+  let q={lvl:'ok',bad:[],warn:[],tips:[]};
+  try{const m=scanMetrics(c,1400);m.w=bmp.width;m.h=bmp.height;q=scanJudge(m);}catch(e){}   // فحص الجودة لا يعطّل الرفع أبدًا
+  return {url,b64:url.split(',')[1],q};
+}
+// نافذة تظهر حين تكون الصورة رديئة: إعادة التصوير (الافتراضي) أو استعمالها رغم ذلك
+function scanGate(m){
+  return new Promise(res=>{
+    const d=document.createElement('div');d.id='sc-gate';d.className='sc-gate';
+    d.innerHTML='<div class="sc-gbox"><div class="sc-gt">⚠️ هذه الصورة قد لا تُقرأ جيدًا</div><img src="'+m.url+'" alt="">'+
+      '<ul>'+scanQMsgs(m.q).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>'+
+      (m.q.tips&&m.q.tips.length?'<div class="sc-gtip">💡 '+m.q.tips.map(esc).join('<br>💡 ')+'</div>':'')+
+      '<div class="sc-gb"><button class="btn btn-green" id="sc-g-re">📷 أعد التصوير</button><button class="btn" style="background:#e5e7eb" id="sc-g-use">استعمالها رغم ذلك</button></div></div>';
+    document.body.appendChild(d);
+    const done=v=>{d.remove();res(v);};
+    d.querySelector('#sc-g-re').onclick=()=>done('retake');
+    d.querySelector('#sc-g-use').onclick=()=>done('use');
+  });
+}
+async function scanAddFiles(fs){
+  for(const f of fs){
+    if(SC.imgs.length>=4){scanMsg('الحد الأقصى 4 صور',true);break;}
+    try{
+      scanMsg('⏳ جارٍ تجهيز الصورة…');
+      const m=await scanCompress(f);scanMsg('');
+      if(m.q&&m.q.lvl==='bad'){const a=await scanGate(m);if(a==='retake'){scanMsg('📷 أعد تصوير الورقة بعد تحسين الإضاءة وتثبيت الهاتف.',true);continue;}}
+      SC.imgs.push(m);
+    }catch(e){scanMsg('⚠️ تعذّر فتح هذه الصورة، جرّب صورة أخرى',true);}
+    scanThumbs();
+  }
 }
 async function scanAdd(inp){
   const fs=[...(inp.files||[])];inp.value='';
-  for(const f of fs){
-    if(SC.imgs.length>=4){scanMsg('الحد الأقصى 4 صور',true);break;}
-    try{scanMsg('⏳ جارٍ تجهيز الصورة…');SC.imgs.push(await scanCompress(f));scanMsg('');}
-    catch(e){scanMsg('⚠️ تعذّر فتح هذه الصورة، جرّب صورة أخرى',true);}
-    scanThumbs();
-  }
+  await scanAddFiles(fs);
+}
+// ===== كاميرا داخل الصفحة: إطار إرشادي + مؤشر حيّ لوضوح الصورة والإضاءة. إن لم تتوفر ترجع إلى كاميرا الهاتف العادية =====
+const CAM={stream:null,timer:null,rejects:0,added:0,busy:false};
+function scanCamStop(){
+  try{clearInterval(CAM.timer);}catch(e){}CAM.timer=null;
+  try{if(CAM.stream)CAM.stream.getTracks().forEach(t=>t.stop());}catch(e){}CAM.stream=null;
+  const o=$('sc-cam');if(o)o.remove();
+}
+function scanCamNative(){const i=$('sc-native');if(i)i.click();}
+async function scanCam(){
+  if(SC.busy)return;
+  if(SC.imgs.length>=4){scanMsg('الحد الأقصى 4 صور',true);return;}
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){scanCamNative();return;}
+  let st;
+  try{
+    st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:4096},height:{ideal:2160}}});
+  }catch(e){scanMsg('تعذّر فتح الكاميرا داخل الصفحة، تُفتح كاميرا الهاتف العادية.',true);scanCamNative();return;}
+  CAM.stream=st;CAM.rejects=0;CAM.added=0;CAM.busy=false;
+  const o=document.createElement('div');o.id='sc-cam';o.className='sc-cam';
+  o.innerHTML='<video id="sc-vid" playsinline muted autoplay></video><div class="sc-frame"><i></i><i></i><i></i><i></i></div>'+
+    '<div class="sc-ctop">ضع الورقة كاملة داخل الإطار وصوّرها من الأعلى<br><span class="sc-cst" id="sc-cst">⏳ جارٍ تجهيز الكاميرا…</span></div>'+
+    '<div class="sc-cn" id="sc-cn"></div>'+
+    '<div class="sc-cbar"><button type="button" id="sc-ctorch" style="display:none" onclick="scanCamTorch()">🔦</button><button type="button" class="sc-shot" id="sc-shot" onclick="scanCamShot()" aria-label="التقاط">●</button><button type="button" class="sc-done" id="sc-cdone" onclick="scanCamStop()">✔ تم</button></div>';
+  document.body.appendChild(o);
+  const v=$('sc-vid');v.srcObject=st;
+  try{await v.play();}catch(e){}
+  try{
+    const tr=st.getVideoTracks()[0],cp=(tr.getCapabilities&&tr.getCapabilities())||{};
+    if(cp.torch)$('sc-ctorch').style.display='';
+    if(cp.focusMode&&cp.focusMode.includes&&cp.focusMode.includes('continuous'))tr.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
+  }catch(e){}
+  CAM.timer=setInterval(scanCamTick,500);
+}
+let _camTorch=false;
+function scanCamTorch(){
+  try{const tr=CAM.stream.getVideoTracks()[0];_camTorch=!_camTorch;tr.applyConstraints({advanced:[{torch:_camTorch}]}).catch(()=>{});$('sc-ctorch').style.background=_camTorch?'#f59e0b':'#374151';}catch(e){}
+}
+// مؤشر حيّ: نحلّل مربعًا من وسط الإطار بدقته الأصلية (الحدّة تُقاس بدقة الكاميرا نفسها)
+function scanCamTick(){
+  const v=$('sc-vid'),el=$('sc-cst');if(!v||!el||v.readyState<2||!v.videoWidth)return;
+  try{
+    const cw=Math.min(640,v.videoWidth),ch=Math.min(480,v.videoHeight),c=document.createElement('canvas');c.width=cw;c.height=ch;
+    c.getContext('2d').drawImage(v,(v.videoWidth-cw)/2,(v.videoHeight-ch)/2,cw,ch,0,0,cw,ch);
+    const m=scanMetrics(c,640);let t,k;
+    if(m.p95<SCQ.darkBad){t='🌑 مظلمة: شغّل الفلاش أو اقترب من الضوء';k='r';}
+    else if(m.ratio<2){t='✋ ثبّت الهاتف وانتظر الوضوح';k='r';}
+    else if(m.p95<SCQ.darkWarn){t='💡 الإضاءة ضعيفة';k='y';}
+    else if(m.ratio<3){t='👌 تقريبًا، ثبّت قليلًا';k='y';}
+    else{t='✅ الصورة واضحة، صوّر الآن';k='g';}
+    el.textContent=t;el.className='sc-cst '+k;
+  }catch(e){}
+}
+async function scanCamShot(){
+  if(CAM.busy)return;
+  const v=$('sc-vid');if(!v||!v.videoWidth)return;
+  if(SC.imgs.length>=4){$('sc-cn').textContent='الحد الأقصى 4 صور';return;}
+  CAM.busy=true;const cn=$('sc-cn');cn.textContent='⏳ جارٍ المعالجة…';
+  try{
+    const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92));
+    const m=await scanCompress(blob);
+    if(m.q.lvl==='bad'&&CAM.rejects<2){CAM.rejects++;cn.textContent='⚠️ '+m.q.bad.join('، ')+' — أعد الالتقاط';}
+    else{CAM.rejects=0;SC.imgs.push(m);CAM.added++;scanThumbs();cn.textContent='✅ حُفظت الصورة '+SC.imgs.length+(m.q.lvl==='warn'?' (مع تنبيه: '+m.q.warn.join('، ')+')':'')+' — صوّر الصفحة التالية أو اضغط «تم»';
+      if(SC.imgs.length>=4)scanCamStop();}
+  }catch(e){cn.textContent='⚠️ تعذّر الالتقاط، أعد المحاولة';}
+  CAM.busy=false;
 }
 async function scanRun(){
   if(SC.busy||!SC.imgs.length)return;
