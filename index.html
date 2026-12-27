@@ -115,6 +115,9 @@ td.r{text-align:right;font-weight:600}
 tr:nth-child(even) td{background:#f9fffe}
 .gi{width:46px;border:1.5px solid #d1fae5;border-radius:7px;padding:4px;font-family:Arial,Tahoma,sans-serif;font-size:12px;background:#f0fdf4;text-align:center;outline:none}
 .gi:focus{border-color:var(--ga);background:white}
+.gi.over,.gv-in.over{border-color:#dc2626!important;background:#fee2e2!important;color:#991b1b;font-weight:800}
+.dom-t.over,.dom-sum.over{color:#dc2626;font-weight:800;background:#fee2e2}
+#gr-over{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:8px 12px;margin-bottom:8px;font-size:12px;line-height:1.9}
 .gg{color:#006233;font-weight:800}.gok{color:var(--blue);font-weight:700}
 .gw{color:var(--orange);font-weight:700}.gf{color:var(--red);font-weight:700}
 .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700}
@@ -697,6 +700,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div id="grd-exd"></div>
     <div class="ctabs" id="gr-ctabs"></div>
     <div class="gv-seg" id="gv-seg"><button type="button" data-m="table" onclick="gvSet('table')">📊 الجدول</button><button type="button" data-m="sub" onclick="gvSet('sub')">📚 بالمادة</button><button type="button" data-m="stu" onclick="gvSet('stu')">👤 بالتلميذ</button></div>
+    <div id="gr-over" style="display:none"></div>
     <div class="tbl-wrap" id="grades-wrap"></div>
   </div>
 </div>
@@ -1268,6 +1272,7 @@ function restoreDirty(){
 }
 function hasDirty(d){return d.admin||d.year||Object.keys(d.g).length>0||Object.keys(d.att).length>0||Object.keys(d.login).length>0||Object.keys(d.stu).length>0;}
 // قائمة قصيرة لتنبيهات التجاوز: «الاسم (المادة 25 ← 20)» حتى 8 ثم «و N آخرين»
+function isOver(v,mx){if(v===undefined||v===null||v==='')return false;const n=parseFloat(v);return !isNaN(n)&&(n>mx||n<0);}
 function overList(a,f){const n=8;return a.slice(0,n).map(f).join('، ')+(a.length>n?' و'+(a.length-n)+' آخرين':'');}
 function markG(id,ex,key,val){const a=dirty.g[id]||(dirty.g[id]={});const b=a[ex]||(a[ex]={});b[key]=val;}
 
@@ -2225,7 +2230,7 @@ function gimpPlan(text){
       const c=r[i];if(c===undefined||c===''||c==='-')return;
       const v=giNum(c);
       if(v===null){if(!/^(غ|غائب|غائبة|abs|abs\.|absent)$/i.test(c))R.badVals++;return;}
-      const t=map[i],mx=getCoeff(t.sub,curGC);if(v>mx){R.clip++;R.clipL.push({n:String((st&&st.name)||(nw&&nw.name)||''),s:t.sub+(t.dom?'›'+t.dom:''),v:v,m:mx});}
+      const t=map[i],mx=getCoeff(t.sub,curGC);if(v>mx){R.clip++;R.clipL.push({n:String((st&&st.name)||(nw&&nw.name)||''),s:t.sub+(t.dom?'›'+t.dom:''),v:v,m:mx});}   // تُدوَّن كما هي وتظهر حمراء
       if(nw){const k2=t.sub+'|'+(t.dom||'');if(nw.seen[k2]!==undefined)nw.items[nw.seen[k2]].val=v;else{nw.seen[k2]=nw.items.length;nw.items.push({sub:t.sub,dom:t.dom||'',val:v});}return;}
       const key=st.id+'|'+t.sub+'|'+(t.dom||'');
       if(seen[key]!==undefined)R.items[seen[key]].val=v;else{seen[key]=R.items.length;R.items.push({id:st.id,sub:t.sub,dom:t.dom||'',val:v});}
@@ -2553,7 +2558,7 @@ function gimpPreview(){
   if(R.dupSame)h+='<div style="color:#555">ℹ️ '+R.dupSame+' سطرًا مكررًا بلا تعارض في الدرجات دُمج مع نظيره.</div>';
   if(R.unmatched.length)h+='<div style="color:#b45309">⚠️ لم يُطابَق في هذا القسم ('+R.unmatched.length+'): '+R.unmatched.slice(0,6).map(esc).join('، ')+(R.unmatched.length>6?'…':'')+' — تُتجاهل أسطرهم.</div>';
   if(R.unknown.length)h+='<div style="color:#b45309">⚠️ أعمدة غير معروفة تُتجاهل: '+R.unknown.slice(0,5).map(esc).join('، ')+'</div>';
-  if(R.clip)h+='<div style="color:#b45309">⚠️ '+R.clip+' درجة أكبر من درجة المادة القصوى، ستُخفَّض إليها: '+overList(R.clipL,x=>esc(x.n)+' ('+esc(x.s)+' '+x.v+' ← '+x.m+')')+'</div>';
+  if(R.clip)h+='<div style="color:#b45309">⚠️ '+R.clip+' درجة أكبر من درجة المادة القصوى ستُدوَّن كما هي (لا تُخفَّض تلقائيًا) وتظهر حمراء حتى تصحّحها: '+overList(R.clipL,x=>esc(x.n)+' ('+esc(x.s)+' '+x.v+' > '+x.m+')')+'</div>';
   if(R.badVals)h+='<div style="color:#b45309">⚠️ '+R.badVals+' خانة ليست رقمًا وستُتجاهل.</div>';
   if(R.dupNames)h+='<div style="color:#b45309">⚠️ '+R.dupNames+' سطرًا باسم مشترك بين أكثر من تلميذ طُوبقت بترتيبها في القسم (الأول مع الأول…). أضف عمود «رقم النداء» لضمان الدقة، وراجع الجدول بعد التطبيق.</div>';
   if(R.skipAbs)h+='<div style="color:#555">ℹ️ '+R.skipAbs+' تلميذ مسجّل غائبًا عن هذا الامتحان فتُتجاهل درجاتهم.</div>';
@@ -2581,7 +2586,7 @@ function gimpApply(){
     if(it.dom){if(setD(it.id,curEx,it.sub,it.dom,it.val)!==false)n++;}
     else{setG(it.id,curEx,it.sub,it.val);n++;}
   });
-  sv(added>0);closeModal('modal-gimp');if(added)mkAllCtabs();renderGrades();showToast('✅ طُبّقت '+n+' درجة'+(added?' (وأُضيف '+added+' تلميذًا جديدًا)':''));
+  sv(added>0);closeModal('modal-gimp');if(added)mkAllCtabs();renderGrades();showToast('✅ طُبّقت '+n+' درجة'+(added?' (وأُضيف '+added+' تلميذًا جديدًا)':'')+(R.clip?' — منها '+R.clip+' أكبر من القصوى (حمراء)':''),R.clip?6000:undefined);
 }
 async function bulkFile(inp){
   try{const t=await readTableFile(inp.files[0]);$('bulk-text').value=t;bulkPreview();}
@@ -2920,11 +2925,14 @@ function setG(id,ex,sub,val,el){
   const num=parseFloat(val);
   const old=S.grades[id][ex][sub];
   if(val===''||val===null||isNaN(num)){
+    if(el){el.classList.remove('over');el.removeAttribute('title');}
     delete S.grades[id][ex][sub];markG(id,ex,sub,null);logGrade(stu,ex,sub,old,'');
   }else{
-    const v=Math.min(max,Math.max(0,num));
-    if(num>max){showToast('⚠️ '+stu.name+': درجة «'+sub+'» '+num+' أكبر من القصوى '+max+' — خُفِّضت إلى '+max,5000);if(el)el.value=v;}
-    S.grades[id][ex][sub]=v;markG(id,ex,sub,v);logGrade(stu,ex,sub,old,v);
+    // لا تُغيَّر الدرجة تلقائيًا: تُدوَّن كما كُتبت، وإن كانت أكبر من القصوى (أو سالبة) تبقى الخانة حمراء مع تنبيه باسم التلميذ حتى تُصحَّح
+    const bad=num>max||num<0;
+    if(bad)showToast('⚠️ '+stu.name+': درجة «'+sub+'» '+num+(num<0?' سالبة':' أكبر من القصوى '+max)+' — دُوِّنت كما هي وتبقى حمراء حتى تصحّحها',5000);
+    if(el){el.classList.toggle('over',bad);if(bad)el.title=num<0?'درجة سالبة':'أكبر من القصوى '+max;else el.removeAttribute('title');}
+    S.grades[id][ex][sub]=num;markG(id,ex,sub,num);logGrade(stu,ex,sub,old,num);
   }
 }
 // درجة مجال من مادة مركّبة: تُحفظ بمفتاح «المادة›المجال» ويُحدَّث مجموع المادة تلقائيًا (لا يتجاوز درجتها)
@@ -2950,13 +2958,13 @@ function setD(id,ex,sub,dom,val){
   else{
     const others=dms.reduce((a,d)=>d===dom?a:a+(parseFloat(g[domKey(sub,d)])||0),0);
     const room=Math.max(0,Math.round((max-others)*100)/100);
-    const v=Math.max(0,Math.min(num,room));
-    if(num>room)showToast('⚠️ '+stu.name+': مجموع «'+sub+'» لا يتجاوز '+max+' — المتاح لهذا المجال '+room,5000);
+    if(num>room||num<0)showToast('⚠️ '+stu.name+': '+(num<0?'درجة سالبة':'مجموع «'+sub+'» أكبر من '+max+' (المتاح لهذا المجال '+room+')')+' — دُوِّنت كما هي وتبقى حمراء حتى تصحّحها',5000);   // لا تُغيَّر الدرجة تلقائيًا
+    const v=num;
     g[k]=v;markG(id,ex,k,v);logGrade(stu,ex,k,oldD,v);
   }
   let any=false,sum=0;dms.forEach(d=>{const x=g[domKey(sub,d)];if(x!==undefined){any=true;sum+=parseFloat(x)||0;}});
   const oldT=g[sub];
-  if(any){const t=Math.min(max,Math.round(sum*100)/100);g[sub]=t;markG(id,ex,sub,t);logGrade(stu,ex,sub,oldT,t);}
+  if(any){const t=Math.round(sum*100)/100;g[sub]=t;markG(id,ex,sub,t);logGrade(stu,ex,sub,oldT,t);}
   else if(oldT!==undefined){delete g[sub];markG(id,ex,sub,null);logGrade(stu,ex,sub,oldT,'');}
   return true;
 }
@@ -3014,6 +3022,16 @@ function toggleExamClosed(){
   dirty.admin=true;sv(true);
   renderGrades();
 }
+// تنبيه دائم أعلى جدول الدرجات: التلاميذ الذين لديهم درجة أكبر من القصوى (تبقى حمراء حتى تُصحَّح)
+function grOver(){
+  const el=document.getElementById('gr-over');if(!el)return;
+  const a=[];
+  getStuByClass(curGC).forEach(st=>{if(isExAbs(st.id,curEx))return;const g=(((S.grades||{})[st.id]||{})[curEx])||{};
+    getSubs(curGC).forEach(sb=>{const v=g[sb.name],mx=sb.coeff[levOf(curGC)];if(isOver(v,mx))a.push({n:st.name,s:sb.name,v:v,m:mx});});});
+  if(!a.length){el.style.display='none';el.innerHTML='';return;}
+  el.style.display='';
+  el.innerHTML='⚠️ <b>'+a.length+'</b> درجة خارج المسموح في هذا الامتحان (تبقى حمراء حتى تصحّحها): '+overList(a,x=>'<b>'+esc(x.n)+'</b> ('+esc(x.s)+' '+esc(x.v)+(parseFloat(x.v)<0?' سالبة':' > '+x.m)+')');
+}
 function renderGrades(){
   const wrap=document.getElementById('grades-wrap');
   const cb=document.getElementById('btn-close-exam');
@@ -3029,7 +3047,7 @@ function renderGrades(){
   const sm=document.getElementById('btn-smax');if(sm)sm.style.display=(role==='admin'&&!viewingYear)?'':'none';
   const stus=getStuByClass(curGC);
   const subs=getSubs(curGC);
-  gvSegUi();
+  gvSegUi();try{grOver();}catch(e){}
   const alt=(GV.mode==='sub'||GV.mode==='stu')&&stus.length&&subs.length;
   wrap.classList.toggle('gv-on',!!alt);
   if(!stus.length){wrap.innerHTML='<div class="empty">لا يوجد طلاب</div>';return;}
@@ -3087,15 +3105,15 @@ function gvCell(stu,s){
   if(!abs&&dm&&dm.some(d=>g[domKey(s.name,d)]!==undefined))
     return '<span class="gv-ro" title="تُعدَّل مجالاتها من الجدول">'+(g[s.name]!==undefined?esc(g[s.name]):'—')+'</span>';
   const v=gvVal(stu.id,s.name);
-  return '<input class="gv-in" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="—" data-max="'+mx+'" data-id="'+stu.id+'" data-sub="'+esc(s.name)+'" value="'+((!abs&&v!==undefined)?esc(v):'')+'" '+((gvCan()&&!abs)?'':'disabled')+' onchange="gvSetVal(this)" onkeydown="gvKey(event,this)">';
+  return '<input class="gv-in'+((!abs&&isOver(v,mx))?' over':'')+'" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="—" data-max="'+mx+'" data-id="'+stu.id+'" data-sub="'+esc(s.name)+'" value="'+((!abs&&v!==undefined)?esc(v):'')+'" '+((gvCan()&&!abs)?'':'disabled')+' onchange="gvSetVal(this)" onkeydown="gvKey(event,this)">';
 }
 function gvSetVal(el){
   const id=parseInt(el.dataset.id),sub=el.dataset.sub,raw=String(el.value).trim();
   let val=raw;
   if(raw!==''){const n=giNum(raw);if(n===null){showToast('⚠️ اكتب رقمًا فقط (مثل 15 أو 9.5)');const o=gvVal(id,sub);el.value=(o===undefined)?'':o;return;}val=String(n);}   // يقبل الأرقام العربية والفاصلة
-  setG(id,curEx,sub,val);
+  setG(id,curEx,sub,val,el);
   const v=gvVal(id,sub);el.value=(v===undefined)?'':v;
-  sv();gvInfo(id);
+  sv();gvInfo(id);try{grOver();}catch(e){}
 }
 function gvKey(e,el){
   if(e.key!=='Enter')return;
@@ -3176,16 +3194,16 @@ function gradeRowHtml(stu){
   const abs=isExAbs(stu.id,curEx),can=canGrade(curGC)&&!examIsClosed(curEx);
   const inputs=subs.map((s,si)=>{
     const dm=SUB_DOMS[s.name];
-    if(!dm)return`<td><input class="gi" type="number" min="0" max="${s.coeff[levOf(curGC)]}" step="0.5"
+    if(!dm)return`<td><input class="gi${isOver(g[s.name],s.coeff[levOf(curGC)])?' over':''}" type="number" min="0" max="${s.coeff[levOf(curGC)]}" step="0.5"
     value="${(!abs&&g[s.name]!==undefined)?g[s.name]:''}"
     ${(can&&!abs)?'':'disabled'} onchange="setG(${stu.id},${curEx},'${s.name}',this.value,this);liveUpdate(${stu.id})"></td>`;
     const tg=abs?{}:g;
-    if(s.name===curDomSub)return dm.map(d=>{const v=g[domKey(s.name,d)];return`<td class="dom-c"><input class="gi" type="number" min="0" max="${s.coeff[levOf(curGC)]}" step="0.5"
-      value="${(!abs&&v!==undefined)?v:''}" ${(can&&!abs)?'':'disabled'} onchange="domIn(this,${stu.id},'${s.name}','${d}')"></td>`;}).join('')+`<td class="dom-t" id="ds-${stu.id}-${si}">${domTotHtml(tg,s,true)}</td>`;
+    if(s.name===curDomSub)return dm.map(d=>{const v=g[domKey(s.name,d)];return`<td class="dom-c"><input class="gi${isOver(v,s.coeff[levOf(curGC)])?' over':''}" type="number" min="0" max="${s.coeff[levOf(curGC)]}" step="0.5"
+      value="${(!abs&&v!==undefined)?v:''}" ${(can&&!abs)?'':'disabled'} onchange="domIn(this,${stu.id},'${s.name}','${d}')"></td>`;}).join('')+`<td class="dom-t${isOver(tg[s.name],s.coeff[levOf(curGC)])?' over':''}" id="ds-${stu.id}-${si}">${domTotHtml(tg,s,true)}</td>`;
     // لا مجالات مدوَّنة لهذا التلميذ: خانة إدخال مباشر لمجموع المادة (العميل يرسل المجموع بلا مجالات)
-    if(!dm.some(d=>tg[domKey(s.name,d)]!==undefined))return`<td class="dom-in"><input class="gi" type="number" min="0" max="${s.coeff[levOf(curGC)]}" step="0.5"
+    if(!dm.some(d=>tg[domKey(s.name,d)]!==undefined))return`<td class="dom-in"><input class="gi${isOver(g[s.name],s.coeff[levOf(curGC)])?' over':''}" type="number" min="0" max="${s.coeff[levOf(curGC)]}" step="0.5"
       value="${(!abs&&g[s.name]!==undefined)?g[s.name]:''}" ${(can&&!abs)?'':'disabled'} onchange="setG(${stu.id},${curEx},'${s.name}',this.value,this);liveUpdate(${stu.id})"></td>`;
-    return`<td class="dom-sum" id="ds-${stu.id}-${si}" onclick="domToggle('${s.name}')">${domTotHtml(tg,s,false)}</td>`;
+    return`<td class="dom-sum${isOver(tg[s.name],s.coeff[levOf(curGC)])?' over':''}" id="ds-${stu.id}-${si}" onclick="domToggle('${s.name}')">${domTotHtml(tg,s,false)}</td>`;
   }).join('');
   const tot=abs?`<span class="abs-chip">${wAbs(stu)}</span>`:calcTotal(stu.id,curEx,curGC);
   const avg=abs?'—':calcAvg(stu.id,curEx,curGC);
@@ -3223,11 +3241,12 @@ function liveUpdate(id){
   if(te)te.textContent=tot;
   if(ae){ae.textContent=avg;ae.className='avg-cell '+grCls(avg);}
   const gg=((((S.grades||{})[id]||{})[curEx])||{});
-  getSubs(curGC).forEach((sb,si)=>{if(!SUB_DOMS[sb.name]||sb.name!==curDomSub)return;const c=document.getElementById('ds-'+id+'-'+si);if(c)c.innerHTML=domTotHtml(gg,sb,sb.name===curDomSub);});
+  getSubs(curGC).forEach((sb,si)=>{if(!SUB_DOMS[sb.name]||sb.name!==curDomSub)return;const c=document.getElementById('ds-'+id+'-'+si);if(c){c.innerHTML=domTotHtml(gg,sb,sb.name===curDomSub);c.classList.toggle('over',isOver(gg[sb.name],getCoeff(sb.name,curGC)));}});
   if(curEx===3){
     const ye=document.getElementById('yr-'+id);
     if(ye){const yr=calcYearAvg(id,curGC);ye.textContent=yr;ye.className='avg-cell '+grCls(yr);}
   }
+  try{grOver();}catch(e){}
   
 }
 
@@ -3301,7 +3320,7 @@ const BUL_CSS=`
 .bul.kp .kp-no{position:absolute;left:0;right:0;bottom:3mm;text-align:center;font-size:13px;font-weight:800;direction:rtl}
 .bul.kp .bul-wrap{flex:none}
 @media print{.bul.kp.kfull .bul-wrap{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}.bul.kp.kfull table.bul-cls{height:100%}.bul.kp.kfull table.bul-cls tbody tr{height:auto}}
-.bul.kp .bul-sign{margin-top:auto;padding-top:8px;min-height:0}
+.bul.kp .bul-sign{margin-top:10px;padding-top:8px;min-height:0}   /* اسما المعلم والمدير يلتصقان بنهاية الجدول بدل أسفل الورقة */
 .bul.kp table.bul-cls{min-width:0}
 .bul.kp table.bul-cls thead tr{height:150px}
 .bul.kp table.bul-cls tbody tr{height:7.2mm}
@@ -5636,12 +5655,15 @@ function glNewCommit(L,rows,mergeDup){
     logEvent({k:'__add',s:rec.id,n:rec.name,c:ci});
   });
   const oc=curGC;curGC=ci;
+  const overL=[];
   if(!examIsClosed(ex))ids.forEach(([id,r])=>(L.subs||[]).forEach(sb=>{const v=Number(r.g[sb.n]);if(r.g[sb.n]!==undefined&&r.g[sb.n]!==null&&isFinite(v)&&v>=0){
     const before=(((S.grades||{})[id]||{})[ex]||{})[sb.n];
+    if(v>getCoeff(sb.n,ci))overL.push({n:String(((S.students||[]).find(x=>x.id===id)||{}).name||r.n||''),s:sb.n,v:v,m:getCoeff(sb.n,ci)});   // أكبر من القصوى: تُدوَّن كما وصلت وتظهر حمراء
     setG(id,ex,sb.n,String(v));gn++;
     if(addIds.indexOf(id)<0)prev.push({id,ex,sub:sb.n,old:before===undefined?null:before});   // درجات تلميذ موجود تغيّرت: نحفظ القيمة السابقة للتراجع
   }}));
   curGC=oc;
+  if(overL.length)setTimeout(()=>showToast('⚠️ '+overL.length+' درجة أكبر من القصوى دُوِّنت كما وصلت وتظهر حمراء حتى تصحّحها: '+overList(overL,x=>x.n+' ('+x.s+' '+x.v+' > '+x.m+')'),9000),600);
   if(added||prev.length)undoScanPut({t:Date.now(),l:L.cl||S.classes[ci]||'',ci,ex,kind:(L.subs||[]).length?'g':'r',add:addIds,prev,gn});
   sv(true);mkAllCtabs();setTimeout(()=>{try{renderStuTable();renderGrades();}catch(e){}},50);
   return {added,merged:ids.length-added,gn};
