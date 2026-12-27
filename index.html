@@ -99,6 +99,8 @@ label{font-size:11px;font-weight:700;color:var(--gd);margin-bottom:3px;display:b
 .ctabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .ctab{padding:7px 13px;border-radius:20px;border:2px solid var(--gl);font-family:Arial,Tahoma,sans-serif;font-size:12px;font-weight:700;cursor:pointer;background:white;color:var(--gm);transition:all .2s}
 .ctab.active{background:var(--gm);color:white;border-color:var(--gm)}
+.ctab-sch{flex:0 0 100%;font-size:11px;font-weight:800;color:var(--gd);border-right:3px solid var(--gm);padding:1px 8px;margin-top:4px}
+.sch-sel{margin-top:4px;font-family:inherit;font-size:11px;font-weight:700;max-width:100%;border:1.5px solid var(--gl);border-radius:8px;padding:2px 4px;background:#fff;color:var(--gd)}
 
 .etabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
 .etab{padding:7px 14px;border-radius:20px;border:2px solid #e5e7eb;font-family:Arial,Tahoma,sans-serif;font-size:12px;font-weight:700;cursor:pointer;background:white;color:var(--gray);transition:all .2s}
@@ -579,7 +581,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     </div>
   </div>
   <div class="gov-side">
-    <div class="gov-site"><div class="gs1" id="hdr-school"></div><div class="gs2" id="b-sub"></div></div>
+    <div class="gov-site"><div class="gs1" id="hdr-school"></div><div class="gs2" id="b-sub"></div><select id="sch-sel" class="sch-sel" style="display:none" onchange="schPick(this.value)" aria-label="المدرسة"></select></div>
     <div class="gov-stats">
       <div class="hst"><div class="hsn" id="h-total">0</div><div class="hsl">تلميذ</div></div>
       <div class="hst"><div class="hsn" id="h-male">0</div><div class="hsl">ذكور</div></div>
@@ -1168,8 +1170,27 @@ function levOf(ci){
   return Number.isInteger(v)&&v>=0&&v<NLEV?v:NLEV-1;
 }
 // ترتيب الأقسام في العرض: بحسب السنة الدراسية ثم بترتيب الإنشاء (الأولى، الأولى (ب)، الثانية، …). أرقام الأقسام الداخلية لا تتغيّر أبدًا، فلا يمس هذا بيانات أحد.
-function clsOrder(){return (S.classes||[]).map((c,i)=>i).sort((a,b)=>levOf(a)-levOf(b)||a-b);}
-function clsMap(fn){return clsOrder().map(i=>fn(S.classes[i],i));}
+// ---- مدارس العميل: قد تكون أقسامه في أكثر من مدرسة؛ نجمعها بحسب المدرسة ولا نخلطها ----
+function schKey(n){return String(n||'').replace(/[\u064B-\u065F\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();}
+function schName(ci){return String(((S.clsSchool||{})[ci])||S.school||'').trim();}
+function schKeyOf(ci){return schKey(schName(ci));}
+function schList(){   // المدارس المميَّزة: الأساسية أولًا ثم بترتيب ظهورها بين الأقسام
+  const out=[],seen={};
+  const add=n=>{const k=schKey(n);if(!seen[k]){seen[k]=1;out.push({k:k,n:String(n||'').trim()||'المدرسة'});}};
+  add(S.school);(S.classes||[]).forEach((c,i)=>add(schName(i)));
+  return out;
+}
+function multiSch(){return schList().length>1;}
+let SCH_SEL='';try{SCH_SEL=sessionStorage.getItem('mr_sch_sel')||'';}catch(e){}
+function schSel(){return (SCH_SEL&&multiSch()&&schList().some(x=>x.k===SCH_SEL))?SCH_SEL:'';}   // المدرسة المعروضة وحدها ('' = كل المدارس)
+function clsLbl(i){return String((S.classes||[])[i]||('القسم '+(i+1)))+(multiSch()?' — '+schName(i):'');}
+function clsOrder(){
+  const idx=(S.classes||[]).map((c,i)=>i);
+  if(!multiSch())return idx.sort((a,b)=>levOf(a)-levOf(b)||a-b);
+  const gi={};schList().forEach((x,k)=>{gi[x.k]=k;});
+  return idx.sort((a,b)=>gi[schKeyOf(a)]-gi[schKeyOf(b)]||levOf(a)-levOf(b)||a-b);
+}
+function clsMap(fn){return clsOrder().map(i=>fn(clsLbl(i),i));}
 const SCH_DAYS=((CFG.schedule||{}).workDays||[0,1,2,3,4]).slice(),SCH_FROM=(CFG.schedule||{}).from||'08:00',SCH_TO=(CFG.schedule||{}).to||'13:00';
 function applyBranding(){
   const set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t||'';};
@@ -1816,6 +1837,7 @@ function renderSetup(){
     </div>`;
   h+=`<div class="fr" style="margin-top:10px;align-items:flex-end;border-top:1px dashed #d1d5db;padding-top:8px">
       <div class="fg"><label>➕ إضافة قسم جديد (مثل شعبة ثانية لنفس السنة) — يتبع منهج:</label><select id="xc-lev">${S.classes.slice(0,NLEV).map((c,i)=>`<option value="${i}">${esc(c)}</option>`).join('')}</select></div>
+      <div class="fg"><label>في مدرسة (اختياري):</label><input id="xc-sch" list="sch-dl2" placeholder="${esc(S.school||'المدرسة الأساسية')}"><datalist id="sch-dl2">${schList().map(x=>'<option value="'+esc(x.n)+'">').join('')}</datalist></div>
       <button class="btn btn-sm btn-green" style="margin-bottom:6px" onclick="addExtraClass()">➕ إضافة</button>
     </div>`;
   {
@@ -1824,8 +1846,8 @@ function renderSetup(){
     try{const m=soloMe();if(m&&(m.classIdxs||[]).length)vis=vis.filter(i=>m.classIdxs.includes(i)||(S.clsSchool||{})[i]);}catch(e){}
     const any=vis.some(i=>(S.clsSchool||{})[i]);
     h+=`<details style="margin-top:10px;border-top:1px dashed #d1d5db;padding-top:8px"${any?' open':''}><summary style="cursor:pointer;font-weight:800">🏫 قسم في مدرسة أخرى؟ (اختياري)</summary>
-      <div style="font-size:12px;color:#555;margin:6px 0">إن كان لهذا العميل قسم في مدرسة غير «${esc(S.school||'المدرسة')}» فاكتب اسم تلك المدرسة أمام القسم، فتظهر في ترويسة كشوفه. اتركه فارغًا لبقية الأقسام، ثم اضغط «حفظ الأقسام».</div>`+
-      vis.map(i=>`<div class="fg" style="margin-bottom:6px"><label>${esc(S.classes[i]||('القسم '+(i+1)))}</label><input id="csc-${i}" value="${esc((S.clsSchool||{})[i]||'')}" placeholder="${esc(S.school||'اسم المدرسة')}"></div>`).join('')+`</details>`;
+      <div style="font-size:12px;color:#555;margin:6px 0">إن كان لهذا العميل قسم في مدرسة غير «${esc(S.school||'المدرسة')}» فاكتب اسم تلك المدرسة أمام القسم، فتظهر في ترويسة كشوفه. اتركه فارغًا لبقية الأقسام، ثم اضغط «حفظ الأقسام». تُجمَّع الأقسام في كل القوائم بحسب المدرسة، ويظهر محوّل المدرسة في الترويسة.</div><datalist id="sch-dl">`+schList().map(x=>'<option value="'+esc(x.n)+'">').join('')+`</datalist>`+
+      vis.map(i=>`<div class="fg" style="margin-bottom:6px"><label>${esc(S.classes[i]||('القسم '+(i+1)))}</label><input id="csc-${i}" list="sch-dl" value="${esc((S.clsSchool||{})[i]||'')}" placeholder="${esc(S.school||'اسم المدرسة')}"></div>`).join('')+`</details>`;
   }
   document.getElementById('classes-setup').innerHTML=h;
 }
@@ -1850,8 +1872,10 @@ function addExtraClass(){
   let name='',k=0;do{name=base+' ('+L[k]+')';k++;}while(S.classes.includes(name)&&k<L.length);
   if(!S.lev||typeof S.lev!=='object')S.lev={};
   S.classes.push(name);S.lev[S.classes.length-1]=lv;
+  {const xe=document.getElementById('xc-sch'),xv=xe?xe.value.trim():'';
+   if(xv&&schKey(xv)!==schKey(S.school)){if(!S.clsSchool||typeof S.clsSchool!=='object')S.clsSchool={};const ex=schList().find(q=>q.k===schKey(xv));S.clsSchool[S.classes.length-1]=ex?ex.n:xv;}}   // القسم الجديد في مدرسة أخرى إن اختيرت
   const me=SOLO?soloMe():null;if(me){me.classIdxs=[...new Set([...(me.classIdxs||[]),S.classes.length-1])].sort((a,b)=>a-b);}   // قسم جديد للعميل يظهر له فورًا
-  sv();mkAllCtabs();renderSetup();showToast('✅ أُضيف القسم «'+name+'» — غيّر اسمه إن شئت ثم اضغط حفظ الأقسام');
+  sv();updateHdr();mkAllCtabs();renderSetup();showToast('✅ أُضيف القسم «'+name+'» — غيّر اسمه إن شئت ثم اضغط حفظ الأقسام');
 }
 function delExtraClass(){
   if(!isAdmin||viewingYear)return;
@@ -1881,17 +1905,34 @@ function saveClasses(){
   if(!isAdmin)return;
   for(let i=0;i<S.classes.length;i++){const e=document.getElementById('cls-'+i);if(e)S.classes[i]=e.value.trim()||`القسم ${i+1}`;}
   if(!S.clsSchool||typeof S.clsSchool!=='object')S.clsSchool={};
-  for(let i=0;i<S.classes.length;i++){const e=document.getElementById('csc-'+i);if(!e)continue;const v=e.value.trim();if(v&&v!==String(S.school||'').trim())S.clsSchool[i]=v;else delete S.clsSchool[i];}
-  sv();mkAllCtabs();showToast('✅ تم حفظ الأقسام');
+  const canon={};canon[schKey(S.school)]=String(S.school||'').trim();
+  for(let i=0;i<S.classes.length;i++){const e=document.getElementById('csc-'+i);if(!e)continue;let v=e.value.trim();
+    const k=schKey(v);if(v&&canon[k]!==undefined)v=canon[k];else if(v)canon[k]=v;   // نفس المدرسة بإملاء مختلف قليلًا تُوحَّد
+    if(v&&schKey(v)!==schKey(S.school))S.clsSchool[i]=v;else delete S.clsSchool[i];}
+  sv();updateHdr();mkAllCtabs();showToast('✅ تم حفظ الأقسام');
+}
+function schRenderSel(){
+  const el=document.getElementById('sch-sel');if(!el)return;
+  const L=schList(),on=L.length>1;el.style.display=on?'':'none';if(!on)return;
+  const cur=schSel();
+  el.innerHTML='<option value="">🏫 كل المدارس ('+L.length+')</option>'+L.map(x=>'<option value="'+esc(x.k)+'"'+(x.k===cur?' selected':'')+'>'+esc(x.n)+'</option>').join('');
+}
+function schPick(k){
+  SCH_SEL=k||'';try{if(SCH_SEL)sessionStorage.setItem('mr_sch_sel',SCH_SEL);else sessionStorage.removeItem('mr_sch_sel');}catch(e){}
+  updateHdr();mkAllCtabs();
+  [renderStuTable,renderGrades,renderRanking,fillPrStu,updateStats].forEach(f=>{try{f();}catch(e){}});
 }
 function updateHdr(){
-  if(S.school)document.getElementById('hdr-school').textContent=S.school;
+  try{schRenderSel();}catch(e){}
+  {const sk=schSel(),sn=sk?(schList().find(x=>x.k===sk)||{}).n:'';if(sn)document.getElementById('hdr-school').textContent=sn;else
+  if(S.school)document.getElementById('hdr-school').textContent=S.school;}
   document.getElementById('hdr-region').textContent=S.regLine||'';
   document.getElementById('hdr-dist').textContent=S.distLine||'';
 }
 // عدّادات الترويسة: عدد التلاميذ والذكور والإناث والناجحين (بالمعدل السنوي) في كل الأقسام
 function updateStats(){
-  const L=S.students||[],set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+  let L=S.students||[];const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+  {const sk=schSel();if(sk)L=L.filter(s=>schKeyOf(s.classIdx)===sk);}   // مع اختيار مدرسة: عدّاداتها وحدها
   const gc=genderCounts(L);
   set('h-total',L.length);set('h-male',gc.m);set('h-female',gc.f);
   set('h-pass',L.filter(s=>{const a=parseFloat(calcYearAvg(s.id,s.classIdx));return a>0&&a>=passV(s.classIdx);}).length);
@@ -1899,6 +1940,7 @@ function updateStats(){
 
 // ============ CTABS ============
 function mkAllCtabs(){
+  try{schRenderSel();}catch(e){}
   soloNormCur();
   mk('stu-ctabs',i=>{curSC=i;renderStuTable();},curSC);
   mk('gr-ctabs', i=>{curGC=i;renderGrades();}, curGC);
@@ -1906,16 +1948,20 @@ function mkAllCtabs(){
   mk('pr-ctabs', i=>{curPrC=i;fillPrStu();},curPrC);
 }
 // المعلم الفردي يرى أقسامه التي اختارها فقط
-function visClasses(){const all=clsOrder();if(!SOLO)return all;const m=soloMe();return m?all.filter(i=>(m.classIdxs||[]).includes(i)):all;}
+function visClasses(){let all=clsOrder();{const sk=schSel();if(sk)all=all.filter(i=>schKeyOf(i)===sk);}if(!SOLO)return all;const m=soloMe();return m?all.filter(i=>(m.classIdxs||[]).includes(i)):all;}
 function mk(cid,cb,active){
   const el=document.getElementById(cid),vis=visClasses();
-  el.innerHTML=vis.map(i=>`<button class="ctab ${i===active?'active':''}">${esc(S.classes[i])}</button>`).join('');
+  const grp=multiSch()&&new Set(vis.map(schKeyOf)).size>1;let last=null;
+  el.innerHTML=vis.map(i=>{
+    let h='';if(grp){const k=schKeyOf(i);if(k!==last){h='<span class="ctab-sch">🏫 '+esc(schName(i)||'المدرسة')+'</span>';last=k;}}
+    return h+`<button class="ctab ${i===active?'active':''}">${esc(S.classes[i])}</button>`;
+  }).join('');
   el.querySelectorAll('.ctab').forEach((b,k)=>{
     b.onclick=()=>{el.querySelectorAll('.ctab').forEach(x=>x.classList.remove('active'));b.classList.add('active');cb(vis[k]);};
   });
 }
 function soloNormCur(){
-  if(!SOLO||!soloMe())return;
+  if(!((SOLO&&soloMe())||schSel()))return;
   const v=visClasses();if(!v.length)return;
   const f=x=>v.includes(x)?x:v[0];
   curSC=f(curSC);curGC=f(curGC);curRkC=f(curRkC);curPrC=f(curPrC);
@@ -2682,8 +2728,8 @@ function openMove(id){
   const s=(S.students||[]).find(x=>x.id===id);if(!s||viewingYear)return;
   const t=mvTargets(s);if(!t.length){showToast('⚠️ لا تملك صلاحية نقله إلى قسم آخر');return;}
   mvId=id;
-  $('mv-who').textContent=s.name+' — من «'+S.classes[s.classIdx]+'»';
-  $('mv-class').innerHTML=t.map(i=>'<option value="'+i+'">'+esc(S.classes[i])+'</option>').join('');
+  $('mv-who').textContent=s.name+' — من «'+clsLbl(s.classIdx)+'»';
+  $('mv-class').innerHTML=t.map(i=>'<option value="'+i+'">'+esc(clsLbl(i))+'</option>').join('');
   mvChange();openModal('modal-move');
 }
 function mvChange(){
@@ -2696,6 +2742,7 @@ function mvChange(){
   const diff=SUBS.filter(x=>used[x.name]&&x.coeff[levOf(nc)]!==x.coeff[levOf(s.classIdx)]);
   const gone=diff.filter(x=>!(x.coeff[levOf(nc)]>0));
   let w='ℹ️ تبقى درجاته مسجَّلة وتنتقل معه.';
+  if(schKeyOf(nc)!==schKeyOf(s.classIdx))w+='<br>⚠️ القسم الجديد في مدرسة أخرى: «'+esc(schName(nc))+'» (كان في «'+esc(schName(s.classIdx))+'»).';
   if(diff.length)w+='<br>⚠️ تختلف معاملات: '+diff.map(x=>esc(x.name)+' ('+x.coeff[levOf(s.classIdx)]+' ← '+x.coeff[levOf(nc)]+')').join('، ')+' — راجع درجاتها بعد النقل.';
   if(gone.length)w+='<br>⚠️ مواد لا تُدرَّس في القسم الجديد (لن تظهر درجاتها): '+gone.map(x=>esc(x.name)).join('، ')+'.';
   $('mv-warn').innerHTML=w;
@@ -2735,7 +2782,7 @@ function openBmv(){
   if(viewingYear)return;
   const t=bmvTargets();if(!t.length){showToast('⚠️ النقل بين الأقسام للمدير وحده، ويلزم قسم آخر مسند إليه');return;}
   bmvSel=new Set();
-  $('bm-class').innerHTML=t.map(i=>'<option value="'+i+'">'+esc(S.classes[i])+' ('+getStuByClass(i).length+' تلميذ)</option>').join('');
+  $('bm-class').innerHTML=t.map(i=>'<option value="'+i+'">'+esc(clsLbl(i))+' ('+getStuByClass(i).length+' تلميذ)</option>').join('');
   bmvRender();openModal('modal-bmv');
 }
 function bmvRender(){
@@ -2762,6 +2809,7 @@ function bmvInfo(){
   $('bm-ok').disabled=!n;
   let w='';
   if(n){
+    if(schKeyOf(p.nc)!==schKeyOf(curSC))w+='⚠️ القسم الهدف في مدرسة أخرى: «'+esc(schName(p.nc))+'» (القسم الحالي في «'+esc(schName(curSC))+'»).<br>';
     w+='ℹ️ '+(p.keep?'يحتفظون بأرقامهم الحالية.':'تُعطى لهم أرقام جديدة تبدأ من '+p.start+' (لأن بعض أرقامهم مستعمل في القسم الجديد).');
     const used={};p.sel.forEach(s=>{const g=(S.grades||{})[s.id]||{};[1,2,3].forEach(e=>Object.keys(g[e]||{}).forEach(k=>{if(k.charAt(0)!=='_')used[k]=1;}));});
     const diff=SUBS.filter(x=>used[x.name]&&x.coeff[levOf(p.nc)]!==x.coeff[levOf(curSC)]),gone=diff.filter(x=>!(x.coeff[levOf(p.nc)]>0));
@@ -3388,7 +3436,7 @@ function mgLabel(c1,c2){
   if(!k)return a.join(' ')+' + '+b.join(' ');
   return a.slice(0,k).join(' ')+' ('+(a.slice(k).join(' ')||'—')+' + '+(b.slice(k).join(' ')||'—')+')';
 }
-function mgOpts(){return visClasses().filter(i=>i!==curPrC&&levOf(i)===levOf(curPrC));}
+function mgOpts(){return visClasses().filter(i=>i!==curPrC&&levOf(i)===levOf(curPrC)&&schKeyOf(i)===schKeyOf(curPrC));}   // لا يُضمّ قسمان من مدرستين مختلفتين
 function mgArgs(){
   if(prType!=='class'||curPrEx!==4||prMg.c2===null)return [];
   const c2=prMg.c2;if(!mgOpts().includes(c2))return [];
