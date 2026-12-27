@@ -1,11 +1,11 @@
 // Service worker (v3 / Firebase): يفتح التطبيق دون إنترنت. لا يعترض أي طلب إلى Firebase أبداً.
-const V='school-app-v3-105';
+const V='school-app-v3-106';
 // مكتبات Firebase والخطوط في مخزن مستقل يبقى بين التحديثات (كانت تُحذف مع كل إصدار فتُحمَّل من جديد وتبطئ أول دخول)
 const X='school-app-ext-v1';
 // وثائق المعلم (صفحات مصوَّرة كبيرة): تُحمَّل مرة واحدة وتبقى بين التحديثات ولا تُجلب من جديد
 const D='school-app-docs-v1';
 // صور تُشارَك إلى التطبيق من تطبيق آخر (واتساب مثلًا): تُحفظ هنا مؤقتًا إلى أن تفتحها الصفحة ثم تُمسح
-const SH='school-app-share-v1';
+const SH='school-app-share-v1',SHS='school-app-share-sheet-v1';
 const CORE=['./','index.html','config.js','logo.png','manifest.json','icon-192.png','icon-512.png','icon-maskable-512.png'];
 const CACHE_HOSTS=['www.gstatic.com','fonts.googleapis.com','fonts.gstatic.com','cdnjs.cloudflare.com'];
 const FIXED_HOSTS=['www.gstatic.com','fonts.gstatic.com'];   // ملفات بنسخ محدّدة لا تتغير: تُقدَّم من المخزن دون إعادة جلب
@@ -23,6 +23,14 @@ async function shareIn(req){
   const to=n=>new URL('./index.html?shared='+n,self.registration.scope).href;
   try{
     const fd=await req.formData();
+    const sh=fd.getAll('sheets').filter(f=>f&&typeof f==='object'&&f.size>0&&/\.(xlsx|csv|tsv|txt)$/i.test(f.name||'')||(f&&typeof f==='object'&&f.size>0&&/spreadsheetml|csv|text\/plain|ms-excel/i.test(f.type||'')));
+    if(sh.length){   // ملف جدول مشارك (Excel/CSV): يُحفظ في مخزن مستقل ثم تفتحه الصفحة
+      const cs=await caches.open(SHS);
+      for(const k of await cs.keys())await cs.delete(k);
+      const f0=sh[0];
+      await cs.put(new URL('/share-sheet/0',self.location.origin).href,new Response(f0,{headers:{'content-type':f0.type||'application/octet-stream','x-name':encodeURIComponent(f0.name||'table.xlsx'),'x-t':String(Date.now())}}));
+      return Response.redirect(new URL('./index.html?shared=1&k=sheet',self.registration.scope).href,303);
+    }
     const fs=fd.getAll('photos').filter(f=>f&&typeof f==='object'&&f.size>0&&/^image\//.test(f.type||'image/jpeg')).slice(0,4);
     const c=await caches.open(SH);
     for(const k of await c.keys())await c.delete(k);

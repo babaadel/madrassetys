@@ -46,6 +46,21 @@
           "accept": [
             "image/*"
           ]
+        },
+        {
+          "name": "sheets",
+          "accept": [
+            ".xlsx",
+            ".csv",
+            ".tsv",
+            ".txt",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "text/csv",
+            "text/comma-separated-values",
+            "text/tab-separated-values",
+            "text/plain",
+            "application/vnd.ms-excel"
+          ]
         }
       ]
     }

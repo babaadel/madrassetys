@@ -932,6 +932,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div style="font-size:12px;color:#555;line-height:1.8;margin-bottom:8px">انسخ الجدول من Excel أو Google Sheets والصقه هنا، أو اختر ملف Excel (.xlsx) أو CSV.<br><b>الأعمدة:</b> رقم النداء أو الاسم (أو الاثنان معًا) ثم درجات المواد. ضع أسماء المواد في أول سطر، وإن لم تضعها فتؤخذ الأعمدة بترتيب جدول الدرجات.</div>
     <input type="file" id="gi-file" accept=".xlsx,.csv,.txt,.tsv" onchange="gimpFile(this)" style="margin-bottom:6px;font-size:12px;max-width:100%">
     <textarea id="gi-text" rows="7" style="width:100%;font-family:inherit;font-size:14px;padding:8px;border:2px solid #e5e7eb;border-radius:10px;box-sizing:border-box" placeholder="رقم النداء&#9;اللغة العربية&#9;الرياضيات&#10;1&#9;42&#9;35&#10;2&#9;38&#9;40" oninput="gimpPreview()"></textarea>
+    <label style="display:flex;gap:6px;align-items:flex-start;font-size:12px;font-weight:700;margin:4px 0;line-height:1.6"><input type="checkbox" id="gi-add" checked onchange="gimpPreview()" style="margin-top:3px"> ➕ أضِف من لم يُطابَق إلى القسم كتلاميذ جدد (بأسمائهم وأرقامهم من اللائحة)</label>
     <div id="gi-info" style="font-size:12px;line-height:1.8;min-height:20px;margin:6px 0"></div>
     <div class="modal-footer">
       <button class="btn btn-green" style="flex:1" id="gi-ok" onclick="gimpApply()" disabled>✅ تطبيق</button>
@@ -2166,8 +2167,9 @@ function gimpFlip(rows){
   return rows.map(r=>{const p=r.slice();while(p.length<nC)p.push('');return p.reverse();});
 }
 // يبني خطة التطبيق: عناصر {id,sub,dom,val} + إحصاءات للمعاينة
-function gimpPlan(text){
-  let rows=gimpRows(text);const R={items:[],rows:0,unmatched:[],unknown:[],cols:[],clip:0,clipL:[],badVals:0,skipAbs:0,err:'',blank:!rows.length,newStu:[],dupSame:0,flipped:false};
+function gimpPlan(text,opts){
+  const addUnm=!!(opts&&opts.addUnm);   // إضافة من لم يُطابَق كتلاميذ جدد (بأسمائهم وأرقامهم من اللائحة)
+  let rows=gimpRows(text);const R={items:[],rows:0,unmatched:[],unknown:[],cols:[],clip:0,clipL:[],badVals:0,skipAbs:0,err:'',blank:!rows.length,newStu:[],dupSame:0,flipped:false,listNew:0,trimTop:0,trimBot:0,trimTxt:'',numDiff:[]};
   if(!rows.length)return R;
   const subs=getSubs(curGC),stus=getStuByClass(curGC),nm=nrmName;
   const findSub=h=>{
@@ -2180,6 +2182,20 @@ function gimpPlan(text){
     return null;
   };
   const CALLH=/^(رقم النداء|النداء|الرقم|رقم|م|n°|n|no|num)$/i,NAMEH=/^(الاسم|الاسم الكامل|اسم التلميذ|اسم الطالب|التلميذ|التلميذة|الطالب|الطالبة|nom|name)$/i;
+  // ===== نقتصر على الجدول وحده: نتجاوز ما قبله (عناوين، اسم المدرسة…) وما بعده (توقيعات، ملاحظات) =====
+  const FOOT=/^(المعلم|المعلمة|المدير|المديرة|الختم|التوقيع|توقيع|الإمضاء|الامضاء|ملاحظ|المفتش|مفتش)/,SKIPN=/^(المجموع|المعدل|المتوسط|متوسط|عدد|الناجح|الراسب|النسبة|الترتيب|أعلى|أدنى)/;
+  const hasNum=r=>r.some(c=>c!==''&&giNum(c)!==null);
+  const isHdrRow=r=>{let nh=false,o=0,sc=0;r.forEach(c=>{if(c==='')return;if(NAMEH.test(c))nh=true;else if(CALLH.test(c))o++;if(findSub(c))sc++;});return (nh&&(o+sc)>=1)||sc>=2;};
+  {
+    let hi=-1;for(let i=0;i<Math.min(rows.length,40);i++){if(isHdrRow(rows[i])){hi=i;break;}}
+    const dataLike=r=>hasNum(r)&&r.some(c=>c!==''&&giNum(c)===null&&/[A-Za-z\u00C0-\u024F\u0600-\u06FF]{2,}/.test(c)&&!/^(غ|غائب|غائبة|abs|abs\.|absent)$/i.test(c));
+    let st=0;
+    if(hi>0)st=hi;
+    else if(hi<0){for(let i=0;i<Math.min(rows.length-1,12);i++){if(dataLike(rows[i])&&dataLike(rows[i+1])){st=i;break;}}}
+    if(st>0){R.trimTop=st;R.trimTxt=rows.slice(0,st).map(r=>r.filter(Boolean).join(' ')).filter(Boolean).join(' / ').slice(0,60);rows=rows.slice(st);}
+    for(let i=1;i<rows.length;i++){const r=rows[i];if(!hasNum(r)&&r.some(c=>c!==''&&FOOT.test(c))){R.trimBot=rows.length-i;rows=rows.slice(0,i);break;}}
+    if(!rows.length)rows=[[]];
+  }
   let r0=rows[0];
   const hdr=r0.some((c,i)=>c!==''&&(CALLH.test(c)||NAMEH.test(c)||findSub(c)));
   if(!hdr){const fl=gimpFlip(rows);if(fl){rows=fl;r0=rows[0];R.flipped=true;}}
@@ -2202,7 +2218,7 @@ function gimpPlan(text){
   const cols=Object.keys(map).map(Number).sort((x,y)=>x-y);
   if(!cols.length){R.err='لم أجد أعمدة الدرجات. ضع أسماء المواد في أول سطر (مثل: اللغة العربية، الرياضيات…) أو رتّب الأعمدة بترتيب جدول الدرجات.';return R;}
   R.cols=cols.map(i=>map[i].dom?map[i].sub+'›'+map[i].dom:map[i].sub);
-  const seen={},occ={},hist={};R.dupNames=0;
+  const seen={},occ={},hist={},lhist={};R.dupNames=0;
   const rowVals=r=>{const m=new Map();cols.forEach(i=>{const c=r[i];if(c===undefined||c===''||c==='-')return;const v=giNum(c);if(v!==null)m.set(i,v);});return m;};
   const clash=(a,b)=>{for(const [k,v] of a)if(b.has(k)&&b.get(k)!==v)return true;return false;};
   data.forEach(r=>{
@@ -2221,7 +2237,21 @@ function gimpPlan(text){
         (hist[q]||(hist[q]=[])).push({st,nw,rv});
       }else if(q.length>=4){const c=stus.filter(x=>{const y=nm(x.name);return y.includes(q)||q.includes(y);});if(c.length===1)st=c[0];}
     }
-    if(!st&&!nw){const lab=(nameC>=0&&r[nameC])||(callC>=0&&r[callC])||'';if(lab||cols.some(i=>r[i]))R.unmatched.push(lab||'—');return;}
+    {const nmc=nameC>=0?String(r[nameC]||'').trim():'';if(nmc&&SKIPN.test(nmc))return;}   // سطر مجاميع أو إحصاءات لا تلميذ
+    if(st&&callC>=0&&nameC>=0&&r[nameC]){   // الرقم طابق تلميذًا باسم مختلف تمامًا: تنبيه
+      const q2=nm(r[nameC]),y2=nm(st.name);
+      if(q2&&y2&&q2!==y2&&!(q2.length>=4&&(y2.includes(q2)||q2.includes(y2)))&&q2.split(' ')[0]!==y2.split(' ')[0])R.numDiff.push({f:String(r[nameC]).trim(),a:st.name});
+    }
+    if(!st&&!nw&&addUnm){   // تلميذ غير موجود في القسم: يُضاف باسمه ورقمه من اللائحة
+      const nmv=nameC>=0?String(r[nameC]||'').trim():'';
+      if(nmv&&giNum(nmv)===null&&nm(nmv).length>=3){
+        const q3=nm(nmv),h2=lhist[q3]||[],mm=rv.size?h2.find(p=>!clash(p.rv,rv)):h2[0];
+        if(mm){nw=mm.nw;R.dupSame++;}
+        else{const cnv=callC>=0?giNum(r[callC]):null;nw={name:nmv,gender:'',items:[],seen:{},list:1,cn:(cnv!==null&&Number.isInteger(cnv)&&cnv>0)?cnv:null};R.newStu.push(nw);R.listNew++;}
+        (lhist[q3]||(lhist[q3]=[])).push({nw,rv});
+      }
+    }
+    if(!st&&!nw){const lab=(nameC>=0&&r[nameC])||(callC>=0&&r[callC])||'';if(lab&&SKIPN.test(String(lab).trim()))return;if(lab||cols.some(i=>r[i]))R.unmatched.push(lab||'—');return;}
     if(st){
       R.rows++;
       if(isExAbs(st.id,curEx)){R.skipAbs++;return;}
@@ -2543,18 +2573,22 @@ function voUndo(){
 }
 function openGimp(){
   if(viewingYear||!canGrade(curGC)||examIsClosed(curEx)){showToast('⚠️ لا يمكن تدوين الدرجات هنا');return;}
-  $('gi-text').value='';$('gi-file').value='';$('gi-info').innerHTML='';$('gi-ok').disabled=true;giPlan=null;
+  $('gi-text').value='';$('gi-file').value='';$('gi-info').innerHTML='';$('gi-ok').disabled=true;giPlan=null;$('gi-add').checked=true;$('gi-add').parentNode.style.display=canEdit(curGC)?'':'none';
   $('gi-for').textContent='القسم: '+(S.classes[curGC]||'')+' — '+['الامتحان الأول','الامتحان الثاني','الامتحان الثالث'][curEx-1]+' — الدرجات القصوى: '+getSubs(curGC).map(x=>x.name+' '+x.coeff[levOf(curGC)]).join('، ');
   openModal('modal-gimp');
 }
 function gimpPreview(){
-  const R=giPlan=gimpPlan($('gi-text').value),box=$('gi-info');
+  const R=giPlan=gimpPlan($('gi-text').value,{addUnm:!!($('gi-add')&&$('gi-add').checked)&&canEdit(curGC)}),box=$('gi-info');
   $('gi-ok').disabled=true;
   if(R.blank){box.innerHTML='';return;}
   if(R.err){box.innerHTML='<span style="color:#991b1b">⚠️ '+esc(R.err)+'</span>';return;}
   let h='<div>✅ <b>'+R.rows+'</b> تلميذًا مطابقًا — <b>'+R.items.length+'</b> درجة جاهزة للتدوين</div><div style="color:#555">الأعمدة: '+R.cols.map(esc).join('، ')+'</div>';
+  if(R.trimTop||R.trimBot)h+='<div style="color:#555">✂️ اقتُصر على الجدول وحده: '+(R.trimTop?'تُجوهل '+R.trimTop+' سطرًا قبله'+(R.trimTxt?' («'+esc(R.trimTxt)+'»)':''):'')+(R.trimTop&&R.trimBot?'، و':'')+(R.trimBot?'تُجوهل '+R.trimBot+' سطرًا بعده (توقيعات/ملاحظات)':'')+'.</div>';
   if(R.flipped)h+='<div style="color:#075985">↔️ الجدول مكتوب من اليسار إلى اليمين (الدرجات قبل الاسم) فقُرئ معكوسًا. راجع «الأعمدة» أعلاه.</div>';
-  if(R.newStu.length)h+='<div style="color:#075985">➕ '+R.newStu.length+' تلميذًا جديدًا: اسم تكرّر في الجدول بدرجات مختلفة عن نظيره، فيُضاف تلميذًا آخر بالاسم نفسه ('+R.newStu.slice(0,4).map(x=>esc(x.name)).join('، ')+'). راجع جنسه ورقمه بعد التطبيق.</div>';
+  {const dn=R.newStu.filter(x=>!x.list),ln=R.newStu.filter(x=>x.list);
+   if(dn.length)h+='<div style="color:#075985">➕ '+dn.length+' تلميذًا جديدًا: اسم تكرّر في الجدول بدرجات مختلفة عن نظيره، فيُضاف تلميذًا آخر بالاسم نفسه ('+dn.slice(0,4).map(x=>esc(x.name)).join('، ')+'). راجع جنسه ورقمه بعد التطبيق.</div>';
+   if(ln.length)h+='<div style="color:#075985">➕ <b>'+ln.length+'</b> تلميذًا جديدًا سيُضاف من اللائحة (غير موجودين في القسم): '+overList(ln,x=>esc(x.name)+(x.cn?' ['+x.cn+']':''))+'<br><small>إن كان بينهم اسم مكتوب بخطأ إملائي لتلميذ موجود فألغِ الخانة أعلاه وصحّح الاسم في الجدول.</small></div>';}
+  if(R.numDiff.length)h+='<div style="color:#b45309">⚠️ '+R.numDiff.length+' سطرًا رقم ندائه يطابق تلميذًا باسم مختلف (تُدوَّن درجاته للتلميذ صاحب الرقم): '+overList(R.numDiff,x=>esc(x.f)+' ← '+esc(x.a))+'</div>';
   if(R.dupSame)h+='<div style="color:#555">ℹ️ '+R.dupSame+' سطرًا مكررًا بلا تعارض في الدرجات دُمج مع نظيره.</div>';
   if(R.unmatched.length)h+='<div style="color:#b45309">⚠️ لم يُطابَق في هذا القسم ('+R.unmatched.length+'): '+R.unmatched.slice(0,6).map(esc).join('، ')+(R.unmatched.length>6?'…':'')+' — تُتجاهل أسطرهم.</div>';
   if(R.unknown.length)h+='<div style="color:#b45309">⚠️ أعمدة غير معروفة تُتجاهل: '+R.unknown.slice(0,5).map(esc).join('، ')+'</div>';
@@ -2577,7 +2611,8 @@ function gimpApply(){
     if(!S.students)S.students=[];
     const used=new Set(S.students.filter(x=>x.classIdx===curGC).map(x=>parseInt(x.callNum)||0));let nxt=Math.max(0,...used)+1;const base=Date.now();
     R.newStu.forEach((p,i)=>{
-      const rec={id:base+i,callNum:String(nxt++),name:p.name,schoolNum:'',nni:'',nameFr:'',gender:p.gender,classIdx:curGC};
+      let cnv;if(p.cn&&!used.has(p.cn))cnv=p.cn;else{while(used.has(nxt))nxt++;cnv=nxt++;}used.add(cnv);   // رقم اللائحة إن كان حرًّا وإلا الرقم التالي
+      const rec={id:base+i,callNum:String(cnv),name:p.name,schoolNum:'',nni:'',nameFr:'',gender:p.gender,classIdx:curGC};
       S.students.push(rec);dirty.stu[rec.id]=JSON.parse(JSON.stringify(rec));logEvent({k:'__add',s:rec.id,n:rec.name,c:curGC});added++;
       p.items.forEach(it=>{if(it.dom){if(setD(rec.id,curEx,it.sub,it.dom,it.val)!==false)n++;}else{setG(rec.id,curEx,it.sub,it.val);n++;}});
     });
@@ -6109,7 +6144,7 @@ async function scanSend(){
 
 // ===== مشاركة صورة إلى التطبيق (من واتساب أو المعرض): نختار العميل والقسم والامتحان ثم تُستخرج الدرجات =====
 // sw.js يستلم الصور (Web Share Target) ويخزّنها مؤقتًا؛ هنا نقرؤها، ننشئ رابط تصوير للقسم المختار، ونفتح صفحة الاستخراج نفسها مع الصور جاهزة.
-const SHP={c:'school-app-share-v1',files:[],urls:[],cid:'',tm:null};
+const SHP={c:'school-app-share-v1',cs:'school-app-share-sheet-v1',files:[],urls:[],cid:'',tm:null,mode:'',sheet:null};
 async function shareStaged(){
   try{
     if(!window.caches)return [];
@@ -6130,8 +6165,8 @@ function shareReady(){
 }
 function shareInit(){
   if(SCAN_TOKEN)return;
-  let want=false,base=null;
-  try{const u=new URL(location.href);if(u.searchParams.has('shared')){want=Number(u.searchParams.get('shared'))>0;u.searchParams.delete('shared');history.replaceState(history.state,'',u.pathname+(u.search||'')+u.hash);}}catch(e){}
+  let want=false,base=null,wantSheet=false;
+  try{const u=new URL(location.href);if(u.searchParams.has('shared')){want=Number(u.searchParams.get('shared'))>0;wantSheet=u.searchParams.get('k')==='sheet';u.searchParams.delete('shared');u.searchParams.delete('k');history.replaceState(history.state,'',u.pathname+(u.search||'')+u.hash);}}catch(e){}
   try{base=JSON.parse(localStorage.getItem('mr_scan_base')||'null');}catch(e){}
   if(base&&(!base.t||Date.now()-base.t>864e5)){try{localStorage.removeItem('mr_scan_base');}catch(e){}base=null;}
   if(!want&&!base)return;
@@ -6139,7 +6174,7 @@ function shareInit(){
   clearInterval(SHP.tm);
   SHP.tm=setInterval(()=>{
     if(++n>130){clearInterval(SHP.tm);return;}
-    if(want&&shareReady()){want=false;shareOpen();}
+    if(want&&shareReady()){want=false;if(wantSheet)shareOpenSheet();else shareOpen();}
     if(base&&role&&role!=='none'&&String(window.SCH)===String(base.sid)&&navigator.onLine&&!saving&&!hasDirty(dirty)&&!(typeof clBusy!=='undefined'&&clBusy)){const b=base;base=null;shareBaseRun(b);}
     if(!want&&!base)clearInterval(SHP.tm);
   },700);
@@ -6160,17 +6195,61 @@ async function shareOpen(){
   const fs=await shareStaged();
   if(!fs.length){showToast('⚠️ لم تصل الصورة المشاركة، شاركها من جديد');return;}
   SHP.urls.forEach(u=>{try{URL.revokeObjectURL(u);}catch(e){}});
-  SHP.files=fs;SHP.urls=fs.map(f=>URL.createObjectURL(f));SHP.cid='';
+  SHP.mode='';SHP.sheet=null;SHP.files=fs;SHP.urls=fs.map(f=>URL.createObjectURL(f));SHP.cid='';
   let o=$('shr');if(o)o.remove();
   o=document.createElement('div');o.id='shr';o.className='shr';
   o.innerHTML='<div class="shr-b"><div class="shr-h"><b>📥 صور مشاركة ('+fs.length+')</b><button type="button" class="shr-x" onclick="shareClose(true)" aria-label="إغلاق">✕</button></div><div class="shr-th">'+SHP.urls.map(u=>'<img src="'+u+'" alt="">').join('')+'</div><div id="shr-c"></div><div id="shr-m" class="shr-m"></div></div>';
   document.body.appendChild(o);
   shareStep();
 }
+// ملف جدول (Excel/CSV) مشارك من واتساب أو تطبيق الملفات: نقرؤه ثم نسأل عن القسم والامتحان ونفتح معاينة الاستيراد
+async function shareSheetStaged(){
+  try{
+    if(!window.caches)return null;
+    const c=await caches.open(SHP.cs),ks=await c.keys();
+    for(const k of ks){
+      const r=await c.match(k);if(!r)continue;
+      const t=Number(r.headers.get('x-t'))||0;
+      if(t&&Date.now()-t>2*36e5){await c.delete(k);continue;}
+      const b=await r.blob();let nm='table.xlsx';try{nm=decodeURIComponent(r.headers.get('x-name')||nm);}catch(e){}
+      return new File([b],nm,{type:b.type||''});
+    }
+  }catch(e){}
+  return null;
+}
+async function shareSheetClear(){try{const c=await caches.open(SHP.cs);for(const k of await c.keys())await c.delete(k);}catch(e){}}
+async function shareOpenSheet(){
+  const f=await shareSheetStaged();
+  if(!f){showToast('⚠️ لم يصل الملف المشارك، شاركه من جديد');return;}
+  let txt='';
+  try{txt=await readTableFile(f);}catch(e){showToast('⚠️ '+((e&&e.message)||'تعذّرت قراءة الملف'),6000);await shareSheetClear();return;}
+  if(!String(txt).trim()){showToast('⚠️ الملف فارغ');await shareSheetClear();return;}
+  SHP.mode='sheet';SHP.sheet={name:f.name,text:txt};SHP.cid='';
+  let o=$('shr');if(o)o.remove();
+  o=document.createElement('div');o.id='shr';o.className='shr';
+  o.innerHTML='<div class="shr-b"><div class="shr-h"><b>📊 جدول مشارك</b><button type="button" class="shr-x" onclick="shareClose(true)" aria-label="إغلاق">✕</button></div><div class="shr-cn" style="direction:ltr;text-align:center">'+esc(f.name)+'</div><div id="shr-c"></div><div id="shr-m" class="shr-m"></div></div>';
+  document.body.appendChild(o);
+  shareStep();
+}
+function sheetGo(){
+  const ci=Number($('shr-ci')&&$('shr-ci').value),ex=Number($('shr-ex')&&$('shr-ex').value),sh=SHP.sheet;
+  if(!sh){shareMsg('⚠️ لا ملف',true);return;}
+  if(!(S.classes||[])[ci]){shareMsg('⚠️ اختر القسم',true);return;}
+  if(examIsClosed(ex)){shareMsg('🔒 هذا الامتحان مغلق، افتحه أولًا',true);return;}
+  if(!canGrade(ci)){shareMsg('⚠️ لا يمكن تدوين الدرجات في هذا القسم',true);return;}
+  shareClose(true);
+  curGC=ci;curEx=ex;
+  try{const tab=document.querySelector('.tab[onclick^="showPage(\'grades\'"]');showPage('grades',tab||null);mkAllCtabs();
+    const et=document.querySelector('#exam-tabs .etab[onclick^="selExam('+ex+',"]');if(et)selExam(ex,et);else renderGrades();}catch(e){}
+  openGimp();
+  $('gi-text').value=sh.text;gimpPreview();
+  SHP.sheet=null;SHP.mode='';
+}
 function shareClose(clear){
   const o=$('shr');if(o)o.remove();
   SHP.urls.forEach(u=>{try{URL.revokeObjectURL(u);}catch(e){}});SHP.urls=[];
-  if(clear)shareClear();
+  if(clear){shareClear();shareSheetClear();}
+  if(clear||SHP.mode==='sheet'){SHP.mode='';}
 }
 function shareMsg(t,bad){const e=$('shr-m');if(e){e.textContent=t||'';e.style.color=bad?'#b91c1c':'#166534';}}
 async function shareStep(){
@@ -6180,17 +6259,17 @@ async function shareStep(){
     try{if(!platRows.length)await platLoad();}catch(e){}
     const rows=platRows.filter(r=>r.o&&r.st!=='deleted').sort((a,b)=>(b.id===OFFICE?1:0)-(a.id===OFFICE?1:0));
     const box=$('shr-cl');if(!box)return;
-    box.innerHTML=rows.length?rows.map(r=>'<button type="button" class="shr-it" data-id="'+esc(r.id)+'" onclick="shareClient(this.dataset.id)"><span>📂 '+esc(r.c||r.n||r.id)+'</span>'+((role!=='none'&&OFFICE===r.id)?'<small>مفتوح الآن</small>':'')+'</button>').join(''):'<div class="shr-w">لا يوجد عملاء. تحقق من الاتصال ثم شارك الصورة من جديد.</div>';
+    box.innerHTML=rows.length?rows.map(r=>'<button type="button" class="shr-it" data-id="'+esc(r.id)+'" onclick="shareClient(this.dataset.id)"><span>📂 '+esc(r.c||r.n||r.id)+'</span>'+((role!=='none'&&OFFICE===r.id)?'<small>مفتوح الآن</small>':'')+'</button>').join(''):'<div class="shr-w">لا يوجد عملاء. تحقق من الاتصال ثم شارك '+(SHP.mode==='sheet'?'الملف':'الصورة')+' من جديد.</div>';
     return;
   }
-  if(!role||role==='none'||!window.SCH){c.innerHTML='<div class="shr-w">⚠️ افتح التطبيق وسجّل الدخول أولًا ثم شارك الصورة من جديد.</div>';return;}
+  if(!role||role==='none'||!window.SCH){c.innerHTML='<div class="shr-w">⚠️ افتح التطبيق وسجّل الدخول أولًا ثم شارك '+(SHP.mode==='sheet'?'الملف':'الصورة')+' من جديد.</div>';return;}
   if(role!=='admin'){c.innerHTML='<div class="shr-w">⚠️ هذه الميزة للمدير فقط.</div>';return;}
   const cls=clsMap((n,i)=>canEdit(i)?'<option value="'+i+'">'+esc(clsShow(n))+' ('+getStuByClass(i).length+' تلميذ)</option>':'').join('');
   const exs=[1,2,3].map(n=>'<option value="'+n+'">'+esc(exName(n))+(examIsClosed(n)?' 🔒':'')+'</option>').join('');
   c.innerHTML='<div class="shr-s">'+(CFG.office?'② ':'')+'اختر القسم والامتحان</div>'+
     '<div class="shr-cn">👤 '+esc((OFFICE_INFO&&OFFICE_INFO.c)||S.school||'')+(CFG.office?'<button type="button" class="shr-ch" onclick="SHP.cid=\'\';shareStep()">تغيير العميل</button>':'')+'</div>'+
     '<label for="shr-ci">القسم</label><select id="shr-ci">'+cls+'</select><label for="shr-ex">الامتحان</label><select id="shr-ex">'+exs+'</select>'+
-    '<button type="button" class="btn btn-green btn-full" id="shr-go" style="margin-top:8px" onclick="shareGo()">🔍 استخراج الدرجات</button>';
+    (SHP.mode==='sheet'?'<button type="button" class="btn btn-green btn-full" id="shr-go" style="margin-top:8px" onclick="sheetGo()">📥 استيراد الدرجات من الجدول</button>':'<button type="button" class="btn btn-green btn-full" id="shr-go" style="margin-top:8px" onclick="shareGo()">🔍 استخراج الدرجات</button>');
   try{if($('shr-ci').querySelector('option[value="'+curGC+'"]'))$('shr-ci').value=String(curGC);$('shr-ex').value=String(curEx||1);}catch(e){}
 }
 async function shareClient(id){
