@@ -1267,6 +1267,8 @@ function restoreDirty(){
   }catch(e){}
 }
 function hasDirty(d){return d.admin||d.year||Object.keys(d.g).length>0||Object.keys(d.att).length>0||Object.keys(d.login).length>0||Object.keys(d.stu).length>0;}
+// قائمة قصيرة لتنبيهات التجاوز: «الاسم (المادة 25 ← 20)» حتى 8 ثم «و N آخرين»
+function overList(a,f){const n=8;return a.slice(0,n).map(f).join('، ')+(a.length>n?' و'+(a.length-n)+' آخرين':'');}
 function markG(id,ex,key,val){const a=dirty.g[id]||(dirty.g[id]={});const b=a[ex]||(a[ex]={});b[key]=val;}
 
 function mergeDirty(into,from){
@@ -2160,7 +2162,7 @@ function gimpFlip(rows){
 }
 // يبني خطة التطبيق: عناصر {id,sub,dom,val} + إحصاءات للمعاينة
 function gimpPlan(text){
-  let rows=gimpRows(text);const R={items:[],rows:0,unmatched:[],unknown:[],cols:[],clip:0,badVals:0,skipAbs:0,err:'',blank:!rows.length,newStu:[],dupSame:0,flipped:false};
+  let rows=gimpRows(text);const R={items:[],rows:0,unmatched:[],unknown:[],cols:[],clip:0,clipL:[],badVals:0,skipAbs:0,err:'',blank:!rows.length,newStu:[],dupSame:0,flipped:false};
   if(!rows.length)return R;
   const subs=getSubs(curGC),stus=getStuByClass(curGC),nm=nrmName;
   const findSub=h=>{
@@ -2223,7 +2225,7 @@ function gimpPlan(text){
       const c=r[i];if(c===undefined||c===''||c==='-')return;
       const v=giNum(c);
       if(v===null){if(!/^(غ|غائب|غائبة|abs|abs\.|absent)$/i.test(c))R.badVals++;return;}
-      const t=map[i],mx=getCoeff(t.sub,curGC);if(v>mx)R.clip++;
+      const t=map[i],mx=getCoeff(t.sub,curGC);if(v>mx){R.clip++;R.clipL.push({n:String((st&&st.name)||(nw&&nw.name)||''),s:t.sub+(t.dom?'›'+t.dom:''),v:v,m:mx});}
       if(nw){const k2=t.sub+'|'+(t.dom||'');if(nw.seen[k2]!==undefined)nw.items[nw.seen[k2]].val=v;else{nw.seen[k2]=nw.items.length;nw.items.push({sub:t.sub,dom:t.dom||'',val:v});}return;}
       const key=st.id+'|'+t.sub+'|'+(t.dom||'');
       if(seen[key]!==undefined)R.items[seen[key]].val=v;else{seen[key]=R.items.length;R.items.push({id:st.id,sub:t.sub,dom:t.dom||'',val:v});}
@@ -2551,7 +2553,7 @@ function gimpPreview(){
   if(R.dupSame)h+='<div style="color:#555">ℹ️ '+R.dupSame+' سطرًا مكررًا بلا تعارض في الدرجات دُمج مع نظيره.</div>';
   if(R.unmatched.length)h+='<div style="color:#b45309">⚠️ لم يُطابَق في هذا القسم ('+R.unmatched.length+'): '+R.unmatched.slice(0,6).map(esc).join('، ')+(R.unmatched.length>6?'…':'')+' — تُتجاهل أسطرهم.</div>';
   if(R.unknown.length)h+='<div style="color:#b45309">⚠️ أعمدة غير معروفة تُتجاهل: '+R.unknown.slice(0,5).map(esc).join('، ')+'</div>';
-  if(R.clip)h+='<div style="color:#b45309">⚠️ '+R.clip+' درجة أكبر من درجة المادة القصوى، ستُخفَّض إليها.</div>';
+  if(R.clip)h+='<div style="color:#b45309">⚠️ '+R.clip+' درجة أكبر من درجة المادة القصوى، ستُخفَّض إليها: '+overList(R.clipL,x=>esc(x.n)+' ('+esc(x.s)+' '+x.v+' ← '+x.m+')')+'</div>';
   if(R.badVals)h+='<div style="color:#b45309">⚠️ '+R.badVals+' خانة ليست رقمًا وستُتجاهل.</div>';
   if(R.dupNames)h+='<div style="color:#b45309">⚠️ '+R.dupNames+' سطرًا باسم مشترك بين أكثر من تلميذ طُوبقت بترتيبها في القسم (الأول مع الأول…). أضف عمود «رقم النداء» لضمان الدقة، وراجع الجدول بعد التطبيق.</div>';
   if(R.skipAbs)h+='<div style="color:#555">ℹ️ '+R.skipAbs+' تلميذ مسجّل غائبًا عن هذا الامتحان فتُتجاهل درجاتهم.</div>';
@@ -2905,7 +2907,7 @@ function renderStuTable(){
 
 // ============ GRADES ============
 function selExam(n,el){curEx=n;document.querySelectorAll('#exam-tabs .etab').forEach(e=>e.classList.remove('active'));el.classList.add('active');renderGrades();}
-function setG(id,ex,sub,val){
+function setG(id,ex,sub,val,el){
   const stu=(S.students||[]).find(x=>x.id===id);
   if(!stu||viewingYear)return;
   if(!canGrade(stu.classIdx)){showToast('⚠️ الدرجات يدوّنها المعلم المسنَد إليه القسم فقط');return;}
@@ -2921,6 +2923,7 @@ function setG(id,ex,sub,val){
     delete S.grades[id][ex][sub];markG(id,ex,sub,null);logGrade(stu,ex,sub,old,'');
   }else{
     const v=Math.min(max,Math.max(0,num));
+    if(num>max){showToast('⚠️ '+stu.name+': درجة «'+sub+'» '+num+' أكبر من القصوى '+max+' — خُفِّضت إلى '+max,5000);if(el)el.value=v;}
     S.grades[id][ex][sub]=v;markG(id,ex,sub,v);logGrade(stu,ex,sub,old,v);
   }
 }
@@ -2948,7 +2951,7 @@ function setD(id,ex,sub,dom,val){
     const others=dms.reduce((a,d)=>d===dom?a:a+(parseFloat(g[domKey(sub,d)])||0),0);
     const room=Math.max(0,Math.round((max-others)*100)/100);
     const v=Math.max(0,Math.min(num,room));
-    if(num>room)showToast('⚠️ مجموع «'+sub+'» لا يتجاوز '+max+' — المتاح لهذا المجال '+room);
+    if(num>room)showToast('⚠️ '+stu.name+': مجموع «'+sub+'» لا يتجاوز '+max+' — المتاح لهذا المجال '+room,5000);
     g[k]=v;markG(id,ex,k,v);logGrade(stu,ex,k,oldD,v);
   }
   let any=false,sum=0;dms.forEach(d=>{const x=g[domKey(sub,d)];if(x!==undefined){any=true;sum+=parseFloat(x)||0;}});
@@ -3175,13 +3178,13 @@ function gradeRowHtml(stu){
     const dm=SUB_DOMS[s.name];
     if(!dm)return`<td><input class="gi" type="number" min="0" max="${s.coeff[levOf(curGC)]}" step="0.5"
     value="${(!abs&&g[s.name]!==undefined)?g[s.name]:''}"
-    ${(can&&!abs)?'':'disabled'} onchange="setG(${stu.id},${curEx},'${s.name}',this.value);liveUpdate(${stu.id})"></td>`;
+    ${(can&&!abs)?'':'disabled'} onchange="setG(${stu.id},${curEx},'${s.name}',this.value,this);liveUpdate(${stu.id})"></td>`;
     const tg=abs?{}:g;
     if(s.name===curDomSub)return dm.map(d=>{const v=g[domKey(s.name,d)];return`<td class="dom-c"><input class="gi" type="number" min="0" max="${s.coeff[levOf(curGC)]}" step="0.5"
       value="${(!abs&&v!==undefined)?v:''}" ${(can&&!abs)?'':'disabled'} onchange="domIn(this,${stu.id},'${s.name}','${d}')"></td>`;}).join('')+`<td class="dom-t" id="ds-${stu.id}-${si}">${domTotHtml(tg,s,true)}</td>`;
     // لا مجالات مدوَّنة لهذا التلميذ: خانة إدخال مباشر لمجموع المادة (العميل يرسل المجموع بلا مجالات)
     if(!dm.some(d=>tg[domKey(s.name,d)]!==undefined))return`<td class="dom-in"><input class="gi" type="number" min="0" max="${s.coeff[levOf(curGC)]}" step="0.5"
-      value="${(!abs&&g[s.name]!==undefined)?g[s.name]:''}" ${(can&&!abs)?'':'disabled'} onchange="setG(${stu.id},${curEx},'${s.name}',this.value);liveUpdate(${stu.id})"></td>`;
+      value="${(!abs&&g[s.name]!==undefined)?g[s.name]:''}" ${(can&&!abs)?'':'disabled'} onchange="setG(${stu.id},${curEx},'${s.name}',this.value,this);liveUpdate(${stu.id})"></td>`;
     return`<td class="dom-sum" id="ds-${stu.id}-${si}" onclick="domToggle('${s.name}')">${domTotHtml(tg,s,false)}</td>`;
   }).join('');
   const tot=abs?`<span class="abs-chip">${wAbs(stu)}</span>`:calcTotal(stu.id,curEx,curGC);
@@ -5505,10 +5508,10 @@ function smInfo(){
   if(!ok)w='⚠️ اكتب في كل خانة رقمًا بين 0 و1000.';
   else if(!tot)w='⚠️ يجب أن تبقى مادة واحدة على الأقل.';
   else{
-    let n=0;
+    const ov=[];
     (S.students||[]).forEach(st=>{if(levOf(st.classIdx)!==SM.lev)return;const g=S.grades&&S.grades[st.id];if(!g)return;
-      let over=false;[1,2,3].forEach(ex=>SUBS.forEach((sb,i)=>{const v=g[ex]&&g[ex][sb.name];if(v!==undefined&&v!==''&&Number(v)>smCur(i))over=true;}));if(over)n++;});
-    if(n)w='⚠️ '+n+' تلميذ لديه درجة أكبر من العلامة الجديدة (لا تُحذف، لكن راجعها).';
+      let mxv=null;[1,2,3].forEach(ex=>SUBS.forEach((sb,i)=>{const v=g[ex]&&g[ex][sb.name];if(v!==undefined&&v!==''&&Number(v)>smCur(i)){if(!mxv||Number(v)-smCur(i)>mxv.d)mxv={d:Number(v)-smCur(i),s:sb.name,v:Number(v),m:smCur(i)};}}));if(mxv)ov.push({n:st.name,s:mxv.s,v:mxv.v,m:mxv.m});});
+    if(ov.length)w='⚠️ '+ov.length+' تلميذ لديه درجة أكبر من العلامة الجديدة (لا تُحذف، لكن راجعها): '+overList(ov,x=>esc(x.n)+' ('+esc(x.s)+' '+x.v+' > '+x.m+')');
   }
   $('sm-warn').innerHTML=w;
 }
@@ -6033,12 +6036,12 @@ function scanIn(inp){
 }
 // يفحص كل الخانات: يلوّن غير الصالحة ويحسب الملخص. يُعيد {ok:درجات المسجَّلين الصالحة، bad:غير الصالحة، un:غير المؤكدة، stu:عدد المسجَّلين، nwRows:الجدد المسمّون، nwOk:درجات الجدد الصالحة}
 function scanCheck(){
-  const L=SC.link;let ok=0,bad=0,un=0,nwOk=0,part=0,none=0;const stu={},per={};
+  const L=SC.link;let ok=0,bad=0,un=0,nwOk=0,part=0,none=0;const stu={},per={},badL=[];
   document.querySelectorAll('#sc-rev .sc-in[data-j]').forEach(inp=>{
     const s=L.subs[+inp.dataset.j],n=scanNum(inp.value),isNw=inp.dataset.nw!==undefined;
     const isBad=(n!==null)&&(isNaN(n)||n<0||n>s.m);
     inp.classList.toggle('sc-bad',isBad);inp.classList.remove('sc-em');
-    if(isBad)bad++;else if(n!==null){if(isNw)nwOk++;else{ok++;stu[inp.dataset.s]=1;}}
+    if(isBad){bad++;try{const tr=inp.closest('tr'),nc=tr&&tr.querySelector('.sc-nm'),ni=nc&&nc.querySelector('input');badL.push({n:String(ni?ni.value:(nc?nc.textContent:'')).trim(),s:s.n,t:String(inp.value).trim(),m:s.m,o:!isNaN(n)&&n>s.m});}catch(e){}}else if(n!==null){if(isNw)nwOk++;else{ok++;stu[inp.dataset.s]=1;}}
     if(inp.classList.contains('sc-un'))un++;
     if(!isNw){const r=per[inp.dataset.s]||(per[inp.dataset.s]={f:0,e:[]});if(n===null)r.e.push(inp);else r.f++;}
   });
@@ -6047,12 +6050,12 @@ function scanCheck(){
   const nwRows=SC.nw.filter(r=>String(r.n||'').trim()).length;
   const e=$('sc-sum');
   if(e)e.innerHTML=((L.subs||[]).length?'<b>'+ok+'</b> درجة لـ <b>'+Object.keys(stu).length+'</b> تلميذ مسجَّل':'')+(nwRows?((L.subs||[]).length?' · ':'')+'<b>'+nwRows+'</b> تلميذ '+((L.subs||[]).length?'جديد ':'')+'سيُضاف إلى القسم':'')+(un?' · <span style="color:#a16207">'+un+' خانة غير مؤكدة</span>':'')+(part?' · <span style="color:#c2410c">'+part+' خانة فارغة في صفوف فيها درجات</span>':'')+((ok||bad)&&none?' · <span style="color:#6b7280">'+none+' تلميذ بلا درجات</span>':'')+(bad?' · <span style="color:#b91c1c">'+bad+' قيمة غير صالحة</span>':'');
-  return {ok,bad,un,part,none,stu:Object.keys(stu).length,nwRows,nwOk};
+  return {ok,bad,badL,un,part,none,stu:Object.keys(stu).length,nwRows,nwOk};
 }
 async function scanSend(){
   if(SC.busy||SC.done)return;
   const L=SC.link,c=scanCheck(),m=t=>{const e=$('sc-msg2');if(e){e.textContent=t;e.style.color='#b91c1c';}};
-  if(c.bad){m('⚠️ صحّح الخانات الحمراء أولًا (القيمة يجب أن تكون رقمًا بين 0 والدرجة القصوى للمادة).');return;}
+  if(c.bad){m('⚠️ صحّح الخانات الحمراء أولًا (القيمة يجب أن تكون رقمًا بين 0 والدرجة القصوى للمادة): '+overList(c.badL||[],x=>(x.n||'—')+' ('+x.s+' '+(x.t||'؟')+(x.o?' > '+x.m:'')+')'));return;}
   if(SC.nw.some(r=>!String(r.n||'').trim()&&Object.keys(r.v).length)){m('⚠️ اكتب اسم التلميذ في الصفوف غير المسجَّلة، أو احذفها بزر ✕.');return;}
   if(!c.ok&&!c.nwRows){m('⚠️ لا توجد بيانات للإرسال.');return;}
   if(!navigator.onLine){m('⚠️ لا يوجد اتصال بالإنترنت.');return;}
