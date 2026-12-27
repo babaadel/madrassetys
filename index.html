@@ -425,6 +425,9 @@ body.solo .dash-item[data-pg="satt"],body.solo .dash-item[data-pg="sweep"],body.
 input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
 .chk{display:flex;align-items:center;gap:6px;background:#f0fdf4;border:1.5px solid #d1fae5;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:700;margin:0;cursor:pointer;color:var(--text)}
 .chk-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+.gs-b{flex:1;padding:18px 6px;font-size:22px;font-weight:800;border-radius:14px;border:3px solid transparent;font-family:inherit;cursor:pointer}
+.gs-m{background:#dbeafe;color:#1e40af}.gs-f{background:#fce7f3;color:#9d174d}.gs-b.on{border-color:currentColor;box-shadow:0 0 0 3px rgba(0,0,0,.06)}
+.gs-bar{height:8px;background:#e5e7eb;border-radius:6px;overflow:hidden;margin:6px 0 10px}.gs-bar>div{height:100%;background:var(--gm);width:0;transition:width .15s}
 .lockov{position:fixed;inset:0;z-index:200000;background:linear-gradient(135deg,var(--gd),var(--gm));display:none;align-items:center;justify-content:center;padding:20px}
 .lk-b{background:#fff;border-radius:16px;padding:22px 18px;width:100%;max-width:340px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .lk-ic{font-size:46px}.lk-t{font-weight:800;font-size:18px;margin:6px 0}.lk-s{font-size:13px;color:#555;line-height:1.8;margin-bottom:12px;min-height:24px}
@@ -658,7 +661,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
   <div class="card">
     <div class="shdr">
       <div class="sh-t">👥 قائمة الطلاب</div>
-      <div style="display:flex;gap:6px"><button class="btn btn-sm" style="background:#e0f2fe;color:#075985" onclick="openBulk()">📋 لصق قائمة</button><button class="btn btn-sm" id="btn-bmv" style="background:#fef3c7;color:#92400e" onclick="openBmv()">🔀 نقل جماعي</button><button class="btn btn-sm" id="btn-bdel" style="background:#fee2e2;color:#991b1b" onclick="openBdel()">🗑️ حذف جماعي</button><button class="btn btn-green btn-sm" onclick="addStuClick()">+ إضافة</button></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-sm" style="background:#e0f2fe;color:#075985" onclick="openBulk()">📋 لصق قائمة</button><button class="btn btn-sm" id="btn-gseq" style="background:#fce7f3;color:#9d174d" onclick="openGseq()">⚧ الجنس بالتتابع</button><button class="btn btn-sm" id="btn-bmv" style="background:#fef3c7;color:#92400e" onclick="openBmv()">🔀 نقل جماعي</button><button class="btn btn-sm" id="btn-bdel" style="background:#fee2e2;color:#991b1b" onclick="openBdel()">🗑️ حذف جماعي</button><button class="btn btn-green btn-sm" onclick="addStuClick()">+ إضافة</button></div>
     </div>
     <input class="stu-q" id="stu-q" placeholder="🔍 ابحث عن تلميذ بالاسم أو الرقم في كل الأقسام" oninput="renderStuTable()" autocomplete="off">
     <div class="ctabs" id="stu-ctabs"></div>
@@ -967,6 +970,18 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div style="font-size:12px;color:#555;line-height:1.8;margin-bottom:8px">راجع الأسماء وصحّحها وحدّد من تريد إضافته. تُضاف الأسماء المحدَّدة إلى القسم وتُحفظ درجاتها في الامتحان.</div>
     <div id="gn-list" style="max-height:52vh;overflow:auto"></div>
     <div class="modal-footer" style="flex-wrap:wrap"><button class="btn btn-green" style="flex:1 1 100%" onclick="glNewApply()">✅ إضافة المحدَّدين وحفظ درجاتهم</button><button class="btn" style="flex:1;background:#fee2e2" onclick="glNewReject()">🗑️ رفض الكل</button><button class="btn" style="flex:1;background:#f3f4f6" onclick="closeModal('modal-glnew')">إغلاق</button></div>
+  </div>
+</div>
+<div class="modal-bg" id="modal-gseq">
+  <div class="modal" style="max-width:420px">
+    <h3>⚧ تحديد الجنس بالتتابع</h3>
+    <div id="gs-for" style="font-size:12px;font-weight:700;color:var(--gd)"></div>
+    <div class="gs-bar"><div id="gs-bar"></div></div>
+    <div id="gs-name" style="font-size:22px;font-weight:800;text-align:center;margin:10px 0 2px;line-height:1.6"></div>
+    <div id="gs-cur" style="text-align:center;font-size:12px;color:#777;margin-bottom:10px"></div>
+    <div style="display:flex;gap:10px"><button class="gs-b gs-m" id="gs-m" onclick="gsSet('ذكر')">👦 ذكر</button><button class="gs-b gs-f" id="gs-f" onclick="gsSet('أنثى')">👧 أنثى</button></div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-sm" style="flex:1;background:#e5e7eb" onclick="gsPrev()">▶ السابق</button><button class="btn btn-sm" style="flex:1;background:#e5e7eb" onclick="gsNext()">تخطّي (كما هو) ◀</button></div>
+    <div class="modal-footer"><button class="btn btn-green" style="flex:1" onclick="gsEnd()">✅ إنهاء</button></div>
   </div>
 </div>
 <div class="modal-bg" id="modal-bmv">
@@ -1726,6 +1741,7 @@ addEventListener('pagehide',()=>{if(!SCAN_TOKEN&&lockCfg()){try{sessionStorage.s
 async function init(){
   if(SCAN_TOKEN){await scanBoot();return;}   // رابط تصوير: صفحة العميل المبسّطة بدل المنصة
   lockBoot();
+  bkInit();
   setTimeout(()=>{try{shareInit();}catch(e){}},0);
   applyBranding();
   document.getElementById('hdr-logo').src=LOGO_B64;
@@ -4553,11 +4569,17 @@ function officeSet(info){
   OFFICE=info?String(info.id):'';OFFICE_INFO=info||null;
   try{if(info)localStorage.setItem('mr_client',JSON.stringify(info));else localStorage.removeItem('mr_client');}catch(e){}
   try{if(info)sessionStorage.setItem('mr_office_open','1');else sessionStorage.removeItem('mr_office_open');}catch(e){}
+  try{if(info)localStorage.setItem('mr_office_t',String(Date.now()));else localStorage.removeItem('mr_office_t');}catch(e){}
   officeBar();
 }
 // شاشة البدء لمدير المنصة: عند تشغيل التطبيق من جديد تظهر قائمة العملاء ليختار منها.
 // نعود مباشرة إلى العميل المفتوح فقط في حالتين: إعادة تحميل الصفحة داخل الجلسة نفسها، أو وجود تعديلات لم تُرسَل بعد لذلك العميل.
-function officeResume(){try{return sessionStorage.getItem('mr_office_open')==='1';}catch(e){return true;}}
+// من خرج من التطبيق وعاد إليه خلال هذه المدة يرجع إلى العميل الذي كان يعمل عليه مباشرة بدل قائمة العملاء (وبعدها تُعرض القائمة)
+const OFFICE_KEEP_MS=12*3600*1000;
+function officeTouch(){try{if(OFFICE&&typeof role!=='undefined'&&role!=='none')localStorage.setItem('mr_office_t',String(Date.now()));}catch(e){}}
+window.addEventListener('pagehide',officeTouch);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)officeTouch();});
+function officeResume(){try{if(sessionStorage.getItem('mr_office_open')==='1')return true;return !!OFFICE&&(Date.now()-(Number(localStorage.getItem('mr_office_t'))||0))<OFFICE_KEEP_MS;}catch(e){return true;}}
 function officePending(){try{const d=JSON.parse(localStorage.getItem('mr_dirty_v1')||'null');return !!(d&&hasDirty(d));}catch(e){return true;}}
 function officeStartResume(){return officeResume()||officePending();}
 function officeBar(){
@@ -6031,7 +6053,7 @@ function shareReady(){
 function shareInit(){
   if(SCAN_TOKEN)return;
   let want=false,base=null;
-  try{const u=new URL(location.href);if(u.searchParams.has('shared')){want=Number(u.searchParams.get('shared'))>0;u.searchParams.delete('shared');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);}}catch(e){}
+  try{const u=new URL(location.href);if(u.searchParams.has('shared')){want=Number(u.searchParams.get('shared'))>0;u.searchParams.delete('shared');history.replaceState(history.state,'',u.pathname+(u.search||'')+u.hash);}}catch(e){}
   try{base=JSON.parse(localStorage.getItem('mr_scan_base')||'null');}catch(e){}
   if(base&&(!base.t||Date.now()-base.t>864e5)){try{localStorage.removeItem('mr_scan_base');}catch(e){}base=null;}
   if(!want&&!base)return;
@@ -6186,6 +6208,78 @@ function senderName(){const m=meObj();return m?m.name:(role==='admin'?'المش�
 
 // ============ PAGE NAV ============
 // تذكّر الصفحة والقسم المفتوحين: عند تحديث الصفحة (سحب من الأعلى) تبقى المنصة حيث كان المستخدم بدل العودة إلى الواجهة الأولى
+// ---- تحديد جنس تلاميذ القسم بالتتابع: يبدأ من الأول، وكل ضغطة (ذكر/أنثى) تحفظ وتنتقل إلى التالي ----
+let gsList=[],gsK=0,gsN=0;
+function openGseq(){
+  if(viewingYear)return;
+  if(!canEdit(curSC)){showToast('⚠️ هذا القسم غير مسند إليك');return;}
+  gsList=getStuByClass(curSC);if(!gsList.length){showToast('⚠️ لا يوجد تلاميذ في هذا القسم');return;}
+  gsK=0;gsN=0;gsRender();openModal('modal-gseq');
+}
+function gsRender(){
+  const s=gsList[gsK];if(!s)return;
+  $('gs-for').textContent=(S.classes[curSC]||'')+' — '+(gsK+1)+' من '+gsList.length;
+  $('gs-bar').style.width=Math.round((gsK+1)*100/gsList.length)+'%';
+  $('gs-name').textContent=(s.callNum?s.callNum+'. ':'')+s.name;
+  $('gs-cur').textContent='الحالي: '+(s.gender||'غير محدد');
+  $('gs-m').classList.toggle('on',s.gender==='ذكر');$('gs-f').classList.toggle('on',s.gender==='أنثى');
+}
+function gsSet(g){
+  const s=gsList[gsK];if(!s||!canEdit(s.classIdx))return;
+  if(s.gender!==g){
+    s.gender=g;dirty.stu[s.id]=JSON.parse(JSON.stringify(s));gsN++;
+    logEvent({k:'__edit',s:s.id,n:s.name,c:s.classIdx,fl:['الجنس'],o:''});
+    sv();
+  }
+  gsNext(true);
+}
+function gsNext(fromSet){if(gsK<gsList.length-1){gsK++;gsRender();}else if(fromSet===true)gsEnd();else showToast('هذا آخر تلميذ');}
+function gsPrev(){if(gsK>0){gsK--;gsRender();}}
+function gsEnd(){
+  closeModal('modal-gseq');
+  if(gsN)sv(true);
+  renderStuTable();try{updateStats();}catch(e){}
+  showToast(gsN?('✅ عُدّل جنس '+gsN+' تلميذًا'):'لم يتغير شيء');
+  gsN=0;
+}
+// ---- زر الرجوع في الهاتف: يغلق النافذة المفتوحة، ثم يعود إلى الصفحة السابقة، ولا يُخرج من التطبيق إلا بضغطتين متتاليتين ----
+var BK={armed:0,pages:[],busy:false,on:false};
+const BK_CLOSE={'modal-voice':()=>voClose(),'modal-gseq':()=>gsEnd()};
+function bkInit(){
+  if(SCAN_TOKEN||BK.on)return;BK.on=true;
+  try{
+    const st=history.state;
+    if(!(st&&st.mr==='guard')){history.replaceState({mr:'base'},'');history.pushState({mr:'guard'},'');}   // مدخل «حارس» يمتص أول ضغطة رجوع
+    window.addEventListener('popstate',bkPop);
+  }catch(e){}
+}
+function bkPush(){try{history.pushState({mr:'guard'},'');}catch(e){}}
+function bkPop(){
+  const st=history.state;
+  if(!(st&&st.mr==='base'))return;
+  if(bkBack()){bkPush();return;}
+  const now=Date.now();
+  if(now-BK.armed<2500){BK.armed=0;try{history.back();}catch(e){}return;}
+  BK.armed=now;showToast('↩️ اضغط رجوع مرة أخرى للخروج من التطبيق');bkPush();
+}
+function bkBack(){
+  const vis=id=>{const e=document.getElementById(id);return !!e&&getComputedStyle(e).display!=='none';};
+  if(vis('lockov'))return true;                       // مقفل: لا نغلق شيئًا ولا نخرج
+  if(document.getElementById('shr')){shareClose(true);return true;}
+  if(vis('print-overlay')){closeKashf();return true;}
+  const open=[...document.querySelectorAll('.modal-bg.open')];
+  if(open.length){const m=open[open.length-1],f=BK_CLOSE[m.id];if(f)f();else closeModal(m.id);return true;}
+  if(vis('dash-menu')){toggleMenu(false);return true;}
+  if(document.getElementById('plat-overlay').style.display==='flex'&&role!=='none'){closePlat();return true;}
+  while(BK.pages.length){
+    const n=BK.pages.pop(),pg=document.getElementById('page-'+n);
+    if(!pg||pg.classList.contains('active'))continue;
+    const tab=document.querySelector('.tab[onclick^="showPage(\''+n+'\'"]');
+    BK.busy=true;try{showPage(n,tab||null);}finally{BK.busy=false;}
+    return true;
+  }
+  return false;
+}
 const NAV_KEY='mr_nav_v1';
 function saveNav(){
   if(typeof role==='undefined'||role==='none'||!S||!S.classes)return;
@@ -6221,6 +6315,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 document.addEventListener('click',()=>setTimeout(saveNav,0),true);
 function showPage(name,el){
   const pg=document.getElementById('page-'+name);if(!pg)return;
+  try{const cur=(document.querySelector('.page.active')||{}).id||'',cn=cur.replace(/^page-/,'');if(typeof BK!=='undefined'&&BK&&!BK.busy&&cn&&cn!==name){BK.pages.push(cn);if(BK.pages.length>30)BK.pages.shift();}}catch(e){}
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   pg.classList.add('active');
