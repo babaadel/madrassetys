@@ -2609,6 +2609,11 @@ function parseBulkStu(text,defG){
   let lines=String(text||'').replace(/[‎‏‪-‮]/g,'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   const HDR=/^(الاسم|الاسم الكامل|اسم التلميذ|الرقم|رقم النداء|الرقم المدرسي|الرقم الوطني|الجنس|الهاتف|هاتف الولي|هاتف ولي الأمر|ولي الأمر|اسم الولي|تاريخ الازدياد|مكان الازدياد|الاسم بالفرنسية|name|nom)$/i;
   if(lines.length){const hc=lines[0].split(/\t|;|\||،|,/).map(c=>c.trim()).filter(Boolean);if(hc.length&&hc.some(c=>HDR.test(c))&&!/\d/.test(D(lines[0])))lines.shift();}
+  // عمود أرقام قصيرة بعد الاسم يُعدّ أرقام نداء إن كان متسلسلًا (1،2،3…)؛ وإلا قد يكون درجات فلا يُقرأ رقم نداء
+  let afterSeq=false;
+  {const tl=[];lines.forEach(ln=>{const cs=ln.split(/\t|;|\||،|,/).map(c=>c.trim()).filter(Boolean);let seen=false;
+      for(const c of cs){if(!seen){if(/[؀-ۿ]/.test(c)&&!GM.test(c)&&!GF.test(c))seen=true;continue;}const dn=D(c).replace(/[\s\-.]/g,'');if(/^\d{1,3}$/.test(dn)){tl.push(Number(dn));break;}}});
+   if(tl.length>=2){let up=0;for(let i=1;i<tl.length;i++)if(tl[i]===tl[i-1]+1)up++;afterSeq=up>=(tl.length-1)*0.7;}}
   const rows=[];let bad=0;
   for(const ln of lines){
     let cells=ln.split(/\t|;|\||،|,/).map(c=>c.trim()).filter(Boolean),r={callNum:'',name:'',nameFr:'',schoolNum:'',nni:'',gender:'',explicit:false};
@@ -2623,7 +2628,7 @@ function parseBulkStu(text,defG){
         else if(dn.length>=10&&!r.nni)r.nni=dn;
         else if(dn.length>3&&!r.schoolNum)r.schoolNum=dn;
         else if(dn.length>3&&!r.nni)r.nni=dn;
-        else if(dn.length<=3&&!r.name&&!r.callNum)r.callNum=dn;
+        else if(dn.length<=3&&!r.callNum&&(!r.name||afterSeq))r.callNum=dn;   // بعد الاسم: رقم نداء فقط إذا كان عمودًا متسلسلًا (جدول معكوس)، وإلا فقد يكون درجة
       }else if(/[؀-ۿ]/.test(c)){
         const t=c.replace(/\s+/g,' ');
         if(!r.name)r.name=t;   // أي نص عربي ثانٍ (مثل اسم الولي) يُتجاهل
