@@ -2169,7 +2169,7 @@ function gimpFlip(rows){
 // يبني خطة التطبيق: عناصر {id,sub,dom,val} + إحصاءات للمعاينة
 function gimpPlan(text,opts){
   const addUnm=!!(opts&&opts.addUnm);   // إضافة من لم يُطابَق كتلاميذ جدد (بأسمائهم وأرقامهم من اللائحة)
-  let rows=gimpRows(text);const R={items:[],rows:0,unmatched:[],unknown:[],cols:[],clip:0,clipL:[],badVals:0,skipAbs:0,err:'',blank:!rows.length,newStu:[],dupSame:0,flipped:false,listNew:0,trimTop:0,trimBot:0,trimTxt:'',numDiff:[]};
+  let rows=gimpRows(text);const R={items:[],rows:0,unmatched:[],unknown:[],cols:[],clip:0,clipL:[],badVals:0,skipAbs:0,err:'',blank:!rows.length,newStu:[],dupSame:0,flipped:false,listNew:0,trimTop:0,trimBot:0,trimTxt:'',numDiff:[],snHit:0,otherSn:[]};
   if(!rows.length)return R;
   const subs=getSubs(curGC),stus=getStuByClass(curGC),nm=nrmName;
   const findSub=h=>{
@@ -2182,10 +2182,17 @@ function gimpPlan(text,opts){
     return null;
   };
   const CALLH=/^(رقم النداء|النداء|الرقم|رقم|م|n°|n|no|num)$/i,NAMEH=/^(الاسم|الاسم الكامل|اسم التلميذ|اسم الطالب|التلميذ|التلميذة|الطالب|الطالبة|nom|name)$/i;
+  // الرقم المدرسي: عنوان العمود، وتطبيع القيمة (أرقام هندية، فراغات، «.0» من Excel، أصفار بادئة)
+  const SCHH=/^(الرقم المدرسي|رقم مدرسي|الرقم المدرسى|الرقم المدرس|رقم التسجيل|الرقم التسجيلي|n° ?scolaire|numéro scolaire|numero scolaire|matricule|school ?(no|num|number|id))$/i;
+  const snNorm=v=>{let t=String(v==null?'':v).replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[۰-۹]/g,x=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(x)).trim().replace(/\.0+$/,'');t=t.replace(/[^0-9A-Za-z\u0600-\u06FF]/g,'').toLowerCase();return /^\d+$/.test(t)?t.replace(/^0+(?=\d)/,''):t;};
+  const snSet=new Map(),snOther=new Map();
+  stus.forEach(x=>{const k=x.schoolNum?snNorm(x.schoolNum):'';if(k.length>=3&&!snSet.has(k))snSet.set(k,x);});
+  (S.students||[]).forEach(x=>{if(x.classIdx!==curGC&&x.schoolNum){const k=snNorm(x.schoolNum);if(k.length>=3&&!snOther.has(k))snOther.set(k,x);}});
+  const snFrac=(arr,i)=>{let a=0,b=0;arr.forEach(r=>{const k=snNorm(r[i]);if(!k)return;a++;if(snSet.has(k))b++;});return a?b/a:0;};
   // ===== نقتصر على الجدول وحده: نتجاوز ما قبله (عناوين، اسم المدرسة…) وما بعده (توقيعات، ملاحظات) =====
   const FOOT=/^(المعلم|المعلمة|المدير|المديرة|الختم|التوقيع|توقيع|الإمضاء|الامضاء|ملاحظ|المفتش|مفتش)/,SKIPN=/^(المجموع|المعدل|المتوسط|متوسط|عدد|الناجح|الراسب|النسبة|الترتيب|أعلى|أدنى)/;
   const hasNum=r=>r.some(c=>c!==''&&giNum(c)!==null);
-  const isHdrRow=r=>{let nh=false,o=0,sc=0;r.forEach(c=>{if(c==='')return;if(NAMEH.test(c))nh=true;else if(CALLH.test(c))o++;if(findSub(c))sc++;});return (nh&&(o+sc)>=1)||sc>=2;};
+  const isHdrRow=r=>{let nh=false,o=0,sc=0;r.forEach(c=>{if(c==='')return;if(NAMEH.test(c))nh=true;else if(CALLH.test(c)||SCHH.test(c))o++;if(findSub(c))sc++;});return (nh&&(o+sc)>=1)||sc>=2;};
   {
     let hi=-1;for(let i=0;i<Math.min(rows.length,40);i++){if(isHdrRow(rows[i])){hi=i;break;}}
     const dataLike=r=>hasNum(r)&&r.some(c=>c!==''&&giNum(c)===null&&/[A-Za-z\u00C0-\u024F\u0600-\u06FF]{2,}/.test(c)&&!/^(غ|غائب|غائبة|abs|abs\.|absent)$/i.test(c));
@@ -2197,20 +2204,32 @@ function gimpPlan(text,opts){
     if(!rows.length)rows=[[]];
   }
   let r0=rows[0];
-  const hdr=r0.some((c,i)=>c!==''&&(CALLH.test(c)||NAMEH.test(c)||findSub(c)));
+  const hdr=r0.some((c,i)=>c!==''&&(CALLH.test(c)||SCHH.test(c)||NAMEH.test(c)||findSub(c)));
   if(!hdr){const fl=gimpFlip(rows);if(fl){rows=fl;r0=rows[0];R.flipped=true;}}
-  let callC=-1,nameC=-1,map={},data=rows;
+  let callC=-1,nameC=-1,schC=-1,map={},data=rows;const unk={};
   if(hdr){
     data=rows.slice(1);
     r0.forEach((c,i)=>{
       if(c==='')return;
-      if(CALLH.test(c)&&callC<0)callC=i;else if(NAMEH.test(c)&&nameC<0)nameC=i;
-      else{const t=findSub(c);if(t)map[i]=t;else if(i>0||(callC<0&&nameC<0))R.unknown.push(c);}
+      if(SCHH.test(c)&&schC<0)schC=i;
+      else if(CALLH.test(c)&&callC<0)callC=i;else if(NAMEH.test(c)&&nameC<0)nameC=i;
+      else{const t=findSub(c);if(t)map[i]=t;else if(i>0||(callC<0&&nameC<0)){R.unknown.push(c);unk[i]=c;}}
     });
-    if(callC<0&&nameC<0){if(giNum(data[0]&&data[0][0])!==null)callC=0;else nameC=0;}
+    if(snSet.size&&schC<0){   // عمود أرقام مدرسية بلا عنوان واضح (أو عنوانه «الرقم»): نكتشفه من محتواه
+      const cand=Object.keys(unk).map(Number);if(callC>=0)cand.push(callC);
+      for(const i of cand){if(snFrac(data,i)>=.5){schC=i;if(i===callC)callC=-1;else R.unknown=R.unknown.filter(x=>x!==unk[i]);break;}}
+    }
+    if(callC<0&&nameC<0&&schC<0){if(giNum(data[0]&&data[0][0])!==null)callC=0;else nameC=0;}
   }else{
     const a=r0[0],b=r0[1];let st=1;
-    if(giNum(a)!==null&&b!==undefined&&b!==''&&giNum(b)===null){callC=0;nameC=1;st=2;}
+    let sc=-1;if(snSet.size){for(let i=0;i<Math.min(2,r0.length);i++){if(snFrac(rows,i)>=.5){sc=i;break;}}}
+    if(sc>=0){   // جدول بلا عناوين: العمود الأول (أو الثاني) أرقام مدرسية
+      let k=0;
+      if(sc===1){if(giNum(a)!==null)callC=0;else nameC=0;schC=1;k=2;}else{schC=0;k=1;}
+      const b2=r0[k];if(nameC<0&&b2!==undefined&&b2!==''&&giNum(b2)===null){nameC=k;k++;}
+      st=k;
+    }
+    else if(giNum(a)!==null&&b!==undefined&&b!==''&&giNum(b)===null){callC=0;nameC=1;st=2;}
     else if(giNum(a)!==null){callC=0;st=1;}
     else{nameC=0;st=1;}
     subs.forEach((s,k)=>{if(st+k<r0.length||data.some(r=>r[st+k]!==undefined&&r[st+k]!==''))map[st+k]={sub:s.name};});
@@ -2223,7 +2242,8 @@ function gimpPlan(text,opts){
   const clash=(a,b)=>{for(const [k,v] of a)if(b.has(k)&&b.get(k)!==v)return true;return false;};
   data.forEach(r=>{
     let st=null,nw=null;const rv=rowVals(r);
-    if(callC>=0){const n=giNum(r[callC]);if(n!==null)st=stus.find(x=>parseInt(x.callNum)===n)||null;}
+    if(schC>=0){const k=snNorm(r[schC]);if(k&&snSet.has(k)){st=snSet.get(k);R.snHit++;}}   // الرقم المدرسي أدق من رقم النداء والاسم
+    if(!st&&callC>=0){const n=giNum(r[callC]);if(n!==null)st=stus.find(x=>parseInt(x.callNum)===n)||null;}
     if(!st&&nameC>=0&&r[nameC]){
       const q=nm(r[nameC]),same=stus.filter(x=>nm(x.name)===q);
       if(same.length){
@@ -2238,20 +2258,22 @@ function gimpPlan(text,opts){
       }else if(q.length>=4){const c=stus.filter(x=>{const y=nm(x.name);return y.includes(q)||q.includes(y);});if(c.length===1)st=c[0];}
     }
     {const nmc=nameC>=0?String(r[nameC]||'').trim():'';if(nmc&&SKIPN.test(nmc))return;}   // سطر مجاميع أو إحصاءات لا تلميذ
-    if(st&&callC>=0&&nameC>=0&&r[nameC]){   // الرقم طابق تلميذًا باسم مختلف تمامًا: تنبيه
+    if(st&&(callC>=0||schC>=0)&&nameC>=0&&r[nameC]){   // الرقم طابق تلميذًا باسم مختلف تمامًا: تنبيه
       const q2=nm(r[nameC]),y2=nm(st.name);
       if(q2&&y2&&q2!==y2&&!(q2.length>=4&&(y2.includes(q2)||q2.includes(y2)))&&q2.split(' ')[0]!==y2.split(' ')[0])R.numDiff.push({f:String(r[nameC]).trim(),a:st.name});
     }
-    if(!st&&!nw&&addUnm){   // تلميذ غير موجود في القسم: يُضاف باسمه ورقمه من اللائحة
+    const snR=schC>=0?snNorm(r[schC]):'',snOt=snR&&snOther.has(snR)?snOther.get(snR):null;
+    if(!st&&!nw&&addUnm&&!snOt){   // تلميذ غير موجود في القسم: يُضاف باسمه ورقمه من اللائحة
       const nmv=nameC>=0?String(r[nameC]||'').trim():'';
       if(nmv&&giNum(nmv)===null&&nm(nmv).length>=3){
         const q3=nm(nmv),h2=lhist[q3]||[],mm=rv.size?h2.find(p=>!clash(p.rv,rv)):h2[0];
         if(mm){nw=mm.nw;R.dupSame++;}
-        else{const cnv=callC>=0?giNum(r[callC]):null;nw={name:nmv,gender:'',items:[],seen:{},list:1,cn:(cnv!==null&&Number.isInteger(cnv)&&cnv>0)?cnv:null};R.newStu.push(nw);R.listNew++;}
+        else{const cnv=callC>=0?giNum(r[callC]):null;nw={name:nmv,gender:'',items:[],seen:{},list:1,cn:(cnv!==null&&Number.isInteger(cnv)&&cnv>0)?cnv:null,sn:(snR&&snR.length>=3)?String(r[schC]).trim().replace(/\.0+$/,''):''};R.newStu.push(nw);R.listNew++;}
         (lhist[q3]||(lhist[q3]=[])).push({nw,rv});
       }
     }
-    if(!st&&!nw){const lab=(nameC>=0&&r[nameC])||(callC>=0&&r[callC])||'';if(lab&&SKIPN.test(String(lab).trim()))return;if(lab||cols.some(i=>r[i]))R.unmatched.push(lab||'—');return;}
+    if(!st&&!nw&&snOt)R.otherSn.push(String((nameC>=0&&r[nameC])||snOt.name)+' ← '+(S.classes[snOt.classIdx]||'قسم آخر'));
+    if(!st&&!nw){const lab=(nameC>=0&&r[nameC])||(callC>=0&&r[callC])||(schC>=0&&r[schC])||'';if(lab&&SKIPN.test(String(lab).trim()))return;if(lab||cols.some(i=>r[i]))R.unmatched.push(lab||'—');return;}
     if(st){
       R.rows++;
       if(isExAbs(st.id,curEx)){R.skipAbs++;return;}
@@ -2588,6 +2610,8 @@ function gimpPreview(){
   {const dn=R.newStu.filter(x=>!x.list),ln=R.newStu.filter(x=>x.list);
    if(dn.length)h+='<div style="color:#075985">➕ '+dn.length+' تلميذًا جديدًا: اسم تكرّر في الجدول بدرجات مختلفة عن نظيره، فيُضاف تلميذًا آخر بالاسم نفسه ('+dn.slice(0,4).map(x=>esc(x.name)).join('، ')+'). راجع جنسه ورقمه بعد التطبيق.</div>';
    if(ln.length)h+='<div style="color:#075985">➕ <b>'+ln.length+'</b> تلميذًا جديدًا سيُضاف من اللائحة (غير موجودين في القسم): '+overList(ln,x=>esc(x.name)+(x.cn?' ['+x.cn+']':''))+'<br><small>إن كان بينهم اسم مكتوب بخطأ إملائي لتلميذ موجود فألغِ الخانة أعلاه وصحّح الاسم في الجدول.</small></div>';}
+  if(R.snHit)h+='<div style="color:#075985">🔑 طُوبق <b>'+R.snHit+'</b> تلميذًا بالرقم المدرسي.</div>';
+  if(R.otherSn.length)h+='<div style="color:#b45309">⚠️ '+R.otherSn.length+' سطرًا رقمه المدرسي لتلميذ في قسم آخر فلم يُدوَّن ولم يُضَف: '+overList(R.otherSn,x=>esc(x))+'</div>';
   if(R.numDiff.length)h+='<div style="color:#b45309">⚠️ '+R.numDiff.length+' سطرًا رقم ندائه يطابق تلميذًا باسم مختلف (تُدوَّن درجاته للتلميذ صاحب الرقم): '+overList(R.numDiff,x=>esc(x.f)+' ← '+esc(x.a))+'</div>';
   if(R.dupSame)h+='<div style="color:#555">ℹ️ '+R.dupSame+' سطرًا مكررًا بلا تعارض في الدرجات دُمج مع نظيره.</div>';
   if(R.unmatched.length)h+='<div style="color:#b45309">⚠️ لم يُطابَق في هذا القسم ('+R.unmatched.length+'): '+R.unmatched.slice(0,6).map(esc).join('، ')+(R.unmatched.length>6?'…':'')+' — تُتجاهل أسطرهم.</div>';
@@ -2612,7 +2636,7 @@ function gimpApply(){
     const used=new Set(S.students.filter(x=>x.classIdx===curGC).map(x=>parseInt(x.callNum)||0));let nxt=Math.max(0,...used)+1;const base=Date.now();
     R.newStu.forEach((p,i)=>{
       let cnv;if(p.cn&&!used.has(p.cn))cnv=p.cn;else{while(used.has(nxt))nxt++;cnv=nxt++;}used.add(cnv);   // رقم اللائحة إن كان حرًّا وإلا الرقم التالي
-      const rec={id:base+i,callNum:String(cnv),name:p.name,schoolNum:'',nni:'',nameFr:'',gender:p.gender,classIdx:curGC};
+      const rec={id:base+i,callNum:String(cnv),name:p.name,schoolNum:p.sn||'',nni:'',nameFr:'',gender:p.gender,classIdx:curGC};
       S.students.push(rec);dirty.stu[rec.id]=JSON.parse(JSON.stringify(rec));logEvent({k:'__add',s:rec.id,n:rec.name,c:curGC});added++;
       p.items.forEach(it=>{if(it.dom){if(setD(rec.id,curEx,it.sub,it.dom,it.val)!==false)n++;}else{setG(rec.id,curEx,it.sub,it.val);n++;}});
     });
