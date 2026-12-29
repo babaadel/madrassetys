@@ -1245,7 +1245,7 @@ let curSC=0,curGC=0,curEx=1,curRkC=0,curRkEx=1,curPrC=0,curPrEx=1;
 let saveTimer=null;
 
 // ============ JSONBIN SYNC (دمج آمن لعدة مستخدمين) ============
-const ADMIN_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','staff','students','schedule','satt','archive','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool','passMark','passCls','opts','optsCls'];
+const ADMIN_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','staff','students','schedule','satt','archive','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool','schInfo','passMark','passCls','opts','optsCls'];
 function newDirty(){return {year:false,admin:false,g:{},att:{},login:{},loginSet:{},stu:{}};}
 let dirty=newDirty(),saving=false,againSave=false,inflight=null;
 // نمط المكتب: مدير المنصة يفتح «عملاء» داخل حسابه (مدارس فردية أنشأها هو، حقل o في وثيقة المدرسة). OFFICE = رمز العميل المفتوح
@@ -1407,7 +1407,7 @@ function stable(x){
   if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}';
   return JSON.stringify(x===undefined?null:x);
 }
-const CFG_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','lev','schedule','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool','passMark','passCls','opts','optsCls'];
+const CFG_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','lev','schedule','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool','schInfo','passMark','passCls','opts','optsCls'];
 function cfgOf(st){const o={};CFG_KEYS.forEach(k=>{if(st[k]!==undefined)o[k]=st[k];});return clean(o);}
 function staffOf(st){return clean({list:(st.staff||[])});}
 function userDocOf(st){const cl={};(st.classIdxs||[]).forEach(i=>{cl[String(i)]=true;});return {role:isDirRec(st)?'admin':'teacher',staffId:st.id,name:st.name||'',classes:cl};}
@@ -1653,6 +1653,7 @@ function normalizeState(){
   if(!Array.isArray(S.resRules))S.resRules=[];
   if(!S.subMax||typeof S.subMax!=='object'||Array.isArray(S.subMax))S.subMax={};
   if(!S.clsSchool||typeof S.clsSchool!=='object'||Array.isArray(S.clsSchool))S.clsSchool={};
+  if(!S.schInfo||typeof S.schInfo!=='object'||Array.isArray(S.schInfo))S.schInfo={};   // ترويسة كل مدرسة أخرى: {مفتاح-المدرسة:{reg,dist}}
   if(typeof S.passMark!=='number'||!isFinite(S.passMark)||S.passMark<=0||S.passMark>=SCALE)S.passMark=PASS_DEF;
   if(!S.passCls||typeof S.passCls!=='object'||Array.isArray(S.passCls))S.passCls={};
   if(!S.opts||typeof S.opts!=='object'||Array.isArray(S.opts))S.opts={};
@@ -1847,6 +1848,10 @@ function renderSetup(){
       <div class="fg"><label>➕ إضافة قسم جديد (مثل شعبة ثانية لنفس السنة) — يتبع منهج:</label><select id="xc-lev">${S.classes.slice(0,NLEV).map((c,i)=>`<option value="${i}">${esc(c)}</option>`).join('')}</select></div>
       <div class="fg"><label>في مدرسة (اختياري):</label><input id="xc-sch" list="sch-dl2" placeholder="${esc(S.school||'المدرسة الأساسية')}"><datalist id="sch-dl2">${schList().map(x=>'<option value="'+esc(x.n)+'">').join('')}</datalist></div>
       <button class="btn btn-sm btn-green" style="margin-bottom:6px" onclick="addExtraClass()">➕ إضافة</button>
+    </div>
+    <div class="fr" style="align-items:flex-end;margin-top:2px">
+      <div class="fg"><label>إن كانت المدرسة في ولاية أخرى (اختياري) — الإدارة الجهوية:</label><input id="xc-reg" placeholder="الإدارة الجهوية بولاية …"></div>
+      <div class="fg"><label>المفتشية:</label><input id="xc-dist" placeholder="مفتشية التعليم بمقاطعة …"></div>
     </div>`;
   {
     // قسم في مدرسة أخرى (اختياري): يُطبع اسمها في ترويسة كشوف ذلك القسم بدل اسم المدرسة العام
@@ -1856,6 +1861,15 @@ function renderSetup(){
     h+=`<details style="margin-top:10px;border-top:1px dashed #d1d5db;padding-top:8px"${any?' open':''}><summary style="cursor:pointer;font-weight:800">🏫 نقل قسم موجود إلى مدرسة أخرى (اختياري)</summary>
       <div style="font-size:12px;color:#555;margin:6px 0"><b>لقسم جديد في مدرسة أخرى استعمل «➕ إضافة قسم جديد» أعلاه واختر المدرسة هناك.</b> أما هنا فتغيّر مدرسة قسم موجود (يذهب بتلاميذه): اكتب اسم المدرسة غير «${esc(S.school||'المدرسة')}» أمام القسم، فتظهر في ترويسة كشوفه. اتركه فارغًا لبقية الأقسام، ثم اضغط «حفظ الأقسام». تُجمَّع الأقسام في كل القوائم بحسب المدرسة، ويظهر محوّل المدرسة في الترويسة.</div><datalist id="sch-dl">`+schList().map(x=>'<option value="'+esc(x.n)+'">').join('')+`</datalist>`+
       vis.map(i=>`<div class="fg" style="margin-bottom:6px"><label>${esc(S.classes[i]||('القسم '+(i+1)))}</label><input id="csc-${i}" list="sch-dl" value="${esc((S.clsSchool||{})[i]||'')}" placeholder="${esc(S.school||'اسم المدرسة')}"></div>`).join('')+`</details>`;
+  }
+  {
+    // ترويسة المدارس الأخرى: مدرسة في ولاية أو مقاطعة أخرى لها إدارتها جهوية ومفتشيتها
+    const oth=schList().filter(x=>x.k!==schKey(S.school));
+    if(oth.length)h+=`<div style="margin-top:12px;border-top:1px dashed #d1d5db;padding-top:8px"><div style="font-weight:800">🌍 ترويسة المدارس الأخرى (ولاية أو مفتشية مختلفة)</div>
+      <div style="font-size:12px;color:#555;margin:6px 0">تُطبع في كشوف أقسام تلك المدرسة بدل سطرَي «${esc(S.regLine||'الإدارة الجهوية')}» و«${esc(S.distLine||'المفتشية')}». اتركهما فارغين إن كانت في نفس ولايتك ومقاطعتك، ثم اضغط «حفظ الأقسام».</div>`+
+      oth.map((x,j)=>{const m=(S.schInfo||{})[x.k]||{};return `<div class="fg" style="margin-bottom:8px"><label>${esc(x.n)}</label>
+        <input id="si-r-${j}" data-k="${esc(x.k)}" value="${esc(m.reg||'')}" placeholder="الإدارة الجهوية بولاية …" style="margin-bottom:4px">
+        <input id="si-d-${j}" value="${esc(m.dist||'')}" placeholder="مفتشية التعليم بمقاطعة …"></div>`;}).join('')+`</div>`;
   }
   document.getElementById('classes-setup').innerHTML=h;
 }
@@ -1877,13 +1891,17 @@ function addExtraClass(){
   if(!isAdmin||viewingYear)return;
   if(S.classes.length>=24){showToast('⚠️ بلغتَ الحد الأقصى للأقسام (24)');return;}
   const lv=Number(document.getElementById('xc-lev').value)||0,base=S.classes[lv]||('السنة '+(lv+1)),L=['ب','ج','د','هـ','و','ز'];
-  let name='',k=0;do{name=base+' ('+L[k]+')';k++;}while(S.classes.includes(name)&&k<L.length);
+  // الاسم يُقارَن داخل المدرسة نفسها فقط: لكل مدرسة أقسامها المستقلة، فقسم مدرسة أخرى يأخذ اسم السنة كما هو («السنة الثانية أ») دون «(ب)» ما لم يتكرر عندها
+  const xs0=(document.getElementById('xc-sch')||{value:''}).value.trim(),tk=(xs0&&schKey(xs0)!==schKey(S.school))?schKey(xs0):schKey(S.school);
+  const taken=new Set((S.classes||[]).filter((c,i)=>schKeyOf(i)===tk));
+  let name=base,k=0;while(taken.has(name)&&k<L.length){name=base+' ('+L[k]+')';k++;}
   if(!S.lev||typeof S.lev!=='object')S.lev={};
   S.classes.push(name);S.lev[S.classes.length-1]=lv;
   {const xe=document.getElementById('xc-sch'),xv=xe?xe.value.trim():'';
-   if(xv&&schKey(xv)!==schKey(S.school)){if(!S.clsSchool||typeof S.clsSchool!=='object')S.clsSchool={};const ex=schList().find(q=>q.k===schKey(xv));S.clsSchool[S.classes.length-1]=ex?ex.n:xv;}}   // القسم الجديد في مدرسة أخرى إن اختيرت
+   if(xv&&schKey(xv)!==schKey(S.school)){if(!S.clsSchool||typeof S.clsSchool!=='object')S.clsSchool={};const ex=schList().find(q=>q.k===schKey(xv));S.clsSchool[S.classes.length-1]=ex?ex.n:xv;
+   {const rg=(document.getElementById('xc-reg')||{value:''}).value.trim(),ds=(document.getElementById('xc-dist')||{value:''}).value.trim();if(rg||ds){if(!S.schInfo||typeof S.schInfo!=='object')S.schInfo={};S.schInfo[schKey(xv)]={reg:rg,dist:ds};}}}}   // القسم الجديد في مدرسة أخرى إن اختيرت
   const me=SOLO?soloMe():null;if(me){me.classIdxs=[...new Set([...(me.classIdxs||[]),S.classes.length-1])].sort((a,b)=>a-b);}   // قسم جديد للعميل يظهر له فورًا
-  sv();updateHdr();mkAllCtabs();renderSetup();showToast('✅ أُضيف القسم «'+name+'» — غيّر اسمه إن شئت ثم اضغط حفظ الأقسام');
+  sv();updateHdr();mkAllCtabs();renderSetup();{const os=S.clsSchool&&S.clsSchool[S.classes.length-1],oi=os&&(S.schInfo||{})[schKey(os)];showToast('✅ أُضيف القسم «'+name+'» — غيّر اسمه إن شئت ثم اضغط حفظ الأقسام'+(os&&!oi?'. وإن كانت مدرسته في ولاية أخرى فاكتب إدارتها الجهوية ومفتشيتها في «ترويسة المدارس الأخرى» أسفل':''),os&&!oi?6500:undefined);}
 }
 function delExtraClass(){
   if(!isAdmin||viewingYear)return;
@@ -1923,6 +1941,9 @@ function saveClasses(){
   }
   if(moves.length&&!confirm('⚠️ ستنتقل أقسام فيها تلاميذ إلى مدرسة أخرى بتلاميذها كلهم:\n'+moves.join('\n')+'\n\nإن أردت قسمًا جديدًا في مدرسة أخرى فاضغط «إلغاء» واستعمل «➕ إضافة قسم جديد» واختر المدرسة هناك.\nهل تنقل هذه الأقسام فعلًا؟')){renderSetup();return;}
   plan.forEach(x=>{if(x.v)S.clsSchool[x.i]=x.v;else delete S.clsSchool[x.i];});
+  {if(!S.schInfo||typeof S.schInfo!=='object')S.schInfo={};
+   document.querySelectorAll('#classes-setup input[id^="si-r-"]').forEach(r=>{const k=r.getAttribute('data-k'),d=document.getElementById('si-d-'+r.id.slice(5));if(!k||!d)return;
+     const reg=r.value.trim(),ds=d.value.trim();if(reg||ds)S.schInfo[k]={reg:reg,dist:ds};else delete S.schInfo[k];});}
   sv();updateHdr();mkAllCtabs();showToast('✅ تم حفظ الأقسام');
 }
 function schRenderSel(){
@@ -1940,8 +1961,7 @@ function updateHdr(){
   try{schRenderSel();}catch(e){}
   {const sk=schSel(),sn=sk?(schList().find(x=>x.k===sk)||{}).n:'';if(sn)document.getElementById('hdr-school').textContent=sn;else
   if(S.school)document.getElementById('hdr-school').textContent=S.school;}
-  document.getElementById('hdr-region').textContent=S.regLine||'';
-  document.getElementById('hdr-dist').textContent=S.distLine||'';
+  {const ln=schLines(schSel());document.getElementById('hdr-region').textContent=ln.reg||'';document.getElementById('hdr-dist').textContent=ln.dist||'';}
 }
 // عدّادات الترويسة: عدد التلاميذ والذكور والإناث والناجحين (بآخر امتحان مُدخَل) في كل الأقسام
 function updateStats(){
@@ -3850,13 +3870,18 @@ function kashFit(root){
 }
 // اسم المدرسة لقسم معيّن: قد يكون للعميل قسم في مدرسة أخرى، وإلا فاسم المدرسة العام
 function schoolOf(ci){const v=(ci===null||ci===undefined)?'':(S.clsSchool||{})[ci];return String(v||S.school||'');}
+// سطرا الإدارة الجهوية والمفتشية: للمدرسة الأساسية من الإعداد العام، ولمدرسة أخرى (قد تكون في ولاية أخرى) من بياناتها إن كُتبت
+function schLines(k){const m=(S.schInfo||{})[k];
+  if(k&&k!==schKey(S.school)&&m&&(String(m.reg||'').trim()||String(m.dist||'').trim()))return {reg:String(m.reg||'').trim(),dist:String(m.dist||'').trim()};
+  return {reg:S.regLine||'',dist:S.distLine||''};}
+function linesOf(ci){return schLines((ci===null||ci===undefined)?'':schKeyOf(ci));}
 function bulHeader(ci,examTitle,ttl,topOnly,clsLabel){
   return `<div class="bul-top">
       <div class="bul-side"><div class="bul-blk">
         ${H.country?`<div>${esc(H.country)}</div>`:''}
         ${H.ministry?`<div>${esc(H.ministry)}</div>`:''}
-        ${S.regLine?`<div>${esc(S.regLine)}</div>`:''}
-        ${S.distLine?`<div>${esc(S.distLine)}</div>`:''}
+        ${linesOf(ci).reg?`<div>${esc(linesOf(ci).reg)}</div>`:''}
+        ${linesOf(ci).dist?`<div>${esc(linesOf(ci).dist)}</div>`:''}
       </div></div>
       ${LOGO_B64?`<img class="bul-logo" src="${LOGO_B64}">`:'<span></span>'}
       <div class="bul-side l"><div class="bul-blk">
@@ -7097,6 +7122,7 @@ function xlsxBlob(sheets){
   sheets.forEach((sh,i)=>files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:U(xlSheetXml(sh))}));
   return zipStore(files);
 }
+function xlShName(cn,ci){return multiSch()?cn+' · '+schoolOf(ci):cn;}   // أقسام متشابهة الاسم في مدارس مختلفة: اسم الورقة يذكر المدرسة
 function xlTitle(cn,what,ci){return {v:'مدرسة '+(schoolOf(ci)||'—')+' — '+cn+' — '+what+(S.year?' — '+S.year:''),s:4};}
 function xlResultsSheets(ex){
   const out=[];
@@ -7128,7 +7154,7 @@ function xlResultsSheets(ex){
     if(ex===3)sm.push({v:mean(sat.map(s=>parseFloat(calcYearAvg(s.id,ci)))),s:8});
     sm.push({v:null,s:5},{v:null,s:5});
     rows.push(sm);
-    out.push({name:cn,rows:rows,freeze:2,widths:[6,14,30,8].concat(subs.map(()=>12),[10,9],ex===3?[11]:[],[16,9])});
+    out.push({name:xlShName(cn,ci),rows:rows,freeze:2,widths:[6,14,30,8].concat(subs.map(()=>12),[10,9],ex===3?[11]:[],[16,9])});
   });
   return out;
 }
@@ -7140,7 +7166,7 @@ function xlListSheets(){
     const head=['ر.ت','الرقم المدرسي','الاسم','الاسم بالفرنسية','الجنس','مكان الازدياد','رقم التعريف الوطني'];
     const rows=[[xlTitle(cn,'قائمة التلاميذ',ci)],head.map(h=>({v:h,s:1}))];
     stus.forEach(s=>rows.push([{v:numOrStr(s.callNum),s:3},{v:String(s.schoolNum||''),s:3},{v:s.name,s:2},{v:s.nameFr||'',s:2},{v:s.gender||'',s:3},{v:s.bplace||'',s:2},{v:String(s.nni||''),s:3}]));
-    out.push({name:cn,rows:rows,freeze:2,widths:[6,14,30,24,8,18,16]});
+    out.push({name:xlShName(cn,ci),rows:rows,freeze:2,widths:[6,14,30,24,8,18,16]});
   });
   return out;
 }
