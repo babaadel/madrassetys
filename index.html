@@ -1245,7 +1245,7 @@ let curSC=0,curGC=0,curEx=1,curRkC=0,curRkEx=1,curPrC=0,curPrEx=1;
 let saveTimer=null;
 
 // ============ JSONBIN SYNC (دمج آمن لعدة مستخدمين) ============
-const ADMIN_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','staff','students','schedule','satt','archive','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool','schInfo','passMark','passCls','opts','optsCls'];
+const ADMIN_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','staff','students','schedule','satt','archive','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool','schInfo','clsPrice','passMark','passCls','opts','optsCls'];
 function newDirty(){return {year:false,admin:false,g:{},att:{},login:{},loginSet:{},stu:{}};}
 let dirty=newDirty(),saving=false,againSave=false,inflight=null;
 // نمط المكتب: مدير المنصة يفتح «عملاء» داخل حسابه (مدارس فردية أنشأها هو، حقل o في وثيقة المدرسة). OFFICE = رمز العميل المفتوح
@@ -1407,7 +1407,7 @@ function stable(x){
   if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}';
   return JSON.stringify(x===undefined?null:x);
 }
-const CFG_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','lev','schedule','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool','schInfo','passMark','passCls','opts','optsCls'];
+const CFG_KEYS=['school','year','district','region','regLine','distLine','schoolFr','regLineFr','distLineFr','motto','classes','lev','schedule','dirPhone','examClosed','examDates','timetable','sweep','library','announce','resRules','subMax','clsSchool','schInfo','clsPrice','passMark','passCls','opts','optsCls'];
 function cfgOf(st){const o={};CFG_KEYS.forEach(k=>{if(st[k]!==undefined)o[k]=st[k];});return clean(o);}
 function staffOf(st){return clean({list:(st.staff||[])});}
 function userDocOf(st){const cl={};(st.classIdxs||[]).forEach(i=>{cl[String(i)]=true;});return {role:isDirRec(st)?'admin':'teacher',staffId:st.id,name:st.name||'',classes:cl};}
@@ -1653,7 +1653,8 @@ function normalizeState(){
   if(!Array.isArray(S.resRules))S.resRules=[];
   if(!S.subMax||typeof S.subMax!=='object'||Array.isArray(S.subMax))S.subMax={};
   if(!S.clsSchool||typeof S.clsSchool!=='object'||Array.isArray(S.clsSchool))S.clsSchool={};
-  if(!S.schInfo||typeof S.schInfo!=='object'||Array.isArray(S.schInfo))S.schInfo={};   // ترويسة كل مدرسة أخرى: {مفتاح-المدرسة:{reg,dist}}
+  if(!S.schInfo||typeof S.schInfo!=='object'||Array.isArray(S.schInfo))S.schInfo={};
+  if(!S.clsPrice||typeof S.clsPrice!=='object'||Array.isArray(S.clsPrice))S.clsPrice={};   // سعر كل قسم (خدمة المكتب): {رقم-القسم:مبلغ}   // ترويسة كل مدرسة أخرى: {مفتاح-المدرسة:{reg,dist}}
   if(typeof S.passMark!=='number'||!isFinite(S.passMark)||S.passMark<=0||S.passMark>=SCALE)S.passMark=PASS_DEF;
   if(!S.passCls||typeof S.passCls!=='object'||Array.isArray(S.passCls))S.passCls={};
   if(!S.opts||typeof S.opts!=='object'||Array.isArray(S.opts))S.opts={};
@@ -1837,13 +1838,16 @@ function renderSetup(){
     h+=`<div class="fr" style="margin-bottom:6px">
       <div class="fg" style="max-width:28px;flex:none;padding-top:22px;text-align:center;font-weight:800;color:var(--gm)">${i+1}</div>
       <div class="fg"><label>القسم ${i+1}</label><input id="cls-${i}" value="${esc(S.classes[i]||'')}"></div>
+      <div class="fg" style="max-width:96px;flex:none"><label>السعر</label><input id="cpr-${i}" inputmode="numeric" value="${(S.clsPrice||{})[i]||''}" placeholder="0" oninput="cprSum()"></div>
     </div>`;
   for(let i=NLEV;i<S.classes.length;i++)
     h+=`<div class="fr" style="margin-bottom:6px">
       <div class="fg" style="max-width:28px;flex:none;padding-top:22px;text-align:center;font-weight:800;color:var(--gm)">${i+1}</div>
       <div class="fg"><label>قسم إضافي — يتبع منهج ${esc(S.classes[levOf(i)]||('السنة '+(levOf(i)+1)))}</label><input id="cls-${i}" value="${esc(S.classes[i]||'')}"></div>
+      <div class="fg" style="max-width:96px;flex:none"><label>السعر</label><input id="cpr-${i}" inputmode="numeric" value="${(S.clsPrice||{})[i]||''}" placeholder="0" oninput="cprSum()"></div>
       ${i===S.classes.length-1?'<button class="btn btn-sm btn-red" style="align-self:flex-end;margin-bottom:6px" onclick="delExtraClass()">🗑</button>':''}
     </div>`;
+  h+=`<div id="cpr-sum" style="margin-top:6px;font-weight:800;color:var(--gm)"></div>`;
   h+=`<div class="fr" style="margin-top:10px;align-items:flex-end;border-top:1px dashed #d1d5db;padding-top:8px">
       <div class="fg"><label>➕ إضافة قسم جديد (مثل شعبة ثانية لنفس السنة) — يتبع منهج:</label><select id="xc-lev">${S.classes.slice(0,NLEV).map((c,i)=>`<option value="${i}">${esc(c)}</option>`).join('')}</select></div>
       <div class="fg"><label>في مدرسة (اختياري):</label><input id="xc-sch" list="sch-dl2" placeholder="${esc(S.school||'المدرسة الأساسية')}"><datalist id="sch-dl2">${schList().map(x=>'<option value="'+esc(x.n)+'">').join('')}</datalist></div>
@@ -1872,6 +1876,7 @@ function renderSetup(){
         <input id="si-d-${j}" value="${esc(m.dist||'')}" placeholder="مفتشية التعليم بمقاطعة …"></div>`;}).join('')+`</div>`;
   }
   document.getElementById('classes-setup').innerHTML=h;
+  cprSum();
 }
 // أقسام العميل (المعلم الفردي): يختار منها ما يخصّه، وتظهر تبويباتها وحدها
 function renderSoloCls(){
@@ -1887,8 +1892,17 @@ function soloToggleCls(i,on){
   m.classIdxs=[...set].sort((a,b)=>a-b);
   sv();mkAllCtabs();renderStuTable();renderGrades();renderRanking();fillPrStu();updateStats();renderSoloCls();
 }
+// سعر الأقسام: يقرأ الحقول (أرقام عربية/هندية مقبولة) ويعرض المجموع
+function cprNum(x){const t=String(x==null?'':x).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[\s,٬،]/g,'').replace(/٫/g,'.');return /^\d+(\.\d+)?$/.test(t)?parseFloat(t):null;}   // «1,500» و«1 500» = 1500
+function cprVals(){const o={};document.querySelectorAll('#classes-setup input[id^="cpr-"]').forEach(e=>{const i=Number(e.id.slice(4)),v=cprNum(e.value);if(v!==null&&v>0)o[i]=v;});return o;}
+function cprSum(){
+  const el=document.getElementById('cpr-sum');if(!el)return;
+  const o=cprVals(),ks=Object.keys(o),t=ks.reduce((a,k)=>a+o[k],0);
+  el.textContent=ks.length?('💰 مجموع ما على العميل: '+t.toLocaleString('en-US')+' أوقية — الأقسام المسعَّرة: '+ks.length):'💰 اكتب سعر كل قسم ليظهر مجموع ما على العميل';
+}
 function addExtraClass(){
   if(!isAdmin||viewingYear)return;
+  if(document.querySelector('#classes-setup input[id^="cpr-"]'))S.clsPrice=cprVals();   // لا تضيع أسعار لم تُحفَظ بعد
   if(S.classes.length>=24){showToast('⚠️ بلغتَ الحد الأقصى للأقسام (24)');return;}
   const lv=Number(document.getElementById('xc-lev').value)||0,base=S.classes[lv]||('السنة '+(lv+1)),L=['ب','ج','د','هـ','و','ز'];
   // الاسم يُقارَن داخل المدرسة نفسها فقط: لكل مدرسة أقسامها المستقلة، فقسم مدرسة أخرى يأخذ اسم السنة كما هو («السنة الثانية أ») دون «(ب)» ما لم يتكرر عندها
@@ -1905,10 +1919,11 @@ function addExtraClass(){
 }
 function delExtraClass(){
   if(!isAdmin||viewingYear)return;
+  if(document.querySelector('#classes-setup input[id^="cpr-"]'))S.clsPrice=cprVals();
   const i=S.classes.length-1;if(i<NLEV)return;
   if((S.students||[]).some(s=>s.classIdx===i)){showToast('⚠️ انقل تلاميذ هذا القسم أو احذفهم أولاً');return;}
   if(!confirm('حذف القسم «'+S.classes[i]+'»؟'))return;
-  S.classes.pop();if(S.lev)delete S.lev[i];if(S.clsSchool)delete S.clsSchool[i];
+  S.classes.pop();if(S.lev)delete S.lev[i];if(S.clsSchool)delete S.clsSchool[i];if(S.clsPrice)delete S.clsPrice[i];
   (S.staff||[]).forEach(st=>{if(Array.isArray(st.classIdxs))st.classIdxs=st.classIdxs.filter(x=>x!==i);});
   const n=S.classes.length;
   if(curSC>=n)curSC=0;if(curGC>=n)curGC=0;if(curRkC>=n)curRkC=0;if(curPrC>=n)curPrC=0;
@@ -1931,6 +1946,7 @@ function saveClasses(){
   if(!isAdmin)return;
   for(let i=0;i<S.classes.length;i++){const e=document.getElementById('cls-'+i);if(e)S.classes[i]=e.value.trim()||`القسم ${i+1}`;}
   if(!S.clsSchool||typeof S.clsSchool!=='object')S.clsSchool={};
+  {const o=cprVals();S.clsPrice={};Object.keys(o).forEach(k=>{if(Number(k)<S.classes.length)S.clsPrice[k]=o[k];});}   // أسعار الأقسام
   const canon={};canon[schKey(S.school)]=String(S.school||'').trim();
   const plan=[],moves=[];
   for(let i=0;i<S.classes.length;i++){const e=document.getElementById('csc-'+i);if(!e)continue;let v=e.value.trim();
