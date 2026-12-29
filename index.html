@@ -761,6 +761,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="btn-group" style="margin-top:8px">
       <button class="btn btn-gold btn-full" onclick="openKashf()">👁️ معاينة وطباعة</button>
       <button class="btn btn-blue btn-full" onclick="downloadPDF()">⬇️ تحميل الكشف بصيغة PDF</button>
+      <label id="pr-both-w" style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:8px 10px"><input type="checkbox" id="pr-both" onchange="prBothSet(this.checked)"> 📦 أرسل كشف القسم والكشوف الفردية معًا (ملفان)</label>
       <button class="btn btn-full" style="background:#25d366;color:#fff" onclick="sendPdfWA()">📲 إرسال الكشف عبر واتساب (PDF)</button>
       <button class="btn btn-full" style="background:#e8f5e9;color:#1b5e20;border:1px solid #25d366" onclick="saveThenWA()">💾 حفظ الملف ثم فتح واتساب (إن علّقت المشاركة)</button>
     </div>
@@ -3611,7 +3612,7 @@ function fillPrStu(){
   const stus=getStuByClass(curPrC);
   sel.innerHTML=`<option value="all">كل طلاب القسم (${stus.length})</option>`+stus.map(s=>`<option value="${s.id}">${esc(s.callNum||'—')} — ${esc(s.name)}</option>`).join('');
   if(old&&[...stus.map(s=>String(s.id)),'all'].includes(old))sel.value=old;
-  renderResSel();
+  renderResSel();prBothUi();
 }
 const RESL={p:'ناجح',f:'راسب',w:'مزيد من العمل'},RESC={p:'ok',f:'no',w:'wk'};
 // مخاطبة التلميذة بالمؤنث (ناجحة، راسبة، غائبة، حاضرة) حسب خانة «الجنس» في بطاقة التلميذ
@@ -3827,7 +3828,7 @@ function buildBulletin(stu,ci,exam,rank,pgend){
 }
 
 // ============ KASHF - الكشف الرسمي العمودي ============
-function selPrExam(n,el){curPrEx=n;document.querySelectorAll('#pr-exams .etab').forEach(e=>e.classList.remove('active'));el.classList.add('active');renderResSel();}
+function selPrExam(n,el){curPrEx=n;document.querySelectorAll('#pr-exams .etab').forEach(e=>e.classList.remove('active'));el.classList.add('active');renderResSel();prBothUi();}
 
 // أسماء المعلم والمدير في خانة التوقيع بالكشوف (اختيارية، تُحفظ على هذا الجهاز)
 function signKey(){return 'mr_sign_v1'+(OFFICE?'_'+OFFICE:'');}   // في نمط المكتب لكل عميل توقيعاته
@@ -4227,7 +4228,7 @@ function pdfProg(msg,sub,ready,pct){
 }
 let pdfAbort=false;
 function pdfCancel(){pdfAbort=true;pdfProg();}
-async function pdfStep(i,n,msg){if(pdfAbort)throw new Error('أُلغي التجهيز');if(!n){pdfProg('⏳ جاري تجهيز ملف PDF…',msg||'',false,0);await new Promise(r=>setTimeout(r,30));return;}pdfProg('⏳ جاري تجهيز ملف PDF…','صفحة '+i+' من '+n+(n>20?' — العدد كبير، أبقِ الشاشة مفتوحة وانتظر':''),false,Math.round((i-1)/n*100));await new Promise(r=>setTimeout(r,30));}
+async function pdfStep(i,n,msg){if(pdfAbort)throw new Error('أُلغي التجهيز');if(!n){pdfProg('⏳ جاري تجهيز '+(window.pdfLbl||'ملف PDF')+'…',msg||'',false,0);await new Promise(r=>setTimeout(r,30));return;}pdfProg('⏳ جاري تجهيز '+(window.pdfLbl||'ملف PDF')+'…','صفحة '+i+' من '+n+(n>20?' — العدد كبير، أبقِ الشاشة مفتوحة وانتظر':''),false,Math.round((i-1)/n*100));await new Promise(r=>setTimeout(r,30));}
 async function downloadPDF(){
   pdfAbort=false;
   pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);await new Promise(r=>setTimeout(r,30));
@@ -4238,9 +4239,40 @@ async function downloadPDF(){
 // المتصفح لا يسمح بتحديد تطبيق بعينه عند إرسال ملف. وإن مرّت ثوانٍ طويلة أثناء التجهيز يمنع المتصفح الفتح التلقائي، فنحتفظ بالملف الجاهز ويكفي الضغط مرة ثانية.
 let pdfCache=null;
 // الملف المحفوظ باسمه العربي، ونسخة للمشاركة باسم لاتيني بسيط (Kashf_C4_E1.pdf) لأن أسماء الملفات العربية قد تُعلّق بعض تطبيقات استقبال المشاركة
-function pdfMk(key,r){
+function pdfMk(key,r,tag){
   const blob=r.pdf.output('blob'),en=curPrEx===1?'E1':curPrEx===2?'E2':curPrEx===3?'E3':'Year';
-  return {key:key,file:new File([blob],r.name,{type:'application/pdf'}),sfile:new File([blob],'Kashf_C'+(curPrC+1)+'_'+en+'.pdf',{type:'application/pdf'})};
+  return {key:key,file:new File([blob],r.name,{type:'application/pdf'}),sfile:new File([blob],'Kashf_'+(tag||'')+'C'+(curPrC+1)+'_'+en+'.pdf',{type:'application/pdf'})};
+}
+// ===== إرسال كشف القسم والكشوف الفردية معًا (ملفان في مشاركة واحدة) =====
+let prBothV=false;try{prBothV=localStorage.getItem('mr_pr_both')==='1';}catch(e){}
+function prBothOn(){return prBothV&&curPrEx!==4;}   // المعدل السنوي ليس له كشوف فردية
+function prBothSet(v){prBothV=!!v;try{localStorage.setItem('mr_pr_both',v?'1':'');}catch(e){}prBothUi();}
+function prBothUi(){
+  const w=$('pr-both-w');if(w)w.style.display=curPrEx===4?'none':'';
+  [$('pr-both'),$('pr-both-c')].forEach(c=>{if(c)c.checked=prBothV;});
+}
+const pdfBothCache={};
+async function pdfBothSet(){
+  const out=[],tags={class:'',card:'Indiv_'};
+  const keepT=prType,sel=$('pr-stu'),keepS=sel?sel.value:'all';
+  try{
+    for(const t of ['class','card']){
+      const lbl=t==='class'?'كشف القسم':'الكشوف الفردية';
+      prType=t;if(sel)sel.value='all';   // الكشوف الفردية هنا لكل تلاميذ القسم
+      const html=buildPrintPdf(),key=t+'|'+prOrient+'|'+html;
+      if(!/class="bul[\s"]/.test(html)){showToast('ℹ️ لا '+lbl+' لإرسالها (لا درجات)');continue;}
+      let c=pdfBothCache[t];
+      if(!c||c.key!==key){
+        window.pdfLbl=lbl+' (الملف '+(out.length+1)+' من 2)';
+        pdfProg('⏳ جاري تجهيز '+window.pdfLbl+'…','',false,0);
+        const r=await buildPDF(html,pdfStep);
+        if(t==='card')r.name=r.name.replace(/^كشف_/,'كشوف_فردية_');
+        c=pdfBothCache[t]=pdfMk(key,r,tags[t]);
+      }
+      out.push(c);
+    }
+  }finally{prType=keepT;if(sel)sel.value=keepS;window.pdfLbl='';}
+  return out;
 }
 // طريق احتياطي مضمون: حفظ الملف ثم فتح واتساب ليرفقه المستخدم يدويًا (حين تتعثر قائمة المشاركة)
 async function saveThenWA(){
@@ -4302,6 +4334,7 @@ function waPickList(){
   b.innerHTML='<div style="font-weight:800;margin-bottom:8px">📲 إرسال الكشف إلى أي عميل؟</div>'+items
     +'<button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:8px" onclick="waPickPlain()">بدون تحديد عميل</button><button type="button" class="btn btn-full" style="background:#fff;border:1px solid #e5e7eb;margin-top:6px" onclick="waPickClose()">إلغاء</button>';
 }
+function waPickChat(id){cliWaOpen(id,'السلام عليكم');}   // يفتح المحادثة بالطريقة المعتادة ليُنشئ سلسلة محادثة، فيعمل بعدها الإرسال المباشر للملف
 function waPickGo(id){
   const r=(platRows||[]).find(x=>x.id===id)||{},nm=r.c||r.n||((id===OFFICE&&OFFICE_INFO)&&(OFFICE_INFO.c||OFFICE_INFO.n))||'العميل';
   const n=cliWaGet(id),d=cliWkGet(id)==='d',loc=waLocal(n),b=waPickBox();
@@ -4310,22 +4343,29 @@ function waPickGo(id){
     +(n?'<div style="margin-bottom:6px">محادثته في: <b>'+(d?'الواتساب المزدوج':'الواتساب الأساسي')+'</b></div>'
        +'<div style="margin-bottom:6px">رقمه: <b dir="ltr">'+esc(loc)+'</b> <small style="color:#666">(نُسخ، ألصقه في بحث واتساب)</small></div>'
        +'<div style="font-size:12.5px;color:#555;margin-bottom:10px;line-height:1.8">ستظهر قائمة المشاركة: '+'اختر <b>«💬 واتساب العميل مباشرة»</b>'+(d?' ثم اختر <b>الواتساب المزدوج (المعلَّم بالشارة)</b>':'')+' فتُفتح محادثته والملف مرفق، وتضغط إرسال.'+'</div>'
+       +'<div style="font-size:12px;color:#92400e;background:#fffbeb;border-radius:8px;padding:6px 8px;margin-bottom:10px;line-height:1.7">⚠️ تُفتح محادثته مباشرة فقط إن كانت بينكما محادثة سابقة في ذلك الواتساب. إن كان عميلًا جديدًا: اضغط «💬 افتح محادثته» وأرسل له السلام مرة واحدة، ثم عُد واضغط «📤 إرسال».</div>'
      :'<div style="margin-bottom:10px;color:#92400e">لم يُسجَّل له رقم. اختر المحادثة من واتساب بعد فتح قائمة المشاركة.</div>')
+    +(curPrEx!==4?'<label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700;margin:0 0 10px"><input type="checkbox" id="pr-both-c"'+(prBothV?' checked':'')+' onchange="prBothSet(this.checked)"> 📦 كشف القسم + الكشوف الفردية معًا (ملفان)</label>':'')
     +'<button type="button" class="btn btn-full" style="background:#25d366;color:#fff" data-id="'+esc(id)+'" onclick="waPickSend(this.dataset.id)">📤 إرسال</button>'
+    +(n?'<button type="button" class="btn btn-full" style="margin-top:6px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46" data-id="'+esc(id)+'" onclick="waPickChat(this.dataset.id)">💬 افتح محادثته (أول مرة)</button>':'')
     +'<div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="btn" style="flex:1;background:#f3f4f6" onclick="waPickList()">🔄 تغيير العميل</button><button type="button" class="btn" style="flex:1;background:#fff;border:1px solid #e5e7eb" onclick="waPickClose()">إلغاء</button></div>';
 }
 async function sharePDF(){
   pdfAbort=false;
   try{
     pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);await new Promise(r=>setTimeout(r,30));   // تُرسم النافذة قبل بناء الكشوف (عمل متزامن ثقيل)
-    const html=buildPrintPdf(),key=prType+'|'+prOrient+'|'+html;   // يُعاد استعمال الملف فقط إن لم يتغير شيء مما يُطبع
-    if(!pdfCache||pdfCache.key!==key){
-      pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);
-      const r=await buildPDF(html,pdfStep);
-      pdfCache=pdfMk(key,r);
+    let f,sf,list=null;
+    if(prBothOn()){list=await pdfBothSet();if(!list.length)throw new Error('لا توجد ملفات للإرسال');f=list[0].file;sf=list[0].sfile;}
+    else{
+      const html=buildPrintPdf(),key=prType+'|'+prOrient+'|'+html;   // يُعاد استعمال الملف فقط إن لم يتغير شيء مما يُطبع
+      if(!pdfCache||pdfCache.key!==key){
+        pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);
+        const r=await buildPDF(html,pdfStep);
+        pdfCache=pdfMk(key,r);
+      }
+      f=pdfCache.file;sf=pdfCache.sfile;
     }
-    const f=pdfCache.file,sf=pdfCache.sfile;
-    const so={files:[sf]};if(window.waShareText)so.text=window.waShareText;   // النص [wa:رقم] لا يُضاف إلا للإرسال المباشر إلى محادثة عميل (يقرؤه «واتساب العميل» في تطبيق الأندرويد)
+    const so={files:list?list.map(x=>x.sfile):[sf]};if(window.waShareText)so.text=window.waShareText;   // النص [wa:رقم] لا يُضاف إلا للإرسال المباشر إلى محادثة عميل (يقرؤه «واتساب العميل» في تطبيق الأندرويد)
     if(navigator.canShare&&navigator.canShare(so)){
       try{pdfProg();await navigator.share(so);window.waShareText='';return;}   // ملف فقط بلا عنوان ولا نص (أبسط طلب لقائمة المشاركة)؛ والنافذة تُخفى قبل فتحها كي لا تبقى معلّقة
       catch(e){
@@ -4335,9 +4375,11 @@ async function sharePDF(){
       }
     }
     window.waShareText='';pdfProg();
-    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();
-    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
-    showToast('📁 حُفظ الملف في هاتفك، أرفقه في محادثة واتساب');
+    for(const it of (list||[{file:f}])){
+      const a=document.createElement('a');a.href=URL.createObjectURL(it.file);a.download=it.file.name;document.body.appendChild(a);a.click();
+      setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+    }
+    showToast(list?'📁 حُفظ الملفان في هاتفك، أرفقهما في محادثة واتساب':'📁 حُفظ الملف في هاتفك، أرفقه في محادثة واتساب');
   }catch(e){window.waShareText='';pdfProg();showToast('⚠️ '+(e&&e.message?e.message:'تعذّر تجهيز الملف'));}
 }
 
@@ -4788,7 +4830,7 @@ function cliWkToggle(id){
 }
 function cliWkTxt(id){return cliWkGet(id)==='d'?'مزدوج':'أساسي';}
 function cliNameOf(id){const r=(typeof platRows!=='undefined'&&platRows||[]).find(x=>x.id===id);return (r&&(r.c||r.n))||((OFFICE===id&&OFFICE_INFO)&&(OFFICE_INFO.c||OFFICE_INFO.n))||'العميل';}
-function cliWaOpen(id){
+function cliWaOpen(id,txt){
   let n=cliWaGet(id);
   if(!n){if(!cliWaEdit(id))return;n=cliWaGet(id);}
   if(!n)return;
@@ -4796,7 +4838,7 @@ function cliWaOpen(id){
     // محادثته في الواتساب المزدوج: نذكّرك قبل أن يسألك النظام أي واتساب تفتح
     if(!confirm('محادثة «'+cliNameOf(id)+'» في الواتساب المزدوج.\nحين تظهر قائمة النظام اختر الواتساب المزدوج (المعلَّم بالشارة).'))return;
   }else showToast('💬 محادثة «'+cliNameOf(id)+'» في الواتساب الأساسي');
-  window.open('https://wa.me/'+n,'_blank');
+  window.open('https://wa.me/'+n+(txt?'?text='+encodeURIComponent(txt):''),'_blank');   // طريقة «مدرستي»: رابط wa.me يفتح محادثة أي رقم (نصًّا فقط، لا يحمل ملفًّا)
 }
 function platWa(){let v='';try{v=localStorage.getItem('mr_plat_wa')||'';}catch(e){}return waClean(v)||waClean((CFG.platform||{}).contact);}
 function waUi(){
