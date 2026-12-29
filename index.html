@@ -4995,7 +4995,7 @@ async function clSnapCurrent(){
   try{
     if(!OFFICE||role==='none'||viewingYear||window.SCH!==OFFICE||!S||!S.students)return false;
     const pd=pendingDirty(),pend=hasDirty(pd),g=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
-    return await clPut({id:OFFICE,row:clRow(OFFICE),info:Object.assign({},OFFICE_INFO||{},{id:OFFICE}),s:JSON.stringify(S),prof:g(PROF_KEY),dirty:pend?JSON.stringify(pd):null,log:logQ.length?JSON.stringify(logQ.slice(-3000)):null,pend:pend,pc:pend?pendingCount():0,ts:Date.now()});
+    return await clPut({id:OFFICE,row:clRow(OFFICE),info:Object.assign({},OFFICE_INFO||{},{id:OFFICE}),nc:(S.classes||[]).length,s:JSON.stringify(S),prof:g(PROF_KEY),dirty:pend?JSON.stringify(pd):null,log:logQ.length?JSON.stringify(logQ.slice(-3000)):null,pend:pend,pc:pend?pendingCount():0,ts:Date.now()});
   }catch(e){return false;}
 }
 function clSnapSoon(){clearTimeout(clSnapT);clSnapT=setTimeout(()=>{clSnapCurrent();},2500);}
@@ -5015,7 +5015,7 @@ async function clPull(row){
   r[4].forEach(d=>{Object.assign(n.satt,d.data());});
   r[5].forEach(d=>{const x=d.data(),p=d.id.split('__'),lb=decodeURIComponent(p[0]),a=n.archive[lb]||(n.archive[lb]={});if(p[1]==='meta')Object.assign(a,x);else a[p[1]]=x.v;});
   const pu=r[6].exists()?r[6].data():{role:'admin',name:'المكتب'};
-  return {id:id,row:row,info:{id:id,c:row.c||'',w:row.w||'',d:row.d||'',n:row.n||''},s:JSON.stringify(n),prof:JSON.stringify(Object.assign({uid:u.uid},pu)),dirty:null,log:null,pend:false,pc:0,ts:Date.now()};
+  return {id:id,row:row,info:{id:id,c:row.c||'',w:row.w||'',d:row.d||'',n:row.n||''},nc:(n.classes||[]).length,s:JSON.stringify(n),prof:JSON.stringify(Object.assign({uid:u.uid},pu)),dirty:null,log:null,pend:false,pc:0,ts:Date.now()};
 }
 // يكتب لقطة العميل في مفاتيح التخزين المحلي ليستعملها مسار الفتح المعتاد (يعود إلى النسخة عند فشل الاتصال، ويطبّق التعديلات المعلّقة)
 async function clRestore(id,rec){
@@ -5079,9 +5079,19 @@ async function clReconcile(){
 }
 // الحالة المعروضة في اللوحة
 async function clRefreshMap(){
-  const m={};(await clAll()).forEach(x=>{m[x.id]={pend:!!x.pend,ts:x.ts||0,pc:x.pc||0};});
+  const m={};(await clAll()).forEach(x=>{
+    let nc=typeof x.nc==='number'?x.nc:null;
+    if(nc===null){try{nc=(JSON.parse(x.s).classes||[]).length;}catch(e){nc=null;}}   // نسخة قديمة بلا عدد مخزَّن
+    m[x.id]={pend:!!x.pend,ts:x.ts||0,pc:x.pc||0,nc:nc};
+  });
   clMap=m;
 }
+// عدد أقسام العميل: من بياناته المفتوحة الآن، وإلا من نسخته المحلية. null إن لم تُحفظ له نسخة بعد
+function clNc(id){
+  if(OFFICE===id&&typeof S!=='undefined'&&S&&Array.isArray(S.classes))return S.classes.length;
+  const m=clMap[id];return m&&typeof m.nc==='number'?m.nc:null;
+}
+function clNcTxt(n){return n===1?'قسم واحد':n===2?'قسمان':n>=3&&n<=10?(n+' أقسام'):(n+' قسمًا');}
 function clBadge(id,bdg){
   const m=clMap[id];
   if(!m)return navigator.onLine?bdg('غير محفوظ','#6b7280','#f3f4f6'):'';
@@ -5276,7 +5286,7 @@ function platCard(r,i,dt){
   let h='<div class="card" style="margin-bottom:8px;padding:10px'+(platKind(r)==='pending'?';border-right:4px solid #3b82f6':'')+'">'
     +'<div onclick="platTog('+i+')" style="cursor:pointer">'
     +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+(cl?'📂 ':solo?'👤 ':'🏫 ')+esc(cl?(r.c||r.n||r.id):(r.n||r.id))+'</b>'
-    +'<span style="display:flex;gap:4px;align-items:center">'+(isNew?bdg('جديد','#065f46','#d1fae5'):'')+(cl?(OFFICE===r.id?bdg('مفتوح الآن','#065f46','#d1fae5'):''):bdg(st.t,st.c,st.bg))+(cl?clBadge(r.id,bdg):'')+'<span style="color:var(--gray);font-size:12px">'+(open?'▲':'▼')+'</span></span></div>'
+    +'<span style="display:flex;gap:4px;align-items:center">'+(isNew?bdg('جديد','#065f46','#d1fae5'):'')+(cl?(OFFICE===r.id?bdg('مفتوح الآن','#065f46','#d1fae5'):''):bdg(st.t,st.c,st.bg))+(cl?clBadge(r.id,bdg):'')+(cl&&clNc(r.id)!==null?bdg('📚 '+clNcTxt(clNc(r.id)),'#065f46','#ecfdf5'):'')+'<span style="color:var(--gray);font-size:12px">'+(open?'▲':'▼')+'</span></span></div>'
     +(r.e?'<div style="font-size:12px;margin-top:3px" dir="ltr">'+(r.e.indexOf('@')<0?'🔑 ':'✉️ ')+esc(r.e)+'</div>':'')
     +(cl?'<div style="font-size:12px;margin-top:3px">🏫 '+esc(r.n||'')+(r.w?(' — 📍 '+esc(r.w)+(r.d?(' / '+esc(r.d)):'')):'')+'</div>'
         +'<div style="font-size:11px;color:var(--gray)">أُضيف: '+dt(r.t)+'</div>'
@@ -5358,7 +5368,11 @@ function platRender(){
   }
   const orphHit=o=>!qq||((o.e||'')+' '+o.id).toLowerCase().includes(qq);
   const orphHtml=(platF==='all'||platF==='orph')?platOrph.filter(orphHit).map(o=>platOrphCard(o,dt)).join(''):'';
-  const out=orphHtml+(platF==='orph'?'':platRows.map((r,i)=>(platMatch(r,platF)&&hit(r))?platCard(r,i,dt):'').join(''));
+  let ncSum='';
+  {const cls=platRows.filter(r=>r.o&&r.st!=='deleted'&&platMatch(r,platF)&&hit(r));
+   if(cls.length&&platF!=='orph'){let tot=0,k=0;cls.forEach(r=>{const n=clNc(r.id);if(n!==null){tot+=n;k++;}});
+     if(k)ncSum='<div style="font-size:12.5px;font-weight:700;color:#065f46;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:7px 10px;margin-bottom:8px">📚 مجموع الأقسام: '+tot+' — لدى '+k+' من '+cls.length+' عملاء'+(k<cls.length?' <span style="font-weight:500;color:#92400e">(الباقون لم تُحفظ نسخهم بعد)</span>':'')+'</div>';}}
+  const out=ncSum+orphHtml+(platF==='orph'?'':platRows.map((r,i)=>(platMatch(r,platF)&&hit(r))?platCard(r,i,dt):'').join(''));
   box.innerHTML=out||'<div style="text-align:center;color:var(--gray);padding:12px">لا نتائج.</div>';
 }
 async function platLoadStaff(){
