@@ -4605,6 +4605,7 @@ async function enterApp(user,fast,client){
     officeSet({id:client,c:sub?sub.c:(old.c||''),w:sub?sub.w:(old.w||''),d:sub?sub.d:(old.d||''),n:sub?sub.n:(old.n||'')});
   }
   restoreDirty();normalizeState();
+  if(asClient)cliWaSync();   // الآن S هي بيانات هذا العميل (لا نزامن قبل ذلك كي لا يتسرّب رقم العميل السابق)
   hideAuth();
   const sid=prof.staffId,nr=(sid!==undefined&&sid!==null)?'teacher':'admin',nid=(sid!==undefined&&sid!==null)?sid:null;
   showSubNote(sub,nr==='admin');
@@ -4745,7 +4746,7 @@ function cliWkSet(id,k){
   k=k==='d'?'d':'';cliWkStore(id,k);
   if(OFFICE&&OFFICE===id&&typeof S!=='undefined'){if(S.waKind!==k){S.waKind=k;try{sv();}catch(e){}}}else cliWdMark(id,true);
 }
-function cliWaSync(){   // عند فتح عميل: ما عُدّل محليًا وهو مغلق يُرفع، وإلا فالمتزامن يغلب المحلي، وإن لم يكن متزامنًا نرفع المحلي
+function cliWaSync(){   // عند فتح عميل (بعد تحميل بياناته فقط): ما عُدّل محليًا وهو مغلق يُرفع، وإلا فالمتزامن يغلب المحلي، وإن لم يكن متزامنًا نرفع المحلي
   try{if(!OFFICE||typeof S==='undefined')return;const n=cliWaGet(OFFICE),k=cliWkGet(OFFICE);let ch=false;
     if(cliWdHas(OFFICE)){if(S.waNum!==n){S.waNum=n;ch=true;}if(S.waKind!==k){S.waKind=k;ch=true;}cliWdMark(OFFICE,false);}
     else{
@@ -4874,7 +4875,7 @@ function officeBar(){
   const el=$('client-bar');if(!el)return;
   if(!OFFICE||role==='none'){el.style.display='none';return;}
   const o=OFFICE_INFO||{};
-  cliWaSync();{const wb=$('client-bar-wa');if(wb)wb.textContent=cliWaGet(OFFICE)?('💬'+(cliWkGet(OFFICE)==='d'?' مزدوج':'')):'💬 +رقم';}
+  {const wb=$('client-bar-wa');if(wb)wb.textContent=cliWaGet(OFFICE)?('💬'+(cliWkGet(OFFICE)==='d'?' مزدوج':'')):'💬 +رقم';}
   $('client-bar-t').textContent='📂 '+(o.c||'عميل')+(o.n?(' — '+o.n):'')+(o.w?(' — '+o.w):'')+(CL_OFFCOPY?' — 📴 نسخة محلية':'');
   el.style.display='flex';
 }
@@ -4992,6 +4993,7 @@ async function openClientOffline(id){
   PROF=prof||{role:'admin',name:'المكتب'};
   S=st;srvReset();
   normalizeState();restoreDirty();normalizeState();
+  cliWaSync();
   hideAuth();window.IS_PLAT=true;
   SOLO=true;try{localStorage.setItem('mr_solo','1');}catch(e){}
   document.body.classList.toggle('solo',true);
