@@ -1853,8 +1853,8 @@ function renderSetup(){
     let vis=clsOrder();
     try{const m=soloMe();if(m&&(m.classIdxs||[]).length)vis=vis.filter(i=>m.classIdxs.includes(i)||(S.clsSchool||{})[i]);}catch(e){}
     const any=vis.some(i=>(S.clsSchool||{})[i]);
-    h+=`<details style="margin-top:10px;border-top:1px dashed #d1d5db;padding-top:8px"${any?' open':''}><summary style="cursor:pointer;font-weight:800">🏫 قسم في مدرسة أخرى؟ (اختياري)</summary>
-      <div style="font-size:12px;color:#555;margin:6px 0">إن كان لهذا العميل قسم في مدرسة غير «${esc(S.school||'المدرسة')}» فاكتب اسم تلك المدرسة أمام القسم، فتظهر في ترويسة كشوفه. اتركه فارغًا لبقية الأقسام، ثم اضغط «حفظ الأقسام». تُجمَّع الأقسام في كل القوائم بحسب المدرسة، ويظهر محوّل المدرسة في الترويسة.</div><datalist id="sch-dl">`+schList().map(x=>'<option value="'+esc(x.n)+'">').join('')+`</datalist>`+
+    h+=`<details style="margin-top:10px;border-top:1px dashed #d1d5db;padding-top:8px"${any?' open':''}><summary style="cursor:pointer;font-weight:800">🏫 نقل قسم موجود إلى مدرسة أخرى (اختياري)</summary>
+      <div style="font-size:12px;color:#555;margin:6px 0"><b>لقسم جديد في مدرسة أخرى استعمل «➕ إضافة قسم جديد» أعلاه واختر المدرسة هناك.</b> أما هنا فتغيّر مدرسة قسم موجود (يذهب بتلاميذه): اكتب اسم المدرسة غير «${esc(S.school||'المدرسة')}» أمام القسم، فتظهر في ترويسة كشوفه. اتركه فارغًا لبقية الأقسام، ثم اضغط «حفظ الأقسام». تُجمَّع الأقسام في كل القوائم بحسب المدرسة، ويظهر محوّل المدرسة في الترويسة.</div><datalist id="sch-dl">`+schList().map(x=>'<option value="'+esc(x.n)+'">').join('')+`</datalist>`+
       vis.map(i=>`<div class="fg" style="margin-bottom:6px"><label>${esc(S.classes[i]||('القسم '+(i+1)))}</label><input id="csc-${i}" list="sch-dl" value="${esc((S.clsSchool||{})[i]||'')}" placeholder="${esc(S.school||'اسم المدرسة')}"></div>`).join('')+`</details>`;
   }
   document.getElementById('classes-setup').innerHTML=h;
@@ -1914,9 +1914,15 @@ function saveClasses(){
   for(let i=0;i<S.classes.length;i++){const e=document.getElementById('cls-'+i);if(e)S.classes[i]=e.value.trim()||`القسم ${i+1}`;}
   if(!S.clsSchool||typeof S.clsSchool!=='object')S.clsSchool={};
   const canon={};canon[schKey(S.school)]=String(S.school||'').trim();
+  const plan=[],moves=[];
   for(let i=0;i<S.classes.length;i++){const e=document.getElementById('csc-'+i);if(!e)continue;let v=e.value.trim();
     const k=schKey(v);if(v&&canon[k]!==undefined)v=canon[k];else if(v)canon[k]=v;   // نفس المدرسة بإملاء مختلف قليلًا تُوحَّد
-    if(v&&schKey(v)!==schKey(S.school))S.clsSchool[i]=v;else delete S.clsSchool[i];}
+    const main=!v||schKey(v)===schKey(S.school);plan.push({i,v:main?'':v});
+    const n=(S.students||[]).filter(s=>s.classIdx===i).length;
+    if(n&&(main?schKey(S.school):schKey(v))!==schKeyOf(i))moves.push('«'+S.classes[i]+'» ('+n+' تلميذ) ← '+(main?(S.school||'المدرسة الأساسية'):v));
+  }
+  if(moves.length&&!confirm('⚠️ ستنتقل أقسام فيها تلاميذ إلى مدرسة أخرى بتلاميذها كلهم:\n'+moves.join('\n')+'\n\nإن أردت قسمًا جديدًا في مدرسة أخرى فاضغط «إلغاء» واستعمل «➕ إضافة قسم جديد» واختر المدرسة هناك.\nهل تنقل هذه الأقسام فعلًا؟')){renderSetup();return;}
+  plan.forEach(x=>{if(x.v)S.clsSchool[x.i]=x.v;else delete S.clsSchool[x.i];});
   sv();updateHdr();mkAllCtabs();showToast('✅ تم حفظ الأقسام');
 }
 function schRenderSel(){
@@ -1937,13 +1943,16 @@ function updateHdr(){
   document.getElementById('hdr-region').textContent=S.regLine||'';
   document.getElementById('hdr-dist').textContent=S.distLine||'';
 }
-// عدّادات الترويسة: عدد التلاميذ والذكور والإناث والناجحين (بالمعدل السنوي) في كل الأقسام
+// عدّادات الترويسة: عدد التلاميذ والذكور والإناث والناجحين (بآخر امتحان مُدخَل) في كل الأقسام
 function updateStats(){
   let L=S.students||[];const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
   {const sk=schSel();if(sk)L=L.filter(s=>schKeyOf(s.classIdx)===sk);}   // مع اختيار مدرسة: عدّاداتها وحدها
   const gc=genderCounts(L);
   set('h-total',L.length);set('h-male',gc.m);set('h-female',gc.f);
-  set('h-pass',L.filter(s=>{const a=parseFloat(calcYearAvg(s.id,s.classIdx));return a>0&&a>=passV(s.classIdx);}).length);
+  // ناجح = نتيجته «ناجح» في آخر امتحان دُوِّنت درجاته (الثالث بالمعدل السنوي)؛ لا ننتظر اكتمال الامتحانات الثلاثة
+  const lastEx=s=>{for(let e=3;e>=1;e--)if(hasGr(s.id,e)&&(e===3||!isExAbs(s.id,e)))return e;return 0;};
+  set('h-pass',L.filter(s=>{const e=lastEx(s);return e&&getRes(s.id,e)==='p';}).length);
+  try{const pe=document.getElementById('h-pass');if(pe&&pe.parentNode)pe.parentNode.title='ناجح في آخر امتحان دُوِّنت درجاته';}catch(e){}
 }
 
 // ============ CTABS ============
