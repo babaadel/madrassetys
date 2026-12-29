@@ -3728,12 +3728,17 @@ function markEdges(html){
   });
   return d.innerHTML;
 }
+let PR_SKIP=0;   // عدد من استُثني من الكشوف الفردية لأنه بلا درجات (يُعلَم به عند الفتح)
 function buildBulletins(ci,exam,which){
-  const all=getStuByClass(ci);
+  const all=getStuByClass(ci);PR_SKIP=0;
   if(!all.length)return '<div class="empty">لا يوجد طلاب في هذا القسم</div>';
   const fin=s=>parseFloat(exam===3?calcYearAvg(s.id,ci):calcAvg(s.id,exam,ci));
   const rankOf=s=>1+all.filter(o=>fin(o)>fin(s)).length;
-  const list=which&&which!=='all'?all.filter(s=>String(s.id)===String(which)):all.slice().sort((a,b)=>rankOf(a)-rankOf(b)||parseFloat(a.callNum||0)-parseFloat(b.callNum||0));
+  const one=!!(which&&which!=='all');
+  // «كل الطلاب»: من لا درجات له في هذا الامتحان (ولا غياب مسجّل) لا يُطبع له كشف فردي؛ والاختيار الصريح لتلميذ يُطبع كما هو
+  const inc=s=>hasGr(s.id,exam)||isExAbs(s.id,exam)||(exam===3&&hasAnn(s.id));
+  const list=one?all.filter(s=>String(s.id)===String(which)):all.filter(inc).sort((a,b)=>rankOf(a)-rankOf(b)||parseFloat(a.callNum||0)-parseFloat(b.callNum||0));
+  if(!one){PR_SKIP=all.length-list.length;if(!list.length)return '<div class="empty">لا توجد درجات مدوّنة في هذا الامتحان لتلاميذ هذا القسم، فلا كشوف فردية للطباعة</div>';}
   // كل ورقة (كشفان) في غلاف pg2 له هامش علوي وجانبي في الطباعة، فيتكرر الهامش في كل صفحة (حشو body لا يتكرر إلا في الأولى)
   const parts=list.map((s,i)=>buildBulletin(s,ci,exam,rankOf(s),false)+(i%2===0&&i<list.length-1?'<div class="cutline"></div>':''));
   let out='';for(let i=0;i<parts.length;i+=2)out+='<div class="pg2">'+parts[i]+(parts[i+1]||'')+'</div>';
@@ -4006,10 +4011,12 @@ function setPageStyle(){
 }
 function openKashf(){
   setPageStyle();
+  PR_SKIP=0;
   document.getElementById('kashf-content').innerHTML=buildPrint();
   document.getElementById('print-overlay').style.display='block';
   kashFit(document.getElementById('kashf-content'));
   window.scrollTo(0,0);
+  if(prType!=='class'&&!docMode&&PR_SKIP)showToast('ℹ️ استُثني '+PR_SKIP+' تلميذ بلا درجات من الكشوف الفردية');
 }
 function closeKashf(){
   document.getElementById('print-overlay').style.display='none';document.getElementById('print-overlay').style.zIndex='';
