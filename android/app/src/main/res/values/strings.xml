@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">كشوفي</string>
+    <string name="wa_send_label">💬 واتساب العميل مباشرة</string>
     <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://madrassetys.pages.dev\"}}]</string>
     <string name="share_target" translatable="false">{\"action\": \"https://madrassetys.pages.dev/share-target\", \"method\": \"POST\", \"enctype\": \"multipart/form-data\", \"params\": {\"files\": [{\"name\": \"photos\", \"accept\": [\"image/*\"]}, {\"name\": \"sheets\", \"accept\": [\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\", \"text/csv\", \"text/comma-separated-values\", \"application/vnd.ms-excel\"]}]}}</string>
 </resources>

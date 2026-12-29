@@ -63,6 +63,31 @@
             </intent-filter>
         </activity>
 
+        <!-- «واتساب العميل»: يظهر في قائمة مشاركة ملفات PDF ويفتح محادثة العميل (من رقمه) والملف مرفق -->
+        <activity
+            android:name=".WaSendActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:label="@string/wa_send_label"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity>
+
+        <provider
+            android:name=".WaFileProvider"
+            android:authorities="${applicationId}.wafile"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/wa_paths" />
+        </provider>
+
         <service
             android:name="com.google.androidbrowserhelper.trusted.DelegationService"
             android:enabled="true"
