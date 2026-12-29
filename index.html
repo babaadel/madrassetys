@@ -4221,7 +4221,7 @@ function pdfProg(msg,sub,ready,pct){
     +'<div style="font-size:15px;font-weight:800;color:#1a3a2a;line-height:1.7">'+msg+'</div>'
     +(sub?'<div style="font-size:12.5px;color:#555;margin-top:4px;line-height:1.7">'+sub+'</div>':'')
     +((pct>=0&&!ready)?'<div class="gv-bar" style="margin:10px 0 2px"><i style="width:'+pct+'%"></i></div><button type="button" class="btn btn-sm" style="background:#f3f4f6;margin-top:10px" onclick="pdfCancel()">إلغاء</button>':'')
-    +(ready==='wa'?'<a class="btn btn-full" style="background:#25d366;color:#fff;margin-top:14px;display:block;text-decoration:none" href="whatsapp://send">💬 فتح واتساب</a><button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:8px" onclick="pdfProg()">إغلاق</button>':ready?'<button type="button" class="btn btn-full" style="background:#25d366;color:#fff;margin-top:14px" onclick="sharePDF()">📲 إرسال عبر واتساب الآن</button><button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:8px" onclick="pdfProg()">إغلاق</button>':'')
+    +(ready==='wa'?'<a class="btn btn-full" style="background:#25d366;color:#fff;margin-top:14px;display:block;text-decoration:none" href="'+(window.waChatUrl?esc(window.waChatUrl):'whatsapp://send')+'">'+(window.waChatUrl?('💬 فتح محادثة «'+esc(window.waChatName||'العميل')+'»'):'💬 فتح واتساب')+'</a><button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:8px" onclick="pdfProg()">إغلاق</button>':ready?'<button type="button" class="btn btn-full" style="background:#25d366;color:#fff;margin-top:14px" onclick="sharePDF()">📲 إرسال عبر واتساب الآن</button><button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:8px" onclick="pdfProg()">إغلاق</button>':'')
     +'<div id="pdf-ver" style="font-size:10px;color:#aaa;margin-top:10px">'+(window.__appVer||'')+'</div></div>';
   if(window.__appVer===undefined){window.__appVer='';try{caches.keys().then(ks=>{const v=ks.filter(k=>/^school-app-v3-\d+$/.test(k)).sort().pop();window.__appVer=v?'نسخة '+v.split('-').pop():'';const e=document.getElementById('pdf-ver');if(e)e.textContent=window.__appVer;});}catch(e){}}
 }
@@ -4256,8 +4256,12 @@ async function saveThenWA(){
     const f=pdfCache.file,a=document.createElement('a');
     a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();
     setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
-    pdfProg('✅ حُفظ الملف في هاتفك','افتح واتساب ← المحادثة ← 📎 ← مستند ← اختر الملف من «التنزيلات» (اسمه: '+f.name+')','wa');
-  }catch(e){pdfProg();showToast('⚠️ '+(e&&e.message?e.message:'تعذّر تجهيز الملف'));}
+    const ct=window.waChatTo;window.waChatTo=null;   // فتح محادثة عميل بعينه (من قائمة العملاء) بدل واتساب عامًّا
+    const cn=ct?cliWaGet(ct):'';
+    if(cn){window.waChatUrl='https://wa.me/'+cn;window.waChatName=cliNameOf(ct);}
+    pdfProg('✅ حُفظ الملف في هاتفك',cn?('اضغط الزر لفتح محادثته'+(cliWkGet(ct)==='d'?' (اختر الواتساب المزدوج من القائمة)':'')+' ثم 📎 ← مستند ← اختر الملف (اسمه: '+f.name+')'):'افتح واتساب ← المحادثة ← 📎 ← مستند ← اختر الملف من «التنزيلات» (اسمه: '+f.name+')','wa');
+    window.waChatUrl='';window.waChatName='';
+  }catch(e){window.waChatTo=null;window.waChatUrl='';pdfProg();showToast('⚠️ '+(e&&e.message?e.message:'تعذّر تجهيز الملف'));}
 }
 function pdfShareText(){
   const ex=curPrEx===1?'الامتحان الأول':curPrEx===2?'الامتحان الثاني':curPrEx===3?'الامتحان الثالث':'المعدل السنوي';
@@ -4266,6 +4270,7 @@ function pdfShareText(){
 // نمط المكتب: عند «إرسال الكشف» تظهر قائمة العملاء لاختيار المستلم، فنذكّرك بأي واتساب فيه محادثته وننسخ رقمه (8 أرقام) للصقه في بحث واتساب، ثم تُفتح قائمة المشاركة.
 // (المتصفح لا يسمح بتحديد محادثة بعينها عند إرسال ملف، فاختيار المحادثة يتم داخل واتساب)
 function waLocal(n){n=waClean(n||'');return (n.length===11&&n.startsWith('222'))?n.slice(3):n;}
+function waPickChat(id){waPickClose();window.waChatTo=id;saveThenWA();}
 function waPickClose(){const o=$('wa-pick');if(o)o.remove();}
 function sendPdfWA(){
   let rows=[];try{rows=(platRows||[]).filter(r=>r.o&&r.st!=='deleted');}catch(e){}
@@ -4290,7 +4295,8 @@ function waPickGo(id){
        +'<div style="margin-bottom:6px">رقمه: <b dir="ltr">'+esc(loc)+'</b> <small style="color:#666">(نُسخ، ألصقه في بحث واتساب)</small></div>'
        +'<div style="font-size:12.5px;color:#555;margin-bottom:10px;line-height:1.8">ستظهر قائمة المشاركة: اختر <b>'+(d?'الواتساب المزدوج (المعلَّم بالشارة)':'الواتساب الأساسي')+'</b> ثم محادثة العميل.</div>'
      :'<div style="margin-bottom:10px;color:#92400e">لم تُسجَّل له محادثة. اختر المحادثة من واتساب بعد فتح قائمة المشاركة.</div>')
-    +'<button type="button" class="btn btn-full" style="background:#25d366;color:#fff" onclick="waPickClose();sharePDF()">📤 متابعة</button>'
+    +'<button type="button" class="btn btn-full" style="background:#25d366;color:#fff" onclick="waPickClose();sharePDF()">📤 متابعة (قائمة المشاركة)</button>'
+    +(n?'<button type="button" class="btn btn-full" style="background:#e8f5e9;color:#1b5e20;border:1px solid #25d366;margin-top:6px" data-id="'+esc(id)+'" onclick="waPickChat(this.dataset.id)">💬 فتح محادثته مباشرة</button><div style="font-size:11.5px;color:#666;margin-top:4px;line-height:1.7">يُحفظ الملف أولًا ثم تُفتح محادثته، فأرفقه من 📎 ← مستند.</div>':'')
     +'<button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:6px" onclick="sendPdfWA()">رجوع</button>';
 }
 async function sharePDF(){
