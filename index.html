@@ -761,7 +761,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="btn-group" style="margin-top:8px">
       <button class="btn btn-gold btn-full" onclick="openKashf()">👁️ معاينة وطباعة</button>
       <button class="btn btn-blue btn-full" onclick="downloadPDF()">⬇️ تحميل الكشف بصيغة PDF</button>
-      <button class="btn btn-full" style="background:#25d366;color:#fff" onclick="sharePDF()">📲 إرسال الكشف عبر واتساب (PDF)</button>
+      <button class="btn btn-full" style="background:#25d366;color:#fff" onclick="sendPdfWA()">📲 إرسال الكشف عبر واتساب (PDF)</button>
       <button class="btn btn-full" style="background:#e8f5e9;color:#1b5e20;border:1px solid #25d366" onclick="saveThenWA()">💾 حفظ الملف ثم فتح واتساب (إن علّقت المشاركة)</button>
     </div>
   </div>
@@ -4262,6 +4262,36 @@ async function saveThenWA(){
 function pdfShareText(){
   const ex=curPrEx===1?'الامتحان الأول':curPrEx===2?'الامتحان الثاني':curPrEx===3?'الامتحان الثالث':'المعدل السنوي';
   return 'كشف '+(S.classes[curPrC]||'')+' — '+ex+(schoolOf(curPrC)?(' — '+schoolOf(curPrC)):'');
+}
+// نمط المكتب: عند «إرسال الكشف» تظهر قائمة العملاء لاختيار المستلم، فنذكّرك بأي واتساب فيه محادثته وننسخ رقمه (8 أرقام) للصقه في بحث واتساب، ثم تُفتح قائمة المشاركة.
+// (المتصفح لا يسمح بتحديد محادثة بعينها عند إرسال ملف، فاختيار المحادثة يتم داخل واتساب)
+function waLocal(n){n=waClean(n||'');return (n.length===11&&n.startsWith('222'))?n.slice(3):n;}
+function waPickClose(){const o=$('wa-pick');if(o)o.remove();}
+function sendPdfWA(){
+  let rows=[];try{rows=(platRows||[]).filter(r=>r.o&&r.st!=='deleted');}catch(e){}
+  if(!rows.length&&OFFICE)rows=[{id:OFFICE,c:(OFFICE_INFO&&(OFFICE_INFO.c||OFFICE_INFO.n))||'العميل'}];
+  if(!CFG.office||!rows.length){sharePDF();return;}
+  rows.sort((a,b)=>(b.id===OFFICE)-(a.id===OFFICE));
+  waPickClose();
+  const o=document.createElement('div');o.id='wa-pick';
+  o.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:99998;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+  const items=rows.map(r=>{const n=cliWaGet(r.id),d=cliWkGet(r.id)==='d';
+    return '<button type="button" class="shr-it" data-id="'+esc(r.id)+'" onclick="waPickGo(this.dataset.id)"><span>'+(r.id===OFFICE?'📂 ':'')+esc(r.c||r.n||r.id)+'</span>'+(n?'<small>'+(d?'مزدوج':'واتساب')+'</small>':'<small style="background:#fef3c7;color:#92400e">بلا رقم</small>')+'</button>';}).join('');
+  o.innerHTML='<div id="wa-pick-b" style="background:#fff;border-radius:16px;padding:16px;max-width:360px;width:100%;max-height:80vh;overflow:auto"><div style="font-weight:800;margin-bottom:8px">📲 إرسال الكشف إلى أي عميل؟</div>'+items
+    +'<button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:8px" onclick="waPickClose();sharePDF()">بدون تحديد عميل</button><button type="button" class="btn btn-full" style="background:#fff;border:1px solid #e5e7eb;margin-top:6px" onclick="waPickClose()">إلغاء</button></div>';
+  document.body.appendChild(o);
+}
+function waPickGo(id){
+  const r=(platRows||[]).find(x=>x.id===id)||{},nm=r.c||r.n||((id===OFFICE&&OFFICE_INFO)&&(OFFICE_INFO.c||OFFICE_INFO.n))||'العميل';
+  const n=cliWaGet(id),d=cliWkGet(id)==='d',loc=waLocal(n),b=$('wa-pick-b');if(!b)return;
+  if(loc){try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(loc).catch(()=>{});}catch(e){}}
+  b.innerHTML='<div style="font-weight:800;font-size:16px;margin-bottom:8px">«'+esc(nm)+'»</div>'
+    +(n?'<div style="margin-bottom:6px">محادثته في: <b>'+(d?'الواتساب المزدوج':'الواتساب الأساسي')+'</b></div>'
+       +'<div style="margin-bottom:6px">رقمه: <b dir="ltr">'+esc(loc)+'</b> <small style="color:#666">(نُسخ، ألصقه في بحث واتساب)</small></div>'
+       +'<div style="font-size:12.5px;color:#555;margin-bottom:10px;line-height:1.8">ستظهر قائمة المشاركة: اختر <b>'+(d?'الواتساب المزدوج (المعلَّم بالشارة)':'الواتساب الأساسي')+'</b> ثم محادثة العميل.</div>'
+     :'<div style="margin-bottom:10px;color:#92400e">لم تُسجَّل له محادثة. اختر المحادثة من واتساب بعد فتح قائمة المشاركة.</div>')
+    +'<button type="button" class="btn btn-full" style="background:#25d366;color:#fff" onclick="waPickClose();sharePDF()">📤 متابعة</button>'
+    +'<button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:6px" onclick="sendPdfWA()">رجوع</button>';
 }
 async function sharePDF(){
   pdfAbort=false;
