@@ -743,12 +743,15 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <div class="fg" id="mg-name-wrap"><label>اسم القسم في الكشف (اختياري)</label><input id="mg-name" oninput="mgNm(this.value)" style="width:100%;box-sizing:border-box;padding:8px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit"></div>
     </details>
     <details class="res-box" id="sg-box">
-      <summary>✍️ اسما المعلم والمدير في خانة التوقيع</summary>
+      <summary>✍️ خانة التوقيع: المعلم والمدير والمفتش</summary>
       <div style="font-size:12px;color:#666;margin:6px 0">اختياري: يظهر الاسم أسفل «المعلم» (أو «المعلمة») و«المدير» (أو «المديرة») بحسب ما تختاره بجانب الاسم في الكشف الفردي وكشف القسم. إن تركتَ الخانة فارغة أُخذ الاسم من الطاقم تلقائيًا.</div>
       <label class="chk" style="margin-bottom:4px"><input type="checkbox" id="sg-t" onchange="signSave()"> طباعة اسم المعلم</label>
       <div style="display:flex;gap:6px;margin-bottom:8px"><input id="sg-tn" placeholder="اسم المعلم (اختياري)" oninput="signSave()" style="flex:1 1 0;width:auto;min-width:0;box-sizing:border-box;padding:8px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit"><select id="sg-tg" onchange="signSave()" style="width:auto;flex:0 0 auto;border:2px solid #e5e7eb;border-radius:10px;padding:8px;font-family:inherit;background:#fff"><option value="m">معلم</option><option value="f">معلمة</option></select></div>
       <label class="chk" style="margin-bottom:4px"><input type="checkbox" id="sg-d" onchange="signSave()"> طباعة اسم المدير</label>
       <div style="display:flex;gap:6px"><input id="sg-dn" placeholder="اسم المدير (اختياري)" oninput="signSave()" style="flex:1 1 0;width:auto;min-width:0;box-sizing:border-box;padding:8px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit"><select id="sg-dg" onchange="signSave()" style="width:auto;flex:0 0 auto;border:2px solid #e5e7eb;border-radius:10px;padding:8px;font-family:inherit;background:#fff"><option value="m">مدير</option><option value="f">مديرة</option></select></div>
+      <label class="chk" style="margin:10px 0 4px"><input type="checkbox" id="sg-i" onchange="signSave()"> إضافة توقيع المفتش (المعلم يمينًا · المدير وسطًا · المفتش يسارًا)</label>
+      <div style="display:flex;gap:6px"><input id="sg-in" placeholder="اسم المفتش (اختياري)" oninput="signSave()" style="flex:1 1 0;width:auto;min-width:0;box-sizing:border-box;padding:8px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit"><select id="sg-ig" onchange="signSave()" style="width:auto;flex:0 0 auto;border:2px solid #e5e7eb;border-radius:10px;padding:8px;font-family:inherit;background:#fff"><option value="m">مفتش</option><option value="f">مفتشة</option></select></div>
+      <div style="font-size:12px;color:#666;margin-top:4px">إن أزلتَ العلامة عاد المدير إلى مكانه يسارًا ولا يظهر المفتش.</div>
     </details>
     <div class="fg" id="pr-stu-wrap" style="margin-top:8px"><label>الطالب</label><select id="pr-stu"></select></div>
     <details class="res-box" id="res-box">
@@ -3839,16 +3842,22 @@ function signNames(ci){
   const p=signPrefs(),o={t:'',d:'',tl:p.tg==='f'?'المعلمة':'المعلم',dl:p.dg==='f'?'المديرة':'المدير'};
   if(p.t)o.t=String(p.tn||'').trim();
   if(p.d)o.d=String(p.dn||'').trim();
+  o.ion=!!p.i;o.il=p.ig==='f'?'المفتشة':'المفتش';o.i=p.i?String(p.in||'').trim():'';   // توقيع المفتش اختياري
   return o;
 }
-function signHtml(ci){const n=signNames(ci);return '<div class="bul-sign"><div>'+n.tl+':'+(n.t?'<br><span style="font-weight:700">'+esc(n.t)+'</span>':'')+'</div><div>'+n.dl+':'+(n.d?'<br><span style="font-weight:700">'+esc(n.d)+'</span>':'')+'</div></div>';}
+function signHtml(ci){
+  const n=signNames(ci),cell=(l,nm,st)=>'<div'+(st?' style="'+st+'"':'')+'>'+l+':'+(nm?'<br><span style="font-weight:700">'+esc(nm)+'</span>':'')+'</div>';
+  if(!n.ion)return '<div class="bul-sign">'+cell(n.tl,n.t)+cell(n.dl,n.d)+'</div>';
+  // مع المفتش: المعلم في مكانه (اليمين)، المدير في الوسط، المفتش في اليسار. أنماط مضمَّنة لتعمل في الطباعة وPDF والملف المحفوظ
+  return '<div class="bul-sign">'+cell(n.tl,n.t,'flex:1;text-align:right')+cell(n.dl,n.d,'flex:1;text-align:center')+cell(n.il,n.i,'flex:1;text-align:left')+'</div>';
+}
 function signSave(){
-  const o={t:$('sg-t').checked,d:$('sg-d').checked,tn:$('sg-tn').value,dn:$('sg-dn').value,tg:$('sg-tg').value,dg:$('sg-dg').value};
+  const o={t:$('sg-t').checked,d:$('sg-d').checked,tn:$('sg-tn').value,dn:$('sg-dn').value,tg:$('sg-tg').value,dg:$('sg-dg').value,i:$('sg-i').checked,in:$('sg-in').value,ig:$('sg-ig').value};
   try{localStorage.setItem(signKey(),JSON.stringify(o));}catch(e){}
 }
 function signInit(){
   const p=signPrefs();
-  if($('sg-t')){$('sg-t').checked=!!p.t;$('sg-d').checked=!!p.d;$('sg-tn').value=p.tn||'';$('sg-dn').value=p.dn||'';$('sg-tg').value=p.tg==='f'?'f':'m';$('sg-dg').value=p.dg==='f'?'f':'m';}
+  if($('sg-t')){$('sg-t').checked=!!p.t;$('sg-d').checked=!!p.d;$('sg-tn').value=p.tn||'';$('sg-dn').value=p.dn||'';$('sg-tg').value=p.tg==='f'?'f':'m';$('sg-dg').value=p.dg==='f'?'f':'m';$('sg-i').checked=!!p.i;$('sg-in').value=p.in||'';$('sg-ig').value=p.ig==='f'?'f':'m';}
 }
 // العام الدراسي بترتيب عربي: تُقرأ السنة الأولى من اليمين (2026 ثم 2027). علامة الاتجاه (RLM) حول الشرطة تمنع المتصفح من دمج الرقمين في كتلة واحدة تُعرض من اليسار
 function yearRtl(y){const m=/^\s*([0-9٠-٩]{4})\s*([\/\-–])\s*([0-9٠-٩]{4})\s*$/.exec(String(y||''));return m?m[1]+'‏'+m[2]+'‏'+m[3]:String(y||'');}
