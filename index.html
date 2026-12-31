@@ -3170,7 +3170,8 @@ function renderStuTable(){
   if(scEl)scEl.innerHTML=(searching?`<span class="badge" style="background:#e0f2fe;color:#075985">نتائج البحث: ${list.length}</span> `:'')+`<span class="badge bp">ذكور ${gc.m}</span> <span class="badge" style="background:#fce7f3;color:#9d174d">إناث ${gc.f}</span> <span class="badge" style="background:#e5e7eb;color:#374151">المجموع ${gc.t}</span>`;
   const tb=document.getElementById('stu-tbody');
   if(!list.length){tb.innerHTML=`<tr><td colspan="7" class="empty">${searching?'لا توجد نتائج':'لا يوجد طلاب'}</td></tr>`;return;}
-  tb.innerHTML=list.map(s=>stuRow(s,searching)).join('');
+  const cap=searching&&!renderStuTable.all?60:list.length;   // البحث بحرف واحد قد يطابق مئات التلاميذ: نرسم أول ستين فلا تتعثر الكتابة
+  tb.innerHTML=list.slice(0,cap).map(s=>stuRow(s,searching)).join('')+(list.length>cap?`<tr><td colspan="7" style="text-align:center"><button class="btn btn-sm" onclick="renderStuTable.all=1;renderStuTable();renderStuTable.all=0">عرض كل النتائج (${list.length})</button></td></tr>`:'');
 }
 
 // ============ GRADES ============
@@ -4487,7 +4488,15 @@ function pdfHost(html,isCls,land){
   if(isCls){kashFit(host);pdfRotHeads(host);pdfFixBorders(host);pdfIsoDigits(host);}   // الكشوف الفردية تُهيَّأ واحدًا واحدًا في buildPDF (pdfPrep)
   return {host,hostW};
 }
-function pdfPrep(el){kashFit(el);pdfFixBorders(el);pdfIsoDigits(el);}
+// اسم أطول من خانته: المتصفح يقصّه بنقاط، وhtml2canvas عندها يرسم حروفه منفصلة. نصغّر خطه حتى يتّسع كاملًا
+function pdfFitText(el){
+  el.querySelectorAll('.bz-who b,table.bz-t td.sub').forEach(b=>{
+    let f=parseFloat(getComputedStyle(b).fontSize)||13;
+    while(b.scrollWidth>b.clientWidth&&f>7){f-=.5;b.style.fontSize=f+'px';}
+    b.style.textOverflow='clip';
+  });
+}
+function pdfPrep(el){kashFit(el);pdfFixBorders(el);pdfIsoDigits(el);pdfFitText(el);}
 // html2canvas ينسخ الصفحة كلها (واجهة التطبيق وكل الكشوف) عند رسم كل عنصر؛ مع مئة كشف وواجهة ضخمة يصير العمل والذاكرة مربّعين (n²) فيتجمّد المتصفح ثم يموت على الهاتف.
 // ignoreElements يمنع نسخ كل ما ليس العنصر المطلوب (غير أنماطه)، فتصير كلفة كل كشف ثابتة مهما كثر عددها
 function pdfShot(el){
@@ -4499,6 +4508,62 @@ function pdfShot(el){
   }});
 }
 // يبني ملف الكشف PDF من المحتوى المعروض (يُمرَّر html ليُطابق ما يُرسَل ما يراه المستخدم) ويُعيد {pdf,name}
+// رسم أربعة كشوف في لقطة واحدة ثم قصّها: نسخ الصفحة هو أبطأ جزء في html2canvas، فيُدفع مرة بدل أربع. إن اختلف شيء نعود إلى لقطة لكل كشف
+async function pdfShots(host,els){
+  els.forEach(pdfPrep);
+  if(els.length>1){
+    const wr=document.createElement('div');wr.style.cssText='background:#fff;width:100%';
+    try{
+      els.forEach(e=>{const d=document.createElement('div');d.style.cssText='overflow:visible;height:'+(Math.ceil(e.getBoundingClientRect().height)+4)+'px';d.appendChild(e.cloneNode(true));wr.appendChild(d);});
+      host.appendChild(wr);
+      const top=wr.getBoundingClientRect(),bx=[...wr.children].map(d=>d.firstChild.getBoundingClientRect());
+      if(bx.every((b,i)=>Math.abs(b.height-els[i].getBoundingClientRect().height)<1)){
+        const c=await pdfShot(wr),out=bx.map(b=>{
+          const x=document.createElement('canvas');x.width=Math.round(b.width*2);x.height=Math.round(b.height*2);
+          const g=x.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,x.width,x.height);
+          g.drawImage(c,-Math.round((b.left-top.left)*2),-Math.round((b.top-top.top)*2));return x;});
+        c.width=c.height=0;return out;
+      }
+    }catch(e){}finally{wr.remove();}
+  }
+  const out=[];for(const e of els)out.push(await pdfShot(e));return out;
+}
+// الكشف حروف وخطوط: صورة PNG بلوحة ألوان محدودة أصغر من JPEG بنحو الثلثين وأوضح حروفًا. تُرجع null إن لم يدعمها المتصفح
+async function pdfPng(c){
+  if(!window.CompressionStream)return null;
+  const w=c.width,h=c.height,d=new Uint32Array(c.getContext('2d').getImageData(0,0,w,h).data.buffer),N=d.length;
+  const cnt=new Uint32Array(32768),R=new Float64Array(32768),G=new Float64Array(32768),B=new Float64Array(32768);
+  const WH=0xFFFFFFFF;   // الأبيض الخالص يبقى أبيض خالصًا، فلا تظهر نقاط عند الطباعة
+  for(let i=0;i<N;i++){const v=d[i];if(v===WH)continue;const r=v&255,g=v>>8&255,b=v>>16&255,k=(r>>3)<<10|(g>>3)<<5|b>>3;cnt[k]++;R[k]+=r;G[k]+=g;B[k]+=b;}
+  const ks=[];for(let k=0;k<32768;k++)if(cnt[k])ks.push(k);
+  ks.sort((a,b)=>cnt[b]-cnt[a]);
+  const P=ks.slice(0,127),pal=new Uint8Array(P.length*3+3),map=new Uint8Array(32768);
+  P.forEach((k,i)=>{map[k]=i;pal[i*3]=Math.round(R[k]/cnt[k]);pal[i*3+1]=Math.round(G[k]/cnt[k]);pal[i*3+2]=Math.round(B[k]/cnt[k]);});
+  for(let q=P.length;q<ks.length;q++){   // لون نادر: أقرب لون في اللوحة
+    const k=ks[q],r=R[k]/cnt[k],g=G[k]/cnt[k],b=B[k]/cnt[k];let bi=0,bd=1e9;
+    for(let i=0;i<P.length;i++){const x=pal[i*3]-r,y=pal[i*3+1]-g,z=pal[i*3+2]-b,e=x*x*.3+y*y*.59+z*z*.11;if(e<bd){bd=e;bi=i;}}
+    map[k]=bi;
+  }
+  pal.fill(255,P.length*3);
+  const raw=new Uint8Array((w+1)*h);
+  for(let y=0,i=0,o=0;y<h;y++){raw[o++]=0;for(let x=0;x<w;x++){const v=d[i++];raw[o++]=v===WH?P.length:map[(v&248)<<7|(v>>8&248)<<2|(v>>16&255)>>3];}}
+  const z=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  if(!pdfPng.t){const t=pdfPng.t=new Uint32Array(256);for(let n=0;n<256;n++){let v=n;for(let k=0;k<8;k++)v=v&1?0xEDB88320^v>>>1:v>>>1;t[n]=v;}}
+  const parts=[new Uint8Array([137,80,78,71,13,10,26,10])],ch=(ty,data)=>{
+    const a=new Uint8Array(12+data.length),dv=new DataView(a.buffer);dv.setUint32(0,data.length);
+    for(let i=0;i<4;i++)a[4+i]=ty.charCodeAt(i);a.set(data,8);
+    let v=~0;for(let i=4;i<8+data.length;i++)v=pdfPng.t[(v^a[i])&255]^v>>>8;dv.setUint32(8+data.length,~v>>>0);parts.push(a);};
+  const ih=new Uint8Array(13),iv=new DataView(ih.buffer);iv.setUint32(0,w);iv.setUint32(4,h);ih[8]=8;ih[9]=3;
+  ch('IHDR',ih);ch('PLTE',pal);ch('IDAT',z);ch('IEND',new Uint8Array(0));
+  const out=new Uint8Array(parts.reduce((a,p)=>a+p.length,0));let o=0;parts.forEach(p=>{out.set(p,o);o+=p.length;});
+  return out;
+}
+async function pdfPut(pdf,c,x,y,w,h){
+  let ok=false;
+  try{const p=await pdfPng(c);if(p){pdf.addImage(p,'PNG',x,y,w,h);ok=true;}}catch(e){}
+  if(!ok)pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',x,y,w,h);
+  c.width=c.height=0;
+}
 async function buildPDF(html,onProg){
   let host=null,wl=null;
   try{
@@ -4520,15 +4585,16 @@ async function buildPDF(html,onProg){
     if(!isCls){
       // كل كشف في نصف ورقة: يتوسط نصفه عموديًا وأفقيًا، وخط القص في منتصف الورقة تمامًا فلا يمسّ القصّ أي كشف
       const slot=maxH/2,fit=slot-9;
+      let shots=[];
       for(let i=0;i<els.length;i+=2){
         if(i>0)pdf.addPage();
         for(let j=0;j<2&&i+j<els.length;j++){
           if(onProg)await onProg(i+j+1,els.length);
-          pdfPrep(els[i+j]);
-          const c=await pdfShot(els[i+j]);
+          if(!shots.length)shots=await pdfShots(host,els.slice(i+j,i+j+4));
+          const c=shots.shift();
           let ww=w,hh=c.height*ww/c.width;
           if(hh>fit){hh=fit;ww=c.width*hh/c.height;}
-          pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',m+(w-ww)/2,m+j*slot+(slot-hh)/2,ww,hh);c.width=c.height=0;
+          await pdfPut(pdf,c,m+(w-ww)/2,m+j*slot+(slot-hh)/2,ww,hh);
         }
         if(i+1<els.length){const ly=ph/2;pdf.setDrawColor(120);pdf.setLineDashPattern([2,2],0);pdf.line(m,ly,pw-m,ly);pdf.setLineDashPattern([],0);}
       }
@@ -4542,7 +4608,7 @@ async function buildPDF(html,onProg){
         if(!first)pdf.addPage();first=false;
         let hh=c.height*w/c.width,ww=w;
         if(hh>maxH){hh=maxH;ww=c.width*hh/c.height;}
-        pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',mx+(w-ww)/2,m,ww,hh);c.width=c.height=0;
+        await pdfPut(pdf,c,mx+(w-ww)/2,m,ww,hh);
       }
     }
     const examLbl=curPrEx===1?'الاول':curPrEx===2?'الثاني':curPrEx===3?'الاخير':'المعدل_السنوي';
@@ -4567,7 +4633,7 @@ function pdfProg(msg,sub,ready,pct){
 }
 let pdfAbort=false;
 function pdfCancel(){pdfAbort=true;pdfProg();}
-async function pdfStep(i,n,msg){if(pdfAbort)throw new Error('أُلغي التجهيز');if(!n){pdfProg('⏳ جاري تجهيز '+(window.pdfLbl||'ملف PDF')+'…',msg||'',false,0);await new Promise(r=>setTimeout(r,30));return;}pdfProg('⏳ جاري تجهيز '+(window.pdfLbl||'ملف PDF')+'…','صفحة '+i+' من '+n+(n>20?' — العدد كبير، أبقِ الشاشة مفتوحة وانتظر':''),false,Math.round((i-1)/n*100));await new Promise(r=>setTimeout(r,30));}
+async function pdfStep(i,n,msg){if(pdfAbort)throw new Error('أُلغي التجهيز');if(!n){pdfProg('⏳ جاري تجهيز '+(window.pdfLbl||'ملف PDF')+'…',msg||'',false,0);await new Promise(r=>setTimeout(r,30));return;}if(i>1&&i<n&&performance.now()-(pdfStep.t||0)<250)return;pdfStep.t=performance.now();pdfProg('⏳ جاري تجهيز '+(window.pdfLbl||'ملف PDF')+'…','صفحة '+i+' من '+n+(n>20?' — العدد كبير، أبقِ الشاشة مفتوحة وانتظر':''),false,Math.round((i-1)/n*100));await new Promise(r=>setTimeout(r,30));}
 async function downloadPDF(){
   pdfAbort=false;
   pdfProg('⏳ جاري تجهيز ملف PDF…','',false,0);await new Promise(r=>setTimeout(r,30));
