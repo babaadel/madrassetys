@@ -184,6 +184,11 @@ tr td.dom-c,tr:nth-child(even) td.dom-c{background:#f6fff9}.dom-e{color:#9ca3af}
 .gv-top select{flex:1 1 0;width:auto;min-width:0;padding:9px 8px;border:2px solid #e5e7eb;border-radius:10px;font-family:inherit;font-size:14px;font-weight:700}
 .gv-arr{flex:0 0 auto;border:0;background:#e0f2fe;color:#075985;border-radius:10px;padding:10px 12px;font-weight:800;font-family:inherit;font-size:13px;cursor:pointer}
 .gv-arr:disabled{opacity:.4}
+.rd-now{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;margin:10px 0 6px;padding:16px 10px;border:3px solid #bbf7d0;border-radius:16px;background:#f0fdf4;color:#14532d;font-family:inherit;cursor:pointer}
+.rd-now span{font-size:20px;font-weight:800;line-height:1.5;min-height:30px}.rd-now b{font-size:52px;line-height:1.15;min-height:60px}.rd-now small{font-size:13px;font-weight:700}
+.rd-now.on{border-color:#16a34a;background:#dcfce7}
+.rd-row{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 10px;margin-top:5px;border:1.5px solid #e5e7eb;border-radius:10px;background:#fff;color:#111827;font-family:inherit;font-size:14px;cursor:pointer;text-align:right}
+.rd-row span{flex:1}.rd-row b{font-size:17px}.rd-row i{font-style:normal;color:#0369a1;font-weight:800;font-size:12px}
 .gv-cnt{display:flex;justify-content:space-between;font-size:12.5px;color:#555;margin:2px 2px 4px}
 .gv-bar{height:6px;background:#e5e7eb;border-radius:4px;overflow:hidden;margin-bottom:6px}.gv-bar i{display:block;height:100%;width:0;background:var(--gm);transition:width .2s}
 .gv-row{display:flex;align-items:center;gap:8px;padding:6px 6px;border-bottom:1px solid #f1f5f9}
@@ -688,6 +693,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <button class="btn btn-sm" id="btn-glink" style="display:none;background:#fef3c7;color:#92400e" onclick="glOpen()">📷 رابط تصوير</button>
       <button class="btn btn-sm" id="btn-smax" style="display:none;background:#ede9fe;color:#5b21b6" onclick="smOpen()">⚙️ علامات المواد</button>
       <button class="btn btn-sm" id="btn-voice" style="display:none;background:#fce7f3;color:#9d174d" onclick="openVoice()">🎙️ صوتي</button>
+      <button class="btn btn-sm" id="btn-read" style="display:none;background:#dcfce7;color:#166534" onclick="openRead()">🔊 اقرأ لي</button>
       <button class="btn btn-sm" id="btn-gimp" style="display:none;background:#e0f2fe;color:#075985" onclick="openGimp()">📥 استيراد</button>
       <button class="btn btn-green btn-sm" id="btn-save-grades" onclick="saveGrades()">💾 حفظ</button></div>
     </div>
@@ -928,6 +934,28 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div class="modal-footer">
       <button class="btn btn-green" style="flex:1" id="vo-ok" onclick="voApply()" disabled>✅ إدخال</button>
       <button class="btn" style="flex:1;background:#f3f4f6" onclick="voClose()">إغلاق</button>
+    </div>
+  </div>
+</div>
+<div class="modal-bg" id="modal-read">
+  <div class="modal" style="max-width:480px">
+    <h3>🔊 اقرأ لي</h3>
+    <div id="rd-for" style="font-size:12px;font-weight:700;color:var(--gd);margin-bottom:6px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <div class="fg"><label>القراءة</label><select id="rd-mode" onchange="rdSetup()"><option value="sub">مادة لكل التلاميذ</option><option value="stu">كل مواد التلميذ</option></select></div>
+      <div class="fg" id="rd-subbox"><label>المادة</label><select id="rd-sub" onchange="rdSetup()"></select></div>
+      <div class="fg"><label>ابدأ من</label><select id="rd-start" onchange="rdSetup(true)"></select></div>
+      <div class="fg"><label>السرعة</label><select id="rd-speed" onchange="rdSpeed()"><option value="0">بطيئة</option><option value="1">عادية</option><option value="2">سريعة</option></select></div>
+    </div>
+    <button type="button" class="rd-now" id="rd-now" onclick="rdToggle()"><span id="rd-name"></span><b id="rd-mark"></b><small id="rd-act"></small></button>
+    <div id="rd-msg" aria-live="polite" style="font-size:12.5px;line-height:1.8;color:#b91c1c"></div>
+    <div id="rd-edit" style="display:none"><div id="rd-ename" style="font-size:13px;font-weight:800;margin-bottom:6px"></div>
+      <div style="display:flex;gap:8px"><input class="gv-in" id="rd-in" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="الدرجة الصحيحة" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();rdSave();}">
+      <button type="button" class="btn btn-green" onclick="rdSave()">✅ صحّح وأكمل</button></div></div>
+    <div id="rd-last"></div>
+    <div class="modal-footer">
+      <button class="btn btn-green" style="flex:1" id="rd-next" onclick="rdNextSub()">المادة التالية ◀</button>
+      <button class="btn" style="flex:1;background:#f3f4f6" onclick="rdClose()">إغلاق</button>
     </div>
   </div>
 </div>
@@ -2653,6 +2681,117 @@ function voUndo(){
   });
   VO.last=null;sv();renderGrades();voRender();showToast('↩️ تم التراجع');
 }
+// ===== اقرأ لي: يقرأ الهاتف الاسم ثم الدرجة، وعين المعلم على الورقة. يعمل بصوت الهاتف نفسه (دون إنترنت إن كان الصوت العربي مثبَّتًا) =====
+const RD={q:[],i:0,on:false,tok:0,ed:null,wl:null,fix:0};
+function rdWord(n){   // 0..999 بالعربية
+  const U=['صفر','واحد','اثنان','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة','عشرة','أحد عشر','اثنا عشر'],T=['','','عشرون','ثلاثون','أربعون','خمسون','ستون','سبعون','ثمانون','تسعون'],H=['','مئة','مئتان','ثلاثمئة','أربعمئة','خمسمئة','ستمئة','سبعمئة','ثمانمئة','تسعمئة'];
+  if(n<=12)return U[n];if(n<20)return U[n-10]+' عشر';
+  if(n<100)return (n%10?U[n%10]+' و':'')+T[Math.floor(n/10)];
+  if(n<1000)return H[Math.floor(n/100)]+(n%100?' و'+rdWord(n%100):'');
+  return String(n);
+}
+function rdNum(v){
+  const n=Number(v);if(!isFinite(n))return String(v);
+  const a=Math.abs(n),w=Math.floor(a+1e-9),f=Math.round((a-w)*100),neg=n<0?'ناقص ':'';
+  if(!f)return neg+rdWord(w);
+  const F={50:'نصف',25:'ربع',75:'ثلاثة أرباع'}[f];
+  if(F)return neg+(w?rdWord(w)+' و'+F:F);
+  return neg+rdWord(w)+' فاصلة '+(f<10?'صفر '+rdWord(f):f%10?rdWord(f):rdWord(f/10));
+}
+function rdSt(id){return (S.students||[]).find(x=>x.id===id);}
+function rdVal(it){return isExAbs(it.id,curEx)?null:gvVal(it.id,it.sub);}
+function rdShow(it){const v=rdVal(it);return v===null?wAbs(rdSt(it.id)):(v===undefined||v==='')?'—':String(v);}
+function rdSay(it){
+  const st=rdSt(it.id),v=rdVal(it),o=[];
+  if(it.first)o.push(st.name);
+  if(v===null){o.push(wAbs(st));return o.join('، ');}
+  if($('rd-mode').value==='stu')o.push(it.sub);
+  if(v===undefined||v==='')o.push('بلا درجة');
+  else{o.push(rdNum(v));if(isOver(v,getCoeff(it.sub,curGC)))o.push(Number(v)<0?'درجة سالبة':'أكبر من القصوى');}
+  return o.join('، ');
+}
+function rdSpk(){return window.speechSynthesis&&window.SpeechSynthesisUtterance?window.speechSynthesis:null;}
+function rdVoice(){const a=(rdSpk().getVoices()||[]).filter(v=>/^ar/i.test(v.lang||''));return a.find(v=>v.localService)||a[0]||null;}
+function openRead(){
+  const stus=getStuByClass(curGC),subs=getSubs(curGC);if(!stus.length||!subs.length)return;
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  $('rd-for').textContent='القسم: '+(S.classes[curGC]||'')+' — '+['الامتحان الأول','الامتحان الثاني','الامتحان الثالث'][curEx-1];
+  $('rd-sub').innerHTML=subs.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+'</option>').join('');
+  $('rd-sub').value=subs.some(x=>x.name===GV.sub)?GV.sub:subs[0].name;
+  $('rd-start').innerHTML=stus.map(x=>'<option value="'+x.id+'">'+esc((x.callNum||'—')+'. '+x.name)+'</option>').join('');
+  let sp='1';try{sp=localStorage.getItem('mr_rd_speed')||'1';}catch(e){}$('rd-speed').value=sp;
+  RD.fix=0;if(rdSpk())try{rdSpk().getVoices();}catch(e){}   // بعض الهواتف لا تجهّز قائمة الأصوات إلا بعد أول طلب
+  rdSetup();openModal('modal-read');
+}
+function rdSpeed(){try{localStorage.setItem('mr_rd_speed',$('rd-speed').value);}catch(e){}}
+function rdSetup(keep){
+  rdStop();RD.ed=null;const stus=getStuByClass(curGC),subs=getSubs(curGC),m=$('rd-mode').value,sb=$('rd-sub').value;
+  if(!keep)$('rd-start').value=stus[0].id;
+  $('rd-subbox').style.display=m==='sub'?'':'none';
+  RD.q=[];stus.forEach(st=>{if(m==='sub')RD.q.push({id:st.id,sub:sb,first:true});else if(isExAbs(st.id,curEx))RD.q.push({id:st.id,sub:subs[0].name,first:true});else subs.forEach((x,k)=>RD.q.push({id:st.id,sub:x.name,first:!k}));});
+  const id=parseInt($('rd-start').value);RD.i=Math.max(0,RD.q.findIndex(x=>x.id===id));
+  $('rd-next').style.display=m==='sub'&&subs.findIndex(x=>x.name===sb)<subs.length-1?'':'none';
+  $('rd-msg').textContent='';rdDraw();
+}
+function rdDraw(){
+  const end=RD.i>=RD.q.length,it=RD.q[Math.min(RD.i,RD.q.length-1)],stu=$('rd-mode').value==='stu';
+  $('rd-now').classList.toggle('on',RD.on);
+  $('rd-name').textContent=end?'انتهت القراءة':rdSt(it.id).name+(stu?' — '+it.sub:'');
+  $('rd-mark').textContent=end?'✓':(RD.on||RD.i)?rdShow(it):'▶';
+  $('rd-act').textContent=RD.on?'المس للإيقاف':end?(RD.fix?'صُحّحت '+RD.fix+' درجة. ':'')+'المس لإعادة القراءة':RD.i?'المس للمتابعة':'المس لبدء القراءة';
+  $('rd-edit').style.display=RD.ed===null?'none':'';
+  const a=[];for(let k=Math.min(RD.i,RD.q.length-1);k>=0&&a.length<4;k--)if(k<RD.i||RD.i<RD.q.length&&(RD.on||RD.i>0))a.push(k);
+  $('rd-last').style.minHeight=RD.ed===null&&(RD.on||RD.i)?Math.min(4,RD.q.length)*49+30+'px':'';   // حجم ثابت: لا يتحرك الزر تحت الإصبع مع كل اسم
+  $('rd-last').innerHTML=a.length&&RD.ed===null?'<div style="font-size:12px;font-weight:800;margin-top:8px">آخر ما قُرئ. المس الخطأ لتصحّحه:</div>'+a.map(k=>{const q=RD.q[k];return '<button type="button" class="rd-row" onclick="rdEdit('+k+')"><span>'+esc(rdSt(q.id).name)+(stu?' <small>'+esc(q.sub)+'</small>':'')+'</span><b>'+esc(rdShow(q))+'</b><i>✏️ صحّح</i></button>';}).join(''):'';
+}
+function rdToggle(){
+  if(RD.on){rdStop();rdDraw();return;}
+  if(!rdSpk()){$('rd-msg').textContent='هذا المتصفح لا يستطيع القراءة بصوت. افتح كشوفي من Chrome.';return;}
+  RD.ed=null;if(RD.i>=RD.q.length){RD.i=0;RD.fix=0;}
+  $('rd-msg').textContent='';RD.on=true;RD.heard=false;
+  try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{if(RD.on)RD.wl=w;else w.release();}).catch(()=>{});}catch(e){}
+  rdStep();
+}
+function rdStop(){
+  RD.on=false;RD.tok++;clearTimeout(RD.t1);clearTimeout(RD.t2);
+  try{if(rdSpk())rdSpk().cancel();}catch(e){}
+  try{if(RD.wl){RD.wl.release();RD.wl=null;}}catch(e){}
+}
+function rdTalk(text,done){
+  const tk=++RD.tok,sp=+$('rd-speed').value||0,u=new SpeechSynthesisUtterance(text),v=rdVoice();
+  u.lang=v?v.lang:'ar-SA';if(v)u.voice=v;u.rate=[.8,1,1.25][sp];
+  const go=()=>{if(tk!==RD.tok)return;RD.tok++;clearTimeout(RD.t1);RD.t2=setTimeout(done,[800,400,150][sp]);};
+  const fail=()=>{if(tk!==RD.tok)return;rdStop();$('rd-msg').innerHTML='لم يخرج صوت عربي من هذا الهاتف. ثبّته مرة واحدة: <b>إعدادات الهاتف ← الإدارة العامة ← تحويل النص إلى كلام</b>، ثم اختر العربية ونزّل صوتها، وأعد فتح كشوفي.';rdDraw();};
+  u.onstart=()=>{if(tk===RD.tok)RD.heard=true;};u.onend=go;
+  u.onerror=e=>{if(e&&(e.error==='interrupted'||e.error==='canceled'))return;fail();};
+  RD.u=u;   // مرجع باقٍ: بعض إصدارات Chrome تُسقط الحدث إن حُذف الكائن
+  clearTimeout(RD.t1);RD.t1=setTimeout(()=>{if(RD.heard)go();else fail();},RD.heard?6000+text.length*220:7000);
+  try{rdSpk().resume();rdSpk().speak(u);}catch(e){fail();}
+}
+function rdStep(){
+  if(!RD.on)return;
+  if(RD.i>=RD.q.length){const m=$('rd-mode').value,t=(m==='sub'?'انتهت '+$('rd-sub').value:'انتهى القسم');rdTalk(t,()=>{rdStop();rdDraw();});rdDraw();return;}
+  rdDraw();rdTalk(rdSay(RD.q[RD.i]),()=>{RD.i++;rdStep();});
+}
+function rdEdit(k){
+  rdStop();const it=RD.q[k],s=getSubs(curGC).find(x=>x.name===it.sub),dm=SUB_DOMS[it.sub],g=((S.grades||{})[it.id]||{})[curEx]||{};
+  const why=!gvCan()?'الدرجات هنا للعرض فقط.':isExAbs(it.id,curEx)?'مسجَّل غائبًا. ألغِ الغياب من جدول الدرجات أولًا.':(dm&&dm.some(d=>g[domKey(it.sub,d)]!==undefined))?'هذه المادة مقسَّمة إلى مجالات، فصحّحها من جدول الدرجات.':'';
+  if(why||!s){$('rd-msg').textContent=why;rdDraw();return;}
+  RD.ed=k;$('rd-msg').textContent='';$('rd-ename').textContent=rdSt(it.id).name+' — '+it.sub+' (من '+getCoeff(it.sub,curGC)+')';
+  const e=$('rd-in');e.dataset.id=it.id;e.dataset.sub=it.sub;e.value=rdShow(it)==='—'?'':rdShow(it);rdDraw();e.focus();try{e.select();}catch(x){}
+}
+function rdSave(){
+  if(RD.ed===null)return;const it=RD.q[RD.ed],e=$('rd-in'),raw=e.value.trim(),old=gvVal(it.id,it.sub);
+  if(raw!==''&&giNum(raw)===null){$('rd-msg').textContent='اكتب رقمًا فقط، مثل 15 أو 9.5';return;}
+  gvSetVal(e);const now=gvVal(it.id,it.sub);if(String(now)!==String(old))RD.fix++;
+  // يعيد قراءة الدرجة المصحَّحة وحدها، ثم يكمل من حيث توقف
+  const at=RD.ed,back=Math.max(RD.i,at+1);RD.ed=null;e.blur();$('rd-msg').textContent='';
+  if(!rdSpk()){RD.i=back;rdDraw();return;}
+  RD.i=at;RD.on=true;rdDraw();rdTalk(rdSay(Object.assign({},it,{first:true})),()=>{RD.i=back;rdStep();});
+}
+function rdNextSub(){const a=getSubs(curGC),k=a.findIndex(x=>x.name===$('rd-sub').value);if(k<0||k>=a.length-1)return;$('rd-sub').value=a[k+1].name;rdSetup();rdToggle();}
+function rdClose(){rdStop();RD.ed=null;closeModal('modal-read');renderGrades();}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&RD.on){rdStop();rdDraw();}});
 function openGimp(){
   if(viewingYear||!canGrade(curGC)||examIsClosed(curEx)){showToast('⚠️ لا يمكن تدوين الدرجات هنا');return;}
   $('gi-text').value='';$('gi-file').value='';$('gi-info').innerHTML='';$('gi-ok').disabled=true;giPlan=null;$('gi-add').checked=true;$('gi-add').parentNode.style.display=canEdit(curGC)?'':'none';
@@ -3166,6 +3305,7 @@ function renderGrades(){
   if(cbn)cbn.style.display=examIsClosed(curEx)?'block':'none';
   const sbtn=document.getElementById('btn-save-grades');if(sbtn)sbtn.style.display=(canGrade(curGC)&&!examIsClosed(curEx))?'':'none';
   const vb=document.getElementById('btn-voice');if(vb)vb.style.display=(canGrade(curGC)&&!examIsClosed(curEx))?'':'none';
+  const rb=document.getElementById('btn-read');if(rb)rb.style.display=getStuByClass(curGC).length?'':'none';
   const gb=document.getElementById('btn-gimp');if(gb)gb.style.display=(canGrade(curGC)&&!examIsClosed(curEx))?'':'none';
   const gl=document.getElementById('btn-glink');if(gl)gl.style.display=(role==='admin'&&!viewingYear&&!examIsClosed(curEx))?'':'none';
   const sm=document.getElementById('btn-smax');if(sm)sm.style.display=(role==='admin'&&!viewingYear)?'':'none';
@@ -6930,7 +7070,7 @@ function gsEnd(){
 }
 // ---- زر الرجوع في الهاتف: يغلق النافذة المفتوحة، ثم يعود إلى الصفحة السابقة، ولا يُخرج من التطبيق إلا بضغطتين متتاليتين ----
 var BK={armed:0,pages:[],busy:false,on:false};
-const BK_CLOSE={'modal-voice':()=>voClose(),'modal-gseq':()=>gsEnd()};
+const BK_CLOSE={'modal-voice':()=>voClose(),'modal-read':()=>rdClose(),'modal-gseq':()=>gsEnd()};
 function bkInit(){
   if(SCAN_TOKEN||BK.on)return;BK.on=true;
   try{
