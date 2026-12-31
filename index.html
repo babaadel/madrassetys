@@ -3607,7 +3607,6 @@ textarea{border:1.5px solid #d1fae5;border-radius:9px;padding:8px 11px;font-fami
 .bul.lx4 .lxo{border-width:2.2px}.bul.lx4 .lxc{width:24px;height:24px}
 .bul.kp.lx4 .bul-banner{height:58px}.bul.lx4 .bul-banner img{width:430px;height:58px;max-width:100%}
 .bul.kp.lx4 table.bul-cls thead tr{height:58px}.bul.kp.lx4 table.bul-cls thead th{font-size:13px;line-height:1.25;padding:2px 1px}.bul.kp.lx4 table.bul-cls td.lav,.bul.kp.lx4 table.bul-cls td.lav .v{font-size:16px}
-.bul.lx4 .lxp{display:flex;gap:10px;margin:0 0 7px}.bul.lx4 .lxp>div{flex:1 1 0;min-width:0;border:1.4px solid var(--lc);border-radius:9px;text-align:center;padding:4px 3px;font-size:14px;font-weight:800;line-height:18px;color:#111}.bul.lx4 .lxp>div:first-child{border:4px double var(--lc);padding:1.4px 3px;background:var(--lf)}.bul.lx4 .lxp small{display:block;font-size:12.5px;font-weight:800;line-height:17px;color:var(--lc)}
 .bul.kp.lx3 .bul-info,.bul.kp.lx3 table.ek .eT,.bul.kp.lx3 table.ek .eB,.bul.kp.lx4 table.ek .eT,.bul.kp.lx4 table.ek .eB{border-radius:0}
 .bul.kp.lx3 .bul-info>div,.bul.kp.lx4 .bul-info>div{display:flex;flex-direction:row-reverse;justify-content:center;align-items:baseline;gap:5px;padding:4px 1px}
 /* الكشف الفردي الفاخر (الامتحانان الثاني والأخير): يقابل شكل كشف القسم، وكشفان في الورقة كما كان */
@@ -3876,13 +3875,6 @@ function luxKashf(html){
         else if(i===ths.length-1)th.textContent=h.n;});
     }
     if(!hd)return;
-    if(X===4&&tb.tHead){   // بطاقات الأوائل الثلاثة فوق جدول الكشف السنوي
-      const ni=hd.findIndex(h=>h.n==='الاسم الكامل'),ai=hd.findIndex(h=>h.t==='avg'),L={1:'الأولى',2:'الثانية',3:'الثالثة'};
-      const cs=[...tb.tBodies[0].rows].slice(0,3).filter(r=>r.cells.length===hd.length&&L[r.cells[0].textContent.trim()]);
-      if(cs.length){const p=document.createElement('div');p.className='lxp';
-        p.innerHTML=cs.map(r=>'<div><small>الرتبة '+L[r.cells[0].textContent.trim()]+' · '+esc(r.cells[ai].textContent.trim())+'</small>'+esc(r.cells[ni].textContent.trim())+'</div>').join('');
-        const w=tb.closest('.bul-wrap')||tb;w.parentNode.insertBefore(p,w);}
-    }
     [...tb.tBodies].forEach(bd=>[...bd.rows].forEach(tr=>{
       let c=0;
       [...tr.cells].forEach(td=>{
