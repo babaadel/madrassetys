@@ -3440,6 +3440,7 @@ const BUL_CSS=`
 .bul.kp .kp-no{position:absolute;left:0;right:0;bottom:3mm;text-align:center;font-size:13px;font-weight:800;direction:rtl}
 .bul.kp .bul-wrap{flex:none}
 @media print{.bul.kp.kfull .bul-wrap{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}.bul.kp.kfull table.bul-cls{height:100%}.bul.kp.kfull table.bul-cls tbody tr{height:auto}}
+.bul.kp.kfill .bul-wrap{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}.bul.kp.kfill table.bul-cls{height:100%}.bul.kp.kfill table.bul-cls tbody tr{height:auto}   /* الأفقي: يملأ الجدول الصفحة في الطباعة وفي PDF */
 .bul.kp .bul-sign{margin-top:10px;padding-top:8px;min-height:0}   /* اسما المعلم والمدير يلتصقان بنهاية الجدول بدل أسفل الورقة */
 .bul.kp table.bul-cls{min-width:0}
 .bul.kp table.bul-cls thead tr{height:150px}
@@ -4036,13 +4037,26 @@ function buildKashf(ci,exam,ci2,mgName){
     for(let i=0;i<KP_DENSE.length;i++){if(need(KP_DENSE[i])<=avail){kd=i+1;break;}}
     if(kd){pages.length=0;pages.push({rs:items,w:items.reduce((a,it)=>a+it.w,0),cap:CAP1});}
   }
+  // الأفقي: إن كانت الصفحة الأخيرة شبه فارغة وُزّعت الصفوف بين الأخيرتين بنسبة سعتيهما ليملأ كلٌّ منهما ورقته (دون أن تتمدد الصفوف أكثر من نحو ١٫٨ مرة)
+  if(prOrient==='l'&&!kd&&pages.length>=2){
+    const pa=pages[pages.length-2],pb=pages[pages.length-1],ca=pa.cap,cb=pb.cap-2;
+    if(pb.w<0.55*cb){
+      const all=pa.rs.concat(pb.rs),tot=all.reduce((a,it)=>a+it.w,0);let best=0,bs=1e9,wa=0;
+      for(let k=1;k<all.length;k++){
+        wa+=all[k-1].w;const wb=tot-wa;
+        if(wa>ca||wb>cb||wa<0.55*ca||wb<0.55*cb)continue;
+        const sc=Math.abs(wa/ca-wb/cb);if(sc<bs){bs=sc;best=k;}
+      }
+      if(best){pa.rs=all.slice(0,best);pb.rs=all.slice(best);pa.w=pa.rs.reduce((a,it)=>a+it.w,0);pb.w=pb.rs.reduce((a,it)=>a+it.w,0);}
+    }
+  }
   const info=`<div class="bul-info">
       <div>عدد الطلاب: <b>${total}</b></div><div>ذكور: <b>${gc.m}</b></div><div>إناث: <b>${gc.f}</b></div>
       ${(pass+fail+work)?`<div>الناجحون: <b class="ok">${pass}</b></div><div>الراسبون: <b class="no">${fail}</b></div>${work?`<div>مزيد من العمل: <b class="wk">${work}</b></div>`:''}<div>نسبة النجاح: <b>${total?Math.round(pass/total*100):0}%</b></div>`:''}
     </div>`;
   const tbl=(rs,withHead)=>`<div class="bul-wrap"><table class="bul-cls"><colgroup>${cols}</colgroup>${withHead?`<thead>${head}</thead>`:''}<tbody>${rs.map(r=>r.html).join('')}</tbody></table></div>`;
   const sign=signHtml(ci);
-  return pages.map((pg,pi)=>`<div class="bul bulc kp${prOrient==='l'?' kl':''}${pi<pages.length-1?' kfull':''}${kd?' kd'+kd:''}">${pi===0?bulHeader(ci,examTitle,undefined,false,mg?(mgName||mgLabel(ci,ci2)):'')+info:''}${tbl(pg.rs,pi===0)}${pi===pages.length-1?sign:''}<div class="kp-no">صفحة ${pi+1} من ${pages.length}</div></div>`).join('');
+  return pages.map((pg,pi)=>`<div class="bul bulc kp${prOrient==='l'?' kl':''}${pi<pages.length-1?' kfull':''}${prOrient==='l'&&(pi<pages.length-1||pg.w>=(pg.cap-2)*0.55)?' kfill':''}${kd?' kd'+kd:''}">${pi===0?bulHeader(ci,examTitle,undefined,false,mg?(mgName||mgLabel(ci,ci2)):'')+info:''}${tbl(pg.rs,pi===0)}${pi===pages.length-1?sign:''}<div class="kp-no">صفحة ${pi+1} من ${pages.length}</div></div>`).join('');
 }
 
 function pageStyleCss(){if(docMode)return '@page{size:A4 '+(docMode.land?'landscape':'portrait')+';margin:8mm}@media print{body{padding:0!important}}';return prType==='class'?'@page{size:A4 '+(prOrient==='l'?'landscape':'portrait')+';margin:13mm 12mm 11mm}':'@page{size:A4 portrait;margin:0}@media print{body{padding:0!important}}';}
