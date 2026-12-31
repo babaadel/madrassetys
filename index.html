@@ -4738,7 +4738,7 @@ async function dlvMake(){
     pdfProg('⏳ جاري تجهيز الملفين…','',false,0);await new Promise(r=>setTimeout(r,30));
     const l=await pdfBothSet();pdfProg();if(!l.length)throw new Error('لا توجد ملفات للإرسال');
     if(DLV.cid!==OFFICE)return;   // فُتح عميل آخر أثناء التجهيز
-    DLV.list=l;dlvReady();
+    DLV.list=l;DLV.sent={};dlvReady();
   }catch(x){pdfProg();showToast('⚠️ '+(x&&x.message?x.message:'تعذّر تجهيز الملفات'));}
 }
 function dlvReady(){
@@ -4747,18 +4747,23 @@ function dlvReady(){
     +'<div style="margin-bottom:4px">إلى <b>'+esc(cliNameOf(id))+'</b>'+(n?' <span dir="ltr">'+esc(waLocal(n))+'</span>'+(d?' (المزدوج)':''):'')+'</div>'
     +'<div style="font-size:12.5px;color:#555;margin-bottom:10px">'+(l.length===2?CLS_TTL+' والكشوف الفردية':'ملف واحد')+' — '+(sz>1048576?(sz/1048576).toFixed(1)+' ميغا':Math.round(sz/1024)+' كيلو')+'</div>'
     +(n?'':'<div style="font-size:12.5px;color:#92400e;background:#fffbeb;border-radius:8px;padding:6px 8px;margin-bottom:8px;line-height:1.7">لا رقم مسجَّل لهذا العميل. ستختار محادثته بيدك، أو سجّل رقمه في صفحة العملاء ليفتح عنده مباشرة.</div>')
-    +'<button type="button" class="btn btn-full" style="background:#25d366;color:#fff;font-size:17px;padding:14px" onclick="dlvSend()">📤 أرسل إلى واتساب</button>'
+    +'<button type="button" class="btn btn-full" style="background:#25d366;color:#fff;font-size:17px;padding:14px" onclick="dlvSend()">📤 أرسل إلى واتساب'+(l.length===2?' (الملفان معًا)':'')+'</button>'
+    +(l.length===2?'<div style="font-size:12.5px;color:#555;margin:8px 0 4px">لم يصلا معًا إلى محادثته؟ أرسل كل ملف وحده:</div><div style="display:flex;gap:6px">'+[CLS_TTL,'الكشوف الفردية'].map((t,i)=>'<button type="button" class="btn" id="dlv-one'+i+'" style="flex:1;font-size:13px;background:'+(DLV.sent[i]?'#dcfce7':'#fff')+';border:1px solid #25d366;color:#065f46" onclick="dlvSend('+i+')">'+(DLV.sent[i]?'✓':(i+1)+'.')+' '+t+'</button>').join('')+'</div>':'')
     +(n?'<div style="font-size:12px;color:#555;margin-top:6px;line-height:1.7">اختر «💬 واتساب العميل مباشرة» من القائمة، ثم اضغط إرسال.</div><button type="button" class="btn btn-full" style="margin-top:6px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46" onclick="waPickChat(DLV.cid)">💬 عميل جديد؟ افتح محادثته أولًا</button>':'')
     +'<button type="button" class="btn btn-full" style="background:#fff;border:1px solid #e5e7eb;margin-top:6px" onclick="waPickClose()">إلغاء</button>';
 }
-async function dlvSend(){
-  const l=DLV.list,n=cliWaGet(DLV.cid),d=cliWkGet(DLV.cid)==='d';if(!l||DLV.cid!==OFFICE)return;
+async function dlvSend(one){   // بلا رقم: كل الملفات معًا. 0 أو 1: ذلك الملف وحده (واتساب قد لا يفتح المحادثة مباشرة مع ملفين)
+  const all=DLV.list,l=all&&(one===undefined?all:[all[one]]),n=cliWaGet(DLV.cid),d=cliWkGet(DLV.cid)==='d';if(!l||DLV.cid!==OFFICE)return;
   const so={files:l.map(x=>x.sfile)};if(n)so.text='[wa:'+n+(d?':d':'')+']';
   if(!(navigator.canShare&&navigator.canShare(so))){   // متصفح الحاسوب: نحفظ الملفين
     l.forEach((it,i)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(it.file);a.download=it.file.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);},i*400));
-    showToast('📁 حُفظت الملفات، أرفقها في محادثة واتساب');dlvDone();return;
+    showToast('📁 حُفظت الملفات، أرفقها في محادثة واتساب');if(one!==undefined){DLV.sent[one]=1;if(!(DLV.sent[0]&&DLV.sent[1])){dlvReady();return;}}dlvDone();return;
   }
-  try{await navigator.share(so);dlvDone();}
+  try{
+    await navigator.share(so);
+    if(one!==undefined){DLV.sent[one]=1;if(!(DLV.sent[0]&&DLV.sent[1])){dlvReady();return;}}
+    dlvDone();
+  }
   catch(e){if(e&&e.name==='AbortError')return;showToast('⚠️ لم تُفتح المشاركة. اضغط «أرسل» مرة أخرى.');}
 }
 function dlvDone(){
@@ -4766,7 +4771,7 @@ function dlvDone(){
   waPickBox().innerHTML='<div style="font-weight:800;font-size:16px;margin-bottom:6px">📤 سُجّل إرسال '+esc(S.classes[DLV.ci]||'')+'</div>'
     +'<div style="font-size:13px;color:#555;line-height:1.8;margin-bottom:10px">إن لم يصل الملف إلى العميل فاضغط «لم يُرسل».</div>'
     +'<button type="button" class="btn btn-full" style="background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46" onclick="dlvHi()">📋 انسخ «كشوفك جاهزة 🌹»</button>'
-    +'<div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="btn btn-green" style="flex:1" onclick="waPickClose()">تم</button><button type="button" class="btn" style="flex:1;background:#fff;border:1px solid #e5e7eb" onclick="dlvSet(DLV.ci,DLV.ex,0);dlvUi();dlvReady()">لم يُرسل</button></div>';
+    +'<div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="btn btn-green" style="flex:1" onclick="waPickClose()">تم</button><button type="button" class="btn" style="flex:1;background:#fff;border:1px solid #e5e7eb" onclick="dlvSet(DLV.ci,DLV.ex,0);DLV.sent={};dlvUi();dlvReady()">لم يُرسل</button></div>';
 }
 function dlvHi(){
   const t='السلام عليكم، كشوف '+(S.classes[DLV.ci]||'القسم')+' جاهزة للطباعة 🌹';
