@@ -4114,7 +4114,7 @@ function buildKashf(ci,exam,ci2,mgName){
   const subs=isAn?[]:getSubs(ci),mt=maxTotal(ci),n=subs.length;
   // ضمّ قسمين في لائحة واحدة (المعدل السنوي فقط): ترتيب موحّد بلا رقم نداء، والتلاميذ يبقون في قسميهم
   const mg=isAn&&ci2!==undefined&&ci2!==null&&ci2!==ci&&!!S.classes[ci2];
-  const noCall=mg||!optV('callCol',ci);   // عمود رقم النداء يُحذف عند الضمّ أو إن أوقفه خيار العميل
+  const noCall=mg||isAn||!optV('callCol',ci);   // عمود رقم النداء يُحذف في المعدل السنوي دائمًا (لا يهم هناك) وعند الضمّ أو إن أوقفه خيار العميل
   const stus=mg?[...getStuByClass(ci),...getStuByClass(ci2)]:getStuByClass(ci);
   const f2=v=>parseFloat(v).toFixed(2).replace('.',',');
   const cls=(v,c)=>v>=passV(c===undefined?ci:c)?'ok':'no';
