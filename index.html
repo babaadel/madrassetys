@@ -694,7 +694,6 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <button class="btn btn-sm" id="btn-smax" style="display:none;background:#ede9fe;color:#5b21b6" onclick="smOpen()">⚙️ علامات المواد</button>
       <button class="btn btn-sm" id="btn-voice" style="display:none;background:#fce7f3;color:#9d174d" onclick="openVoice()">🎙️ صوتي</button>
       <button class="btn btn-sm" id="btn-read" style="display:none;background:#dcfce7;color:#166534" onclick="openRead()">🔊 اقرأ لي</button>
-      <button class="btn btn-sm" id="btn-dlv" style="display:none;background:#25d366;color:#fff" onclick="dlvOpen()">📤 سلّم</button>
       <button class="btn btn-sm" id="btn-gimp" style="display:none;background:#e0f2fe;color:#075985" onclick="openGimp()">📥 استيراد</button>
       <button class="btn btn-green btn-sm" id="btn-save-grades" onclick="saveGrades()">💾 حفظ</button></div>
     </div>
@@ -707,7 +706,6 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
     <div id="grd-exd"></div>
     <div class="ctabs" id="gr-ctabs"></div>
     <div class="gv-seg" id="gv-seg"><button type="button" data-m="table" onclick="gvSet('table')">📊 الجدول</button><button type="button" data-m="sub" onclick="gvSet('sub')">📚 بالمادة</button><button type="button" data-m="stu" onclick="gvSet('stu')">👤 بالتلميذ</button></div>
-    <div id="dlv-note" style="display:none;font-size:12.5px;font-weight:700;color:#166534;margin:6px 2px"></div>
     <div id="gr-over" style="display:none"></div>
     <div class="tbl-wrap" id="grades-wrap"></div>
   </div>
@@ -3307,7 +3305,6 @@ function renderGrades(){
   if(cbn)cbn.style.display=examIsClosed(curEx)?'block':'none';
   const sbtn=document.getElementById('btn-save-grades');if(sbtn)sbtn.style.display=(canGrade(curGC)&&!examIsClosed(curEx))?'':'none';
   const vb=document.getElementById('btn-voice');if(vb)vb.style.display=(canGrade(curGC)&&!examIsClosed(curEx))?'':'none';
-  dlvUi();
   const rb=document.getElementById('btn-read');if(rb)rb.style.display=getStuByClass(curGC).length?'':'none';
   const gb=document.getElementById('btn-gimp');if(gb)gb.style.display=(canGrade(curGC)&&!examIsClosed(curEx))?'':'none';
   const gl=document.getElementById('btn-glink');if(gl)gl.style.display=(role==='admin'&&!viewingYear&&!examIsClosed(curEx))?'':'none';
@@ -4691,93 +4688,6 @@ function waPickGo(id){
     +'<button type="button" class="btn btn-full" style="background:#25d366;color:#fff" data-id="'+esc(id)+'" onclick="waPickSend(this.dataset.id)">📤 إرسال</button>'
     +(n?'<button type="button" class="btn btn-full" style="margin-top:6px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46" data-id="'+esc(id)+'" onclick="waPickChat(this.dataset.id)">💬 افتح محادثته (أول مرة)</button>':'')
     +'<div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="btn" style="flex:1;background:#f3f4f6" onclick="waPickList()">🔄 تغيير العميل</button><button type="button" class="btn" style="flex:1;background:#fff;border:1px solid #e5e7eb" onclick="waPickClose()">إلغاء</button></div>';
-}
-// ===== سلّم: من صفحة الدرجات إلى محادثة العميل. يفتّش النواقص، ثم يجهّز الملفين، ثم لمسة واحدة تفتح المشاركة =====
-const DLV={list:null,ci:0,ex:1,cid:''};
-function dlvKey(ci,ex){return (OFFICE||window.SCH||'')+'|'+(S.year||'')+'|'+(S.classes[ci]||ci)+'|'+ex;}
-function dlvMap(){try{return JSON.parse(localStorage.getItem('mr_dlv')||'{}')||{};}catch(e){return {};}}
-function dlvAt(ci,ex){return Number(dlvMap()[dlvKey(ci,ex)])||0;}   // يُحفظ في هذا الجهاز وحده، ولا يُكتب في بيانات العميل
-function dlvSet(ci,ex,t){try{const m=dlvMap(),k=dlvKey(ci,ex);if(t)m[k]=t;else delete m[k];localStorage.setItem('mr_dlv',JSON.stringify(m));}catch(e){}}
-function dlvWhen(t){const d=new Date(t),n=new Date(),p=x=>String(x).padStart(2,'0');return (d.toDateString()===n.toDateString()?'اليوم':p(d.getDate())+'/'+p(d.getMonth()+1))+' '+p(d.getHours())+':'+p(d.getMinutes());}
-function dlvUi(){
-  const b=$('btn-dlv'),n=$('dlv-note');if(!b||!n)return;
-  const on=!!CFG.office&&!!OFFICE&&role!=='none'&&!viewingYear&&getStuByClass(curGC).length>0,t=on?dlvAt(curGC,curEx):0;
-  b.style.display=on?'':'none';n.style.display=t?'':'none';n.textContent=t?'📤 أُرسل هذا القسم إلى واتساب: '+dlvWhen(t):'';
-}
-// ما ينقص القسم في هذا الامتحان: بلا أي درجة، ومن تنقصه مواد، ودرجات خارج المسموح
-function dlvCheck(ci,ex){
-  const subs=getSubs(ci),R={none:[],miss:[],over:[],n:0};
-  getStuByClass(ci).forEach(st=>{
-    if(isExAbs(st.id,ex))return;R.n++;
-    const g=((S.grades||{})[st.id]||{})[ex]||{},m=subs.filter(x=>g[x.name]===undefined||g[x.name]===null||g[x.name]==='').map(x=>x.name);
-    if(m.length===subs.length)R.none.push({n:st.name});else if(m.length)R.miss.push({n:st.name,s:m});
-    subs.forEach(x=>{const mx=x.coeff[levOf(ci)];if(isOver(g[x.name],mx))R.over.push({n:st.name,s:x.name,v:g[x.name],m:mx});});
-  });
-  return R;
-}
-function dlvLi(a,f){return a.slice(0,6).map(x=>'<li>'+f(x)+'</li>').join('')+(a.length>6?'<li>و'+(a.length-6)+' غيرهم</li>':'');}
-function dlvOpen(){
-  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
-  DLV.ci=curGC;DLV.ex=curEx;DLV.cid=OFFICE;DLV.list=null;
-  const R=dlvCheck(DLV.ci,DLV.ex),bad=R.none.length+R.miss.length+R.over.length;
-  if(!R.n||R.none.length===R.n){showToast('⚠️ لا درجات في هذا القسم لتسليمها');return;}
-  if(!bad){dlvMake();return;}
-  const box=(t,l,c,bg)=>'<div style="background:'+bg+';color:'+c+';border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:13px;line-height:1.8"><b>'+t+'</b><ul style="margin:2px 0 0;padding-right:18px">'+l+'</ul></div>';
-  waPickBox().innerHTML='<div style="font-weight:800;font-size:16px;margin-bottom:8px">🔎 قبل أن تسلّم</div>'
-    +(R.over.length?box('درجات خارج المسموح: '+R.over.length,dlvLi(R.over,x=>esc(x.n)+': '+esc(x.s)+' '+esc(x.v)+' من '+x.m),'#991b1b','#fee2e2'):'')
-    +(R.miss.length?box('تنقصهم مواد: '+R.miss.length,dlvLi(R.miss,x=>esc(x.n)+': '+esc(x.s.length>3?x.s.length+' مواد':x.s.join('، '))),'#92400e','#fef3c7'):'')
-    +(R.none.length?box('بلا أي درجة، ولن يكون لهم كشف: '+R.none.length,dlvLi(R.none,x=>esc(x.n)),'#374151','#f3f4f6'):'')
-    +'<button type="button" class="btn btn-green btn-full" onclick="waPickClose()">✏️ أكمل الدرجات أولًا</button>'
-    +'<button type="button" class="btn btn-full" style="background:#f3f4f6;margin-top:6px" onclick="dlvMake()">سلّم كما هي</button>';
-}
-async function dlvMake(){
-  waPickClose();pdfAbort=false;
-  curPrC=DLV.ci;const e=document.querySelectorAll('#pr-exams .etab')[DLV.ex-1];if(e)selPrExam(DLV.ex,e);else curPrEx=DLV.ex;
-  try{mkAllCtabs();fillPrStu();}catch(x){}   // صفحة الطباعة تتبع القسم المسلَّم
-  try{
-    pdfProg('⏳ جاري تجهيز الملفين…','',false,0);await new Promise(r=>setTimeout(r,30));
-    const l=await pdfBothSet();pdfProg();if(!l.length)throw new Error('لا توجد ملفات للإرسال');
-    if(DLV.cid!==OFFICE)return;   // فُتح عميل آخر أثناء التجهيز
-    DLV.list=l;DLV.sent={};dlvReady();
-  }catch(x){pdfProg();showToast('⚠️ '+(x&&x.message?x.message:'تعذّر تجهيز الملفات'));}
-}
-function dlvReady(){
-  const id=DLV.cid,n=cliWaGet(id),d=cliWkGet(id)==='d',l=DLV.list,sz=l.reduce((a,x)=>a+x.sfile.size,0);
-  waPickBox().innerHTML='<div style="font-weight:800;font-size:16px;margin-bottom:6px">✅ جاهز: '+esc(S.classes[DLV.ci]||'')+'</div>'
-    +'<div style="margin-bottom:4px">إلى <b>'+esc(cliNameOf(id))+'</b>'+(n?' <span dir="ltr">'+esc(waLocal(n))+'</span>'+(d?' (المزدوج)':''):'')+'</div>'
-    +'<div style="font-size:12.5px;color:#555;margin-bottom:10px">'+(l.length===2?CLS_TTL+' والكشوف الفردية':'ملف واحد')+' — '+(sz>1048576?(sz/1048576).toFixed(1)+' ميغا':Math.round(sz/1024)+' كيلو')+'</div>'
-    +(n?'':'<div style="font-size:12.5px;color:#92400e;background:#fffbeb;border-radius:8px;padding:6px 8px;margin-bottom:8px;line-height:1.7">لا رقم مسجَّل لهذا العميل. ستختار محادثته بيدك، أو سجّل رقمه في صفحة العملاء ليفتح عنده مباشرة.</div>')
-    +'<button type="button" class="btn btn-full" style="background:#25d366;color:#fff;font-size:17px;padding:14px" onclick="dlvSend()">📤 '+(n?'أرسل إلى محادثة العميل مباشرة':'أرسل إلى واتساب')+'</button>'
-    +(n?'<div style="font-size:12.5px;color:#065f46;font-weight:700;margin-top:6px;line-height:1.7">في قائمة الهاتف اختر أيقونة <b>كشوفي</b>'+(d?'، ثم واتساب ذا الشارة الزرقاء':'')+'.</div><div style="font-size:12.5px;color:#555;margin-top:4px;line-height:1.7">إن ظهرت لك قائمة «إرسال إلى…» بدل محادثته: اضغط 🔍 والصق، فالرقم منسوخ.</div>':'')
-    +(l.length===2?'<div style="font-size:12.5px;color:#555;margin:8px 0 4px">أو أرسل كل ملف وحده:</div><div style="display:flex;gap:6px">'+[CLS_TTL,'الكشوف الفردية'].map((t,i)=>'<button type="button" class="btn" id="dlv-one'+i+'" style="flex:1;font-size:13px;background:'+(DLV.sent[i]?'#dcfce7':'#fff')+';border:1px solid #25d366;color:#065f46" onclick="dlvSend('+i+')">'+(DLV.sent[i]?'✓':(i+1)+'.')+' '+t+'</button>').join('')+'</div>':'')
-    +'<button type="button" class="btn btn-full" style="background:#fff;border:1px solid #e5e7eb;margin-top:6px" onclick="waPickClose()">إلغاء</button>'
-    +(n?'<div style="text-align:center;margin-top:10px;font-size:12px;color:#666">لم تراسل هذا الرقم من قبل؟ <a href="#" style="color:#065f46" onclick="waPickChat(DLV.cid);return false">سلّم عليه أولًا</a> (بلا ملفات)</div>':'');
-}
-async function dlvSend(one){   // بلا رقم: كل الملفات معًا. 0 أو 1: ذلك الملف وحده (واتساب قد لا يفتح المحادثة مباشرة مع ملفين)
-  const all=DLV.list,l=all&&(one===undefined?all:[all[one]]),n=cliWaGet(DLV.cid),d=cliWkGet(DLV.cid)==='d';if(!l||DLV.cid!==OFFICE)return;
-  const so={files:l.map(x=>x.sfile)};if(n)so.text='[wa:'+n+(d?':d':'')+']';
-  if(n){try{navigator.clipboard.writeText(waLocal(n)).catch(()=>{});}catch(e){}}   // يُلصق في بحث واتساب إن لم تُفتح المحادثة وحدها
-  if(!(navigator.canShare&&navigator.canShare(so))){   // متصفح الحاسوب: نحفظ الملفين
-    l.forEach((it,i)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(it.file);a.download=it.file.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);},i*400));
-    showToast('📁 حُفظت الملفات، أرفقها في محادثة واتساب');if(one!==undefined){DLV.sent[one]=1;if(!(DLV.sent[0]&&DLV.sent[1])){dlvReady();return;}}dlvDone();return;
-  }
-  try{
-    await navigator.share(so);
-    if(one!==undefined){DLV.sent[one]=1;if(!(DLV.sent[0]&&DLV.sent[1])){dlvReady();return;}}
-    dlvDone();
-  }
-  catch(e){if(e&&e.name==='AbortError')return;showToast('⚠️ لم تُفتح المشاركة. اضغط «أرسل» مرة أخرى.');}
-}
-function dlvDone(){
-  dlvSet(DLV.ci,DLV.ex,Date.now());dlvUi();
-  waPickBox().innerHTML='<div style="font-weight:800;font-size:16px;margin-bottom:6px">📤 سُجّل إرسال '+esc(S.classes[DLV.ci]||'')+'</div>'
-    +'<div style="font-size:13px;color:#555;line-height:1.8;margin-bottom:10px">إن لم يصل الملف إلى العميل فاضغط «لم يُرسل».</div>'
-    +'<button type="button" class="btn btn-full" style="background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46" onclick="dlvHi()">📋 انسخ «كشوفك جاهزة 🌹»</button>'
-    +'<div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="btn btn-green" style="flex:1" onclick="waPickClose()">تم</button><button type="button" class="btn" style="flex:1;background:#fff;border:1px solid #e5e7eb" onclick="dlvSet(DLV.ci,DLV.ex,0);DLV.sent={};dlvUi();dlvReady()">لم يُرسل</button></div>';
-}
-function dlvHi(){
-  const t='السلام عليكم، كشوف '+(S.classes[DLV.ci]||'القسم')+' جاهزة للطباعة 🌹';
-  try{navigator.clipboard.writeText(t).then(()=>showToast('📋 نُسخت، ألصقها في المحادثة'),()=>showToast(t,6000));}catch(e){showToast(t,6000);}
 }
 async function sharePDF(){
   pdfAbort=false;
