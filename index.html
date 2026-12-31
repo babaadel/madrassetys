@@ -735,6 +735,7 @@ input[type=checkbox]{width:auto;padding:0;accent-color:var(--gm);flex-shrink:0}
       <div class="etab active" onclick="selPrOrient('p',this)">📄 طباعة عمودية</div>
       <div class="etab" onclick="selPrOrient('l',this)">🖼️ طباعة أفقية (خلايا أوسع)</div>
     </div>
+    <label id="pr-lx-w" style="display:none;gap:8px;align-items:center;font-size:13px;font-weight:700;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:8px 10px;margin:6px 0"><input type="checkbox" id="pr-lx" checked onchange="luxSet(this.checked)"> ✨ الكشف الفاخر للامتحان الثاني (أزل العلامة للشكل المعتاد)</label>
     <div class="ctabs" id="pr-ctabs"></div>
     <details class="res-box" id="mg-box" style="display:none">
       <summary>➕ ضمّ قسم آخر في لائحة واحدة <small id="mg-sum"></small></summary>
@@ -3568,6 +3569,32 @@ textarea{border:1.5px solid #d1fae5;border-radius:9px;padding:8px 11px;font-fami
 .bul.bz:not(.bulc) .bul-sign{min-height:0;margin-top:auto;padding-top:3px;font-size:12px}
 }
 .bul .v .gn{display:inline-block;min-width:5ch;text-align:right;font-weight:800}.bul .v .gd{display:inline-block;min-width:3ch;text-align:left;font-style:normal;font-weight:800}
+/* الكشف الفاخر (كشف القسم للامتحان الثاني): إطار مزخرف وحدود ظاهرة، بخلفيات خفيفة تصلح للطباعة بالأبيض والأسود */
+.bul.bulc.kp.lx{border:0!important;outline:0!important;padding:23px 21px 40px!important}
+.bul.lx .lxo,.bul.lx .lxi{position:absolute;border:1.4px solid #235c43;pointer-events:none}.bul.lx .lxo{left:4px;right:4px;top:4px;bottom:4px}.bul.lx .lxi{left:17px;right:17px;top:17px;bottom:17px}
+.bul.lx .lxs{position:absolute;background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2214%22 height=%2214%22 viewBox=%220 0 14 14%22%3E%3Cpath fill=%22none%22 stroke=%22%235f8a76%22 d=%22M7 3.6L10.4 7 7 10.4 3.6 7z%22/%3E%3C/svg%3E");background-size:14px 14px}
+.bul.lx .lxs.t{left:20px;right:20px;top:4px;height:14px;background-repeat:repeat-x}.bul.lx .lxs.b{left:20px;right:20px;bottom:4px;height:14px;background-repeat:repeat-x}
+.bul.lx .lxs.r{top:20px;bottom:20px;right:4px;width:14px;background-repeat:repeat-y}.bul.lx .lxs.l{top:20px;bottom:20px;left:4px;width:14px;background-repeat:repeat-y}
+.bul.lx .lxc{position:absolute;width:22px;height:22px;display:block}
+.bul.kp.lx .bul-top{align-items:center}
+.bul.kp.lx .bul-banner{width:auto;margin:2px 0 0;padding:0;border:0;background:none;box-shadow:none;height:44px;line-height:0}.bul.lx .bul-banner img{display:block;width:470px;height:44px;margin:0 auto}
+.bul.kp.lx .bul-exam{margin:0 0 5px;font-size:16px;line-height:20px}
+.bul.kp.lx .bul-info{display:flex;flex-wrap:nowrap;gap:0;border:1.4px solid #235c43;border-radius:8px;margin:0 0 6px;font-size:12px}
+.bul.kp.lx .bul-info>div{flex:1 1 0;text-align:center;padding:2px 1px 3px;border-right:1.4px solid #235c43;line-height:15px;white-space:nowrap}.bul.kp.lx .bul-info>div:first-child{border-right:0}
+.bul.kp.lx .bul-info b{display:block;font-size:16px;line-height:18px;font-weight:800;color:#111}
+.bul.kp.lx table.ek th,.bul.kp.lx table.ek td{border-left:1.5px solid #235c43;border-bottom:1.5px solid #235c43;color:#111}
+.bul.kp.lx table.ek .eT{border-top:2.6px solid #235c43}.bul.kp.lx table.ek .eR{border-right:2.6px solid #235c43}.bul.kp.lx table.ek .eB{border-bottom:2.6px solid #235c43}.bul.kp.lx table.ek thead th{border-bottom:2.6px solid #235c43}
+.bul.kp.lx table.ek .eL,.bul.kp.lx table.ek .lg{border-left:2.6px solid #235c43}
+.bul.lx table.ek .eT.eR{border-top-right-radius:8px}.bul.lx table.ek .eT.eL{border-top-left-radius:8px}.bul.lx table.ek .eB.eR{border-bottom-right-radius:8px}.bul.lx table.ek .eB.eL{border-bottom-left-radius:8px}
+.bul.kp.lx table.bul-cls thead tr{height:148px}.bul.kp.lx table.bul-cls thead th{padding:0;background:#f1f6f3}.bul.kp.lx table.bul-cls td.lav{background:#f1f6f3}
+.bul.kp.lx .rt{min-height:0!important;height:auto!important;font-size:14px}
+.bul.lx .lxh{display:flex;flex-direction:column;height:145px}.bul.lx .lxn{flex:1 1 auto;display:flex;align-items:center;justify-content:center}.bul.lx .lxk{flex:none;height:23px;line-height:22px;border-top:1.5px solid #235c43;font-size:12.5px;white-space:nowrap}
+.bul.kp.lx table.bul-cls td .v,.bul.kp.lx table.bul-cls td .v.rk,.bul.kp.lx table.bul-cls td span{color:#111}
+.bul.lx table.bul-cls td.xab{letter-spacing:normal}
+.bul.lx .lxr{position:relative;display:inline-block;width:22px;height:22px;line-height:22px;vertical-align:middle}.bul.lx .lxr img{position:absolute;left:0;top:0;width:22px;height:22px;display:block}.bul.lx .lxr span{position:relative}
+.bul.lx .lxu{display:inline-block;line-height:14px;border-bottom:1.4px solid #111}
+.bul.kp.lx .kp-no{bottom:19px;line-height:15px}
+.bul.kp.lx .bul-sign{margin-top:4px;padding-top:4px;font-size:13px}
 `;
 (function(){try{if(document.head&&document.createElement){const st=document.createElement('style');st.textContent=BUL_CSS;document.head.appendChild(st);}}catch(e){}})();
 
@@ -3604,7 +3631,7 @@ function mgNm(v){prMg.name=v;}
 function selPrOrient(o,el){prOrient=o;document.querySelectorAll('#pr-orient .etab').forEach(e=>e.classList.remove('active'));el.classList.add('active');}
 function selPrType(t,el){
   prType=t;
-  $('pr-orient').style.display=t==='class'?'':'none';
+  $('pr-orient').style.display=t==='class'?'':'none';luxUi();
   document.querySelectorAll('#pr-types .etab').forEach(e=>e.classList.remove('active'));
   el.classList.add('active');
   $('pr-stu-wrap').style.display=t==='card'?'':'none';
@@ -3725,11 +3752,56 @@ function hasGr(id,ex){
 }
 function buildPrint(){
   if(docMode)return docMode.html;
-  return markEdges(prType==='class'?buildKashf(curPrC,curPrEx,...mgArgs()):buildBulletins(curPrC,curPrEx,$('pr-stu').value));
+  const _h=markEdges(prType==='class'?buildKashf(curPrC,curPrEx,...mgArgs()):buildBulletins(curPrC,curPrEx,$('pr-stu').value));
+  return luxOn()?luxKashf(_h):_h;
 }
 // بناء الكشف لملف PDF: عرض الجدول أوسع قليلًا لأن الصفحة تُلتقط صورة (kashfPdfMode)
 function buildPrintPdf(){kashfPdfMode=true;try{return buildPrint();}finally{kashfPdfMode=false;}}
 let kashfPdfMode=false;
+// ============ الكشف الفاخر: شكل جديد لكشف القسم في الامتحان الثاني (يمكن إيقافه من صفحة الكشوف) ============
+const LX_T='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22470%22 height=%2244%22 viewBox=%220 0 470 44%22%3E%3Cpath fill=%22%23235c43%22 d=%22M169 19.1 171 15.3Q171.1 15 171 14.8Q170.8 14.6 170.6 14.7Q169 15 167.5 15.3Q165.9 15.6 164.3 15.9Q164.3 15.9 164.2 15.9Q164.1 16 164 16.1L162.1 19.9Q162 20.2 162.2 20.4Q162.3 20.5 162.5 20.5Q164.1 20.2 165.7 19.9Q167.2 19.6 168.8 19.4Q169 19.3 169 19.1ZM159.1 21.8Q158.7 21.8 158.4 22.2Q157.7 23.3 157.2 24.4Q156.6 25.5 156 26.7Q155.3 28.4 155.3 29.7Q155.3 30.8 155.7 31.7Q156.4 33.6 158.1 34.4Q159.8 35.3 162.3 35.3Q162.8 35.3 163.3 35.2Q163.7 35.2 164.2 35.1Q166.6 34.8 168.7 34Q170.7 33.2 172.5 32.2Q175.6 30.3 176.7 28Q177.1 27.1 177.4 26.2Q177.6 25.3 177.6 24.1Q177.6 23.1 177.3 22.2L176.6 19.8Q176.5 19.5 176.2 19.5Q176 19.5 175.8 19.7L173.3 23.4Q173.2 23.6 173.3 23.8Q173.4 24 173.5 24.3Q173.6 24.5 173.6 24.8Q173.8 25.4 174 26.1Q174.2 26.7 174.3 27.4L172.4 28.3Q170.7 29.1 168.3 29.8Q165.9 30.4 163.4 30.4Q162.1 30.4 160.9 30.1Q159.8 29.8 159.1 29Q158.4 28.3 158.4 27Q158.4 25.5 159.7 23.1Q159.9 22.7 159.9 22.5Q159.9 22.2 159.7 22Q159.5 21.8 159.1 21.8ZM182.4 16.1 183.7 34.9Q183.7 35.3 184 35.3Q184.3 35.3 184.4 35.1L186.5 31.1L185.3 12.3Q185.2 12 184.9 11.9Q184.6 11.9 184.5 12.1ZM195.8 39 193.5 36.9Q193.4 36.7 193.2 36.8Q193 36.8 192.9 36.9Q192.3 37.8 191.6 38.6Q190.9 39.4 190.3 40.3Q190.1 40.5 190.3 40.8L192.6 42.9Q192.7 43.1 192.9 43Q193 43 193.1 42.9Q193.5 42.5 193.6 42.3Q193.8 42 194 41.8Q194.1 41.6 194.5 41.2Q194.8 40.8 195.2 40.4Q195.5 40 195.8 39.6Q196 39.2 195.8 39ZM194.2 26.7Q194.6 26.7 194.9 27Q195.3 27.3 195.5 27.6Q195.8 28 196 28.4L192.2 29.1Q192.4 28.8 192.5 28.6Q192.6 28.3 192.8 28Q192.9 27.7 193.4 27.2Q193.8 26.7 194.2 26.7ZM184.4 30.8 183.7 34.8Q183.7 35 183.8 35.2Q184 35.3 184.2 35.3Q184.9 35.2 185.8 35Q186.7 34.8 187.4 34.6Q187.4 34.6 187.5 34.6Q187.7 34.6 187.8 34.5Q187.9 34.5 188.1 34.5Q188.2 34.5 188.4 34.4Q188.5 34.4 188.6 34.3L188.5 34.9V34.9Q188.5 34.9 188.5 35Q188.5 35 188.5 35Q188.5 35.1 188.5 35.1Q188.5 35.7 189.1 35.7Q189.1 35.7 189.2 35.7Q189.2 35.7 189.2 35.7Q189.6 35.7 189.8 35.4Q190.1 35 190.2 34.6Q190.2 34.4 190.3 34.2Q190.3 34 190.3 33.9Q192.7 33.3 195 32.8Q197.4 32.3 199.6 31.6Q199.6 31.6 199.7 31.5Q199.8 31.4 199.8 31.4L202 26.8Q202.1 26.6 201.9 26.4Q201.7 26.2 201.4 26.3Q201.2 26.4 201.1 26.5Q200.9 26.5 200.7 26.5Q200.4 26.5 200.1 26.2Q199.8 25.3 199.4 24.3Q198.9 23.3 198.1 22.7Q197.4 22 196.2 22Q195.5 22 194.8 22.5Q193.6 23.3 192.8 24.6Q192.1 25.6 191.5 26.9Q190.9 28.1 190.5 29.4Q189 29.7 187.7 29.9Q186.3 30.1 184.8 30.4H184.9H184.8Q184.7 30.4 184.6 30.5Q184.5 30.6 184.4 30.8ZM217.7 25.4Q217.1 25.4 217 25.8Q216.2 27.4 214.9 28.4Q213.3 29.4 211.4 30.1Q209.5 30.8 207.6 31.4Q206.8 31.7 206.2 31.9Q205.6 32.1 205.1 32.3Q204.6 32.4 204.1 32.7Q203.5 32.9 203.1 33.2Q202.7 33.6 202.7 34Q202.7 34.3 202.9 34.5Q203.3 35 204.9 35.1Q206.3 35.2 208.2 35.3H208.5Q211 35.3 212.7 34.5Q214.4 33.7 215.6 32.4Q216.1 31.7 216.6 30.6Q217.1 29.6 217.5 28.4Q217.9 27.1 218.2 26.1V25.9Q218.1 25.4 217.7 25.4ZM231.3 29.1Q230.9 29.1 230.5 29.4Q230 29.9 229.2 30.1Q228 30.3 226.7 30.4Q225.4 30.6 224.2 30.7Q222.9 30.7 221.6 30.9Q220.3 31.2 219.2 31.4Q219 31.5 218.8 31.6Q218.6 31.8 218.6 32.1Q218.6 32.3 218.8 32.5Q219 32.7 219.7 33Q220.3 33.4 221.4 33.8Q222.6 34.3 223.8 34.8Q225 35.3 226.5 35.3Q227.2 35.3 227.7 35.1Q228.2 35 228.6 34.7Q229.2 34.2 229.7 33.6Q230.1 33 230.6 32.3Q231 31.7 231.6 31.3Q232.2 31 232.2 30.1Q232.2 29.7 232 29.4Q231.7 29.1 231.3 29.1ZM238.5 27.5Q237.4 28 236.1 28.4Q235.6 28.5 235.2 28.6Q234.8 28.6 234.4 28.6Q233.5 28.6 233 28.3Q232.5 28 232.5 27V26.9Q232.5 26.3 232 26.3Q231.7 26.3 231.4 26.7Q230.9 27.4 230.6 28.4Q230.3 29.3 230.1 30.3Q230.1 30.4 230.1 30.6Q230 30.8 230 30.9Q230 32.1 230.8 32.9Q231.6 33.7 233 33.7Q233.8 33.7 234.5 33.4Q235.9 33 237 32.4Q240.4 30.5 241.4 26.6Q241.8 25.1 241.8 23.5Q241.8 23.4 241.8 23.4Q241.8 23.3 241.8 23.2Q241.8 23.2 241.8 23.1Q241.8 23 241.8 23L241.2 11.5Q241.2 11.3 240.9 11.2Q240.6 11.1 240.5 11.3L238 15.3Q238.2 18.1 238.3 21.3Q238.5 24.5 238.5 27.5ZM244.5 16.1 245.4 30.2Q245.4 30.5 245.7 30.6Q246 30.6 246.1 30.4L248.6 26.4L247.7 12.3Q247.6 12 247.4 12Q247.1 11.9 246.9 12.1ZM279.6 13 277.4 10.9Q277.2 10.7 277 10.8Q276.9 10.8 276.8 10.9Q276.1 11.8 275.4 12.6Q274.8 13.4 274.1 14.3Q273.9 14.5 274.1 14.8L276.4 16.9Q276.5 17 276.7 17Q276.9 17 277 16.9Q277.3 16.5 277.5 16.2Q277.6 16 277.8 15.8Q278 15.6 278.3 15.2Q278.7 14.8 279 14.4Q279.3 14 279.7 13.5Q279.8 13.2 279.6 13ZM259.4 21.8Q259.4 21.8 259.4 21.8Q259.4 21.8 259.3 21.8Q258.9 21.8 258.5 22.3Q257.9 23.3 257.3 24.4Q256.8 25.5 256.2 26.7Q255.8 27.5 255.7 28.2Q255.5 29 255.5 29.7Q255.5 31.4 256.2 32.5Q256.9 33.6 258.1 34.3H258.1Q259.7 35.3 262.5 35.3Q265.5 35.3 268 34.6Q270.5 33.9 272.5 33L273 32.9Q276 32 277.8 29.8Q278.7 28.6 279.4 27.4Q280.1 26.1 280.6 24.8Q280.7 24.3 280.8 23.9Q280.9 23.4 280.9 22.9Q280.9 21.8 280.3 21Q279.7 20.2 278.5 20.2Q277.6 20.2 276.9 20.8Q276.2 21.3 275.7 21.9Q273.2 24.9 271.6 28.6Q271.1 28.8 270.6 28.9Q270.1 29.1 269.5 29.2Q268.3 29.6 266.6 29.9Q265 30.2 263.5 30.2Q261.8 30.2 260.6 29.7Q259.4 29.3 258.8 28.2Q258.5 27.8 258.5 27.2Q258.5 25.7 259.9 23.1Q260 22.9 260 22.8Q260 22.6 260 22.5Q260 22.3 259.9 22Q259.7 21.8 259.4 21.8ZM277 26.8Q277 27.1 276.8 27.2Q275.7 27.8 274.7 27.9Q274.6 27.8 274.5 27.6Q274.3 27.4 274.3 27.2Q274.3 27.1 274.3 27.1Q274.4 27 274.4 26.9L275.3 25.7Q275.6 25.3 276.2 25.1Q276.4 25.2 276.7 25.7Q277 26.3 277 26.8ZM296.9 14.9V14.6Q296.5 13.8 295.8 13Q295 12.2 294.1 12.2Q293.8 12.2 293.5 12.3Q293.2 12.4 292.9 12.6Q292.3 13 291.7 13.6Q291.2 14.2 290.7 14.8Q289.9 16 289.1 17.3Q288.2 18.6 287.6 19.9L287.5 20V21.5Q287.5 21.8 287.8 21.8Q288.2 21.9 288.3 21.6Q288.5 21.3 288.7 21.1Q289.1 20.3 289.6 19.4Q290.1 18.5 290.7 17.9V17.9Q291 17.6 291.4 17.3Q291.7 17 292.2 17H292.2Q292.6 17 292.9 17.5Q293.2 18.1 293.3 18.4Q293.4 18.6 293.6 18.8Q293.8 19 294 19Q294.2 19 294.3 18.9Q294.4 18.8 294.5 18.7Q295.2 17.8 295.8 16.9Q296.5 16 296.9 14.9ZM287.5 32.1Q287.7 32.1 287.8 32.1Q288 32.1 288.1 32Q288.7 31.9 289.2 31.6Q289.6 31.4 290.1 31.2Q290.3 31.3 290.6 31.3Q290.8 31.3 291 31.3Q291.2 31.2 291.4 31.2Q292.2 30.9 293 30.4Q293.9 30 294.2 29.5Q295 28.4 295.4 26.9Q295.8 25.3 296 23.6Q296 23.4 295.8 23.2Q295.7 23 295.6 23Q295.3 22.9 295.2 23.1Q295.1 23.4 295 23.6Q294.8 24.5 294.3 25Q293.8 25.6 292.9 25.8Q293 25.3 293 24.7Q292.9 23.6 292.7 23.6Q292.5 23.6 292.1 24.5Q291.9 24.7 291.8 25.1Q291.6 25.5 291.3 25.8Q290.9 26.1 290.4 26.4Q289.8 26.7 289.2 26.8Q289.3 26.3 289.2 26L289.2 25.6Q288.8 23.6 288.3 25.4V25.4Q287.8 26.9 285.2 27.5Q283.4 27.8 281.8 28.1Q280.2 28.5 278.2 28.5Q277.1 28.5 276.1 28.3Q275 28.1 274.7 27.2Q274.7 26.9 274.4 26.9Q274.1 26.9 274 27.2Q273.6 28.1 273.3 29.2Q273 30.3 272.7 31.5Q272.7 32.3 273.2 32.8Q273.7 33.2 274.5 33.3Q275.4 33.5 276.2 33.5Q277.4 33.5 278.5 33.4Q279.7 33.2 280.7 33.1Q282.2 32.8 283.7 32.4Q285.3 32.1 286.5 31.7Q286.9 32.1 287.5 32.1ZM303.7 20.6Q303.7 20.5 303.7 20.5Q303.7 20.5 303.7 20.3Q303.7 20.3 303.7 20.2Q303.6 20.2 303.6 20L303.2 11.8Q305.7 10.3 308.3 8.8Q311 7.3 313.5 5.8L314.6 1.8Q314.7 1.7 314.7 1.7Q314.7 1.6 314.7 1.6Q314.7 1.6 314.7 1.5Q314.7 1 314.1 1Q314.1 1 314 1Q313.9 1 313.7 1.1Q312.6 1.7 311.5 2.4Q310.4 3 309.3 3.7L303 7.4L301.8 11.4L299.8 14.5L300.2 19.8Q300.3 21.2 300.3 22.2Q300.4 23.2 300.4 24.6Q298.9 25.3 295.7 25.9Q295 26 294.4 26.1Q293.9 26.2 293.4 26.3Q293.3 26.3 293.2 26.4Q293.1 26.4 293.1 26.5L292.4 30.7Q292.4 31 292.5 31.2Q292.6 31.3 292.9 31.3Q294.3 30.9 295.3 30.6Q296.3 30.4 297.2 30Q298.1 29.7 299.2 29.3Q302.1 28.1 303.2 23.7Q303.4 23 303.5 22.3Q303.7 21.5 303.7 20.6Z%22/%3E%3Cpath fill=%22none%22 stroke=%22%23235c43%22 stroke-width=%221.4%22 d=%22M141 22.0H51M329 22.0H419M37 14.0l8 8-8 8-8-8zM21 17.0l5 5-5 5-5-5zM10 19.0l3 3-3 3-3-3zM433 14.0l8 8-8 8-8-8zM449 17.0l5 5-5 5-5-5zM460 19.0l3 3-3 3-3-3z%22/%3E%3C/svg%3E',LX_S='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22%23fff%22 stroke=%22%23235c43%22 stroke-width=%221.4%22 d=%22M12 1l3.2 3.3h4.5v4.5L23 12l-3.3 3.2v4.5h-4.5L12 23l-3.2-3.3H4.3v-4.5L1 12l3.3-3.2V4.3h4.5z%22/%3E%3C/svg%3E',LX_C='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2222%22 height=%2222%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22%23fff%22 d=%22M0 0h24v24H0z%22/%3E%3Cpath fill=%22%23fff%22 stroke=%22%23235c43%22 stroke-width=%221.5%22 d=%22M12 1l3.2 3.3h4.5v4.5L23 12l-3.3 3.2v4.5h-4.5L12 23l-3.2-3.3H4.3v-4.5L1 12l3.3-3.2V4.3h4.5z%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%223.6%22 fill=%22none%22 stroke=%22%23235c43%22 stroke-width=%221.5%22/%3E%3C/svg%3E';
+function luxOn(){let off=false;try{off=localStorage.getItem('mr_lx2')==='0';}catch(e){}return !docMode&&prType==='class'&&curPrEx===2&&!off;}
+function luxSet(on){try{localStorage.setItem('mr_lx2',on?'1':'0');}catch(e){}}
+function luxUi(){const w=$('pr-lx-w');if(!w)return;w.style.display=(prType==='class'&&curPrEx===2)?'flex':'none';let off=false;try{off=localStorage.getItem('mr_lx2')==='0';}catch(e){}$('pr-lx').checked=!off;}
+// يأخذ كشف القسم الجاهز (بعد markEdges) ويُلبسه الشكل الفاخر دون المساس بحساب الدرجات أو الترتيب أو توزيع الصفحات
+function luxKashf(html){
+  const d=document.createElement('div');d.innerHTML=html;
+  const num=t=>{const v=parseFloat(String(t).replace(',','.'));return isFinite(v)?v:null;};
+  let hd=null;   // أنواع الأعمدة تُقرأ من عناوين الصفحة الأولى وتسري على بقية الصفحات
+  d.querySelectorAll('.bul.kp').forEach(b=>{
+    b.classList.add('lx');
+    const f=document.createElement('div');
+    f.innerHTML='<i class="lxs t"></i><i class="lxs b"></i><i class="lxs r"></i><i class="lxs l"></i><i class="lxo"></i><i class="lxi"></i>'
+      +['left:0;top:0','right:0;top:0','left:0;bottom:0','right:0;bottom:0'].map(p=>'<img class="lxc" alt="" style="'+p+'" src="'+LX_C+'">').join('');
+    while(f.lastChild)b.insertBefore(f.lastChild,b.firstChild);
+    const bn=b.querySelector('.bul-banner'),ex=b.querySelector('.bul-exam');
+    if(bn){bn.innerHTML='<img alt="كشف الدرجات" src="'+LX_T+'">';if(ex)bn.after(ex);}
+    b.querySelectorAll('.bul-info>div').forEach(x=>{const n=x.querySelector('b');if(!n)return;const l=x.textContent.replace(n.textContent,'').replace(/[:\s]+$/,'').trim();x.textContent=l;x.insertBefore(n,x.firstChild);});
+    const tb=b.querySelector('table.bul-cls');if(!tb)return;
+    if(tb.tHead){
+      const ths=[...tb.tHead.rows[0].cells];
+      hd=ths.map(th=>{const m=/^(.*?)\s*\/\s*([\d.,]+)$/.exec(th.textContent.trim()),n=m?m[1]:th.textContent.trim();
+        return {n,k:m?num(m[2]):null,t:m?(n==='المجموع'?'tot':n==='المعدل'?'avg':'sub'):''};});
+      hd.forEach((h,i)=>{h.g=(h.t!=='sub'&&hd[i+1]&&hd[i+1].t==='sub')||(h.t==='sub'&&hd[i+1]&&hd[i+1].t!=='sub')||h.t==='avg';});
+      ths.forEach((th,i)=>{const h=hd[i];if(h.g)th.classList.add('lg');
+        if(h.t)th.innerHTML='<div class="lxh"><div class="lxn"><div class="rt">'+esc(h.n)+'</div></div><div class="lxk">/ '+String(h.k).replace('.',',')+'</div></div>';
+        else if(i===ths.length-1)th.textContent=h.n;});
+    }
+    if(!hd)return;
+    [...tb.tBodies].forEach(bd=>[...bd.rows].forEach(tr=>{
+      let c=0;
+      [...tr.cells].forEach(td=>{
+        const span=td.colSpan||1,h=hd[c+span-1]||{},one=span===1;
+        if(h.g)td.classList.add('lg');
+        if(one&&h.t==='avg')td.classList.add('lav');
+        if(one&&h.t==='sub'){const v=num(td.textContent);if(v!==null&&h.k&&v*2<h.k)td.innerHTML='<span class="lxu">'+esc(td.textContent.trim())+'</span>';}
+        if(one&&c===0&&/^[123]$/.test(td.textContent.trim()))td.innerHTML='<div class="lxr"><img alt="" src="'+LX_S+'"><span>'+td.textContent.trim()+'</span></div>';
+        c+=span;
+      });
+    }));
+  });
+  return d.innerHTML;
+}
 // يوسم خلايا الحافة الخارجية لكل جدول (eT أعلى، eB أسفل، eR يمين، eL يسار) اعتمادًا على rowspan/colspan، ويضيف الصنف ek
 function markEdges(html){
   const d=document.createElement('div');d.innerHTML=html;
@@ -3834,7 +3906,7 @@ function buildBulletin(stu,ci,exam,rank,pgend){
 }
 
 // ============ KASHF - الكشف الرسمي العمودي ============
-function selPrExam(n,el){curPrEx=n;document.querySelectorAll('#pr-exams .etab').forEach(e=>e.classList.remove('active'));el.classList.add('active');renderResSel();prBothUi();}
+function selPrExam(n,el){curPrEx=n;luxUi();document.querySelectorAll('#pr-exams .etab').forEach(e=>e.classList.remove('active'));el.classList.add('active');renderResSel();prBothUi();}
 
 // أسماء المعلم والمدير في خانة التوقيع بالكشوف (اختيارية، تُحفظ على هذا الجهاز)
 function signKey(){return 'mr_sign_v1'+(OFFICE?'_'+OFFICE:'');}   // في نمط المكتب لكل عميل توقيعاته
@@ -3963,10 +4035,10 @@ function buildKashf(ci,exam,ci2,mgName){
   const total=data.length,pass=data.filter(d=>d.res==='p').length,fail=data.filter(d=>d.res==='f').length,work=data.filter(d=>d.res==='w').length,gc=genderCounts(stus);
   const rt=t=>`<th><div class="rt">${t}</div></th>`;
   // ===== عرض الأعمدة: عمود الاسم على قدر أطول اسم، والباقي على قدر محتواه =====
-  const F="800 14px Arial,Tahoma,sans-serif",W=prOrient==='l'?(kashfPdfMode?1030:1005):(kashfPdfMode?710:678);   // عرض الجدول المطبوع بالبكسل
+  const F="800 14px Arial,Tahoma,sans-serif",W=luxOn()?(prOrient==='l'?(kashfPdfMode?1072:1039):(kashfPdfMode?743:710)):(prOrient==='l'?(kashfPdfMode?1030:1005):(kashfPdfMode?710:678));   // عرض الجدول المطبوع بالبكسل
   const mw=(arr,min)=>Math.max(min||0,...arr.map(t=>_tw(t,F)));
   const nameNeed=Math.ceil(mw(data.map(d=>d.s.name)))+12;
-  const wRank=Math.ceil(mw(data.map(d=>d.rank),0))+5,wCall=Math.ceil(mw(data.map(d=>d.s.callNum||'—'),0))+5;
+  const wRank=Math.max(luxOn()?29:0,Math.ceil(mw(data.map(d=>d.rank),0)))+5,wCall=Math.ceil(mw(data.map(d=>d.s.callNum||'—'),0))+5;
   const wSnum=Math.ceil(mw(data.map(d=>d.s.schoolNum||'—'),0))+5;
   const wSub0=subs.map(sb=>Math.max(22,Math.ceil(mw(data.map(d=>d.abs?'—':fmtMark(((((S.grades||{})[d.s.id]||{})[exam]||{})[sb.name]))),0))+4));
   const wSM=wSub0.length?Math.max(...wSub0):0,wSub=wSub0.map(()=>wSM);   // أعمدة المواد كلها بعرض واحد
@@ -4059,7 +4131,7 @@ function buildKashf(ci,exam,ci2,mgName){
   return pages.map((pg,pi)=>`<div class="bul bulc kp${prOrient==='l'?' kl':''}${pi<pages.length-1?' kfull':''}${prOrient==='l'&&(pi<pages.length-1||pg.w>=(pg.cap-2)*0.55)?' kfill':''}${kd?' kd'+kd:''}">${pi===0?bulHeader(ci,examTitle,undefined,false,mg?(mgName||mgLabel(ci,ci2)):'')+info:''}${tbl(pg.rs,pi===0)}${pi===pages.length-1?sign:''}<div class="kp-no">صفحة ${pi+1} من ${pages.length}</div></div>`).join('');
 }
 
-function pageStyleCss(){if(docMode)return '@page{size:A4 '+(docMode.land?'landscape':'portrait')+';margin:8mm}@media print{body{padding:0!important}}';return prType==='class'?'@page{size:A4 '+(prOrient==='l'?'landscape':'portrait')+';margin:13mm 12mm 11mm}':'@page{size:A4 portrait;margin:0}@media print{body{padding:0!important}}';}
+function pageStyleCss(){if(docMode)return '@page{size:A4 '+(docMode.land?'landscape':'portrait')+';margin:8mm}@media print{body{padding:0!important}}';return prType==='class'?'@page{size:A4 '+(prOrient==='l'?'landscape':'portrait')+';margin:13mm '+(luxOn()?5:12)+'mm 11mm}':'@page{size:A4 portrait;margin:0}@media print{body{padding:0!important}}';}
 function setPageStyle(){
   let st=document.getElementById('pg-style');
   if(!st){st=document.createElement('style');st.id='pg-style';document.head.appendChild(st);}
@@ -4169,7 +4241,7 @@ function pdfIsoDigits(host){
 }
 // الحاوية المخفية التي تُرسم منها صفحات PDF (عرضها يطابق الصفحة المطبوعة: 190مم للكشف الفردي)
 function pdfHost(html,isCls,land){
-  const hostW=isCls?(land?1062:733):718;
+  const lx=isCls&&luxOn(),hostW=lx?(land?1117:788):isCls?(land?1062:733):718;
   const host=document.createElement('div');
   host.id='pdf-host';
   host.style.cssText='position:absolute;left:-99999px;top:0;background:#fff;width:'+hostW+'px';
@@ -4207,8 +4279,8 @@ async function buildPDF(html,onProg){
     if(onProg)await onProg(0,0,'٣/٣ بدء رسم الصفحات…');
     const {jsPDF}=window.jspdf;
     const pdf=new jsPDF({orientation:land?'l':'p',unit:'mm',format:'a4'});
-    const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight(),m=12;
-    const w=pw-2*m,maxH=ph-2*m;
+    const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight(),m=12,mx=(isCls&&luxOn())?5:m;   // الكشف الفاخر: هامشا اليمين واليسار 5mm
+    const w=pw-2*mx,maxH=ph-2*m;
     const els=[...host.querySelectorAll('.bul')];
     let first=true;
     if(!isCls){
@@ -4236,7 +4308,7 @@ async function buildPDF(html,onProg){
         if(!first)pdf.addPage();first=false;
         let hh=c.height*w/c.width,ww=w;
         if(hh>maxH){hh=maxH;ww=c.width*hh/c.height;}
-        pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',m+(w-ww)/2,m,ww,hh);c.width=c.height=0;
+        pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',mx+(w-ww)/2,m,ww,hh);c.width=c.height=0;
       }
     }
     const examLbl=curPrEx===1?'الاول':curPrEx===2?'الثاني':curPrEx===3?'الاخير':'المعدل_السنوي';
